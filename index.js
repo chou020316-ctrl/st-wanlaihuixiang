@@ -82,8 +82,11 @@ async function loadCards() {
   } catch (e) { cardsErr = `世界卡没读到（${e.message}）`; }
 }
 const cardOf = (id) => CARDS.find((c) => c.编号 === id);
-// 程序替每张卡说一次的规矩
-const COMMON_RULE = '没被选中、也没写进这本书的设定，一律当作还没定，不要自己补成事实。';
+// 每张卡都一样的两句，程序里说一次，卡里不用写
+// 留白怎么办（香菜大王 & g老师定的通用原则）
+const COMMON_RULE = '读者选择的设定是本篇故事成立的基础。未被指定的部分属于创作留白，你可以根据人物性格、世界观及故事需要自由构思、合理补充，也可以保留其未知性。无需解释世界运行的一切原理，无需将所有设定逐一展示。已经在故事中确立的事实，应在后续创作中保持一致。';
+// 几处对不上时听谁的
+const ORDER_RULE = '几处说法对不上时，先听读者自己写的，再听读者选的，再看基本准则，最后才是你自己补的。';
 
 // ---------- 这一对 ----------
 function pair() {
@@ -120,12 +123,14 @@ function brief(card, P, p = pair()) {
   const VIEW = { '': '', third: '第三人称', char: `${p.char || '他'}的视角`, user: `${p.user || '你'}的视角` };
   const LEN = { '': '', s: '短一点，八百字上下', m: '一千五百字上下', l: '长一点，三千字上下' };
   return [
-    ['本书', [`世界：${card.名字}`, ...[...(card.规则 || []), COMMON_RULE].map((r) => `· ${named(r, p)}`), ...fix.map((t) => `· ${t}`)].join('\n')],
+    ['基本准则', [`世界：${card.名字}`, ...(card.规则 || []).map((r) => named(r, p))].join('\n')],
+    ['选定的设定', fix.map((t) => `· ${t}`).join('\n')],
     ['两个人', p.char ? `${p.char} 和 ${p.user || '读者扮演的人'}（角色卡、人设和相关世界书，开写时带上）` : '还没打开角色'],
     ['我这次就想看', [...wants.map((t) => `· ${t}`), P.say.trim()].filter(Boolean).join('\n')],
     ['不要写', P.no.trim()],
-    ['交给小狗', free.map((t) => `· ${t}`).join('\n')],
+    ['交给小狗', free.length ? ['这几样读者点名要你来定，定下来就写进故事里：', ...free.map((t) => `· ${t}`)].join('\n') : ''],
     ['写法', [P.mode === 'more' ? '留有后续：这一章有一件事落地，自然留下下一件值得看的事' : '一发完：能独立读完，点的那场戏要真的写到', VIEW[P.view], LEN[P.len]].filter(Boolean).join('\n')],
+    ['留白', [COMMON_RULE, ORDER_RULE].join('\n')],
   ].filter(([, t]) => t);
 }
 
@@ -227,6 +232,15 @@ function worldPage(b, card) {
   const done = rest.filter((q) => filled(P.a[q.编号])).length;
 
   b.append(el('p', { class: 'xg-ask', text: named(card.设问, p) }), el('p', { class: 'xg-intro', text: named(card.简介, p) }));
+  // 三大部分：基本准则（跟着世界走，不管怎么选都成立）、可选设定（跟着书走）、特别想看到的情节（跟着这一章走）
+  const fold = (k) => () => { ui.more[k] = !ui.more[k]; redraw(); };
+  const sec = (title, small, right, tap, cls = '') => el('div', { class: `xg-sec ${cls}`, ...(tap ? { role: 'button', onclick: tap } : {}) }, [el('b', { text: title }), el('small', { text: small }), right || null]);
+  if ((card.规则 || []).length) {
+    const kR = `rule:${card.编号}`;
+    b.append(sec('基本准则', '不管怎么选都成立', el('span', { text: '›' }), fold(kR), `tap ${ui.more[kR] ? 'open' : ''}`));
+    if (ui.more[kR]) b.append(el('div', { class: 'xg-part xg-rule' }, card.规则.map((r) => el('p', { text: named(r, p) }))));
+  }
+  b.append(sec('可选设定', '都能空着，空着的小狗自己发挥'));
   key.forEach((q) => b.append(qBlock(q)));
   b.append(el('div', { class: `xg-more ${open2 ? 'open' : ''}`, role: 'button', onclick: () => { ui.more[card.编号] = !open2; redraw(); } }, [el('b', { text: '更多细节' }), el('small', { text: rest.length ? `还有 ${rest.length} 题${done ? `，填了 ${done} 题` : '，不填也能开写'}` : '可以自己加一道题' }), el('span', { text: '›' })]));
   if (open2) {
@@ -237,14 +251,15 @@ function worldPage(b, card) {
   // 特别想看到的情节：点一下展开看是哪场戏，同时算选中；再点收起
   if ((card.想看 || []).length || P.wantOwn.length) {
     const tapWant = (w) => { P.want = P.want.includes(w.名) ? P.want.filter((x) => x !== w.名) : [...P.want, w.名]; again(); };
-    b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, [el('b', { text: '特别想看到的情节' }), el('small', { text: '点一下展开，同时算选中' })]), el('div', { class: 'xg-chips' }, [
-      ...(card.想看 || []).map((w) => (P.want.includes(w.名) ? el('span', { class: 'xg-chip on open', role: 'button', onclick: () => tapWant(w) }, [el('b', { text: w.名 }), named(w.字, p)]) : chip(w.名, false, () => tapWant(w)))),
+    const kW = `want:${card.编号}`; // 梗多的时候一个个点开看太累：可以全摊开，挑好了再收起来
+    b.append(sec('特别想看到的情节', '点一下看是哪场戏，同时算选中', (card.想看 || []).length > 3 ? el('u', { text: ui.more[kW] ? '收起来' : '全摊开', role: 'button', onclick: fold(kW) }) : null), el('div', { class: 'xg-q first' }, [el('div', { class: 'xg-chips' }, [
+      ...(card.想看 || []).map((w) => { const on = P.want.includes(w.名); return on || ui.more[kW] ? el('span', { class: `xg-chip open ${on ? 'on' : ''}`, role: 'button', onclick: () => tapWant(w) }, [el('b', { text: w.名 }), named(w.字, p)]) : chip(w.名, false, () => tapWant(w)); }),
       ...P.wantOwn.map((t, i) => el('span', { class: 'xg-chip on open', role: 'button', onclick: () => { P.wantOwn.splice(i, 1); again(); } }, [el('b', { text: '我加的' }), t, el('em', { text: '　点一下删掉' })])),
       chip([dog(), '小狗再想几个 · 下一步'], false, () => say('info', '等小狗接上笔，这里就能让它照你已经选的再想几个。'), 'dash dim'),
       chip('✎ 自己添加', ui.addWant, () => { ui.addWant = !ui.addWant; redraw(); }, 'dash'),
     ]), ui.addWant ? addLine('想看哪场戏？写一句', (t) => { P.wantOwn.push(t); ui.addWant = false; again(); }) : null]));
   }
-  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '还有什么想告诉小狗的？' })), area(P.say, card.点梗框提示 || '这次就想看……', (v) => { P.say = v; keep(); }), area(P.no, '这次不要写……（可以空着）', (v) => { P.no = v; keep(); }, 'thin')]));
+  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '还有什么想告诉小狗的？' })), area(P.say, named(card.点梗框提示, p) || '这次就想看……', (v) => { P.say = v; keep(); }), area(P.no, '这次不要写……（可以空着）', (v) => { P.no = v; keep(); }, 'thin')]));
   b.append(el('div', { class: 'xg-sp' }), capsule([['one', '一发完'], ['more', '留有后续']], P.mode, (k) => { P.mode = k; again(); }));
   const openW = !!ui.more.write;
   b.append(el('div', { class: `xg-more ${openW ? 'open' : ''}`, role: 'button', onclick: () => { ui.more.write = !openW; redraw(); } }, [el('b', { text: '更多' }), el('small', { text: '视角、篇幅、写作预设' }), el('span', { text: '›' })]));
@@ -344,7 +359,7 @@ function setupPage(b, x) {
     const s = conf(); s.shelf = s.shelf.filter((y) => y.id !== x.id); if (s.recent === x.id) s.recent = ''; keep();
     stack = stack.slice(0, 1); ui.tab = 'shelf'; stack[0].same = false; show(); say('success', '删掉了。');
   } }));
-  bookOf(x).then((book) => { if (box.isConnected) box.replaceChildren(el('p', { class: 'xg-tip', text: `${book.worldName} · ${book.pair.char} × ${book.pair.user} · ${new Date(book.at).toLocaleDateString()} 开的书。下面这些开书时就定了，往后不变。` }), ...(book.setup?.parts || []).filter(([t]) => t !== '交给小狗').map(([t, text]) => el('div', { class: 'xg-part' }, [el('small', { text: `【${t}】` }), el('p', { text })])), drop); })
+  bookOf(x).then((book) => { if (box.isConnected) box.replaceChildren(el('p', { class: 'xg-tip', text: `${book.worldName} · ${book.pair.char} × ${book.pair.user} · ${new Date(book.at).toLocaleDateString()} 开的书。下面这些开书时就定了，往后不变。` }), ...(book.setup?.parts || []).filter(([t]) => t !== '交给小狗' && t !== '留白').map(([t, text]) => el('div', { class: 'xg-part' }, [el('small', { text: `【${t}】` }), el('p', { text })])), drop); })
     .catch((e) => { if (box.isConnected) box.replaceChildren(el('p', { class: 'xg-tip', text: `${e.message}。` }), drop); });
 }
 
