@@ -1,4 +1,4 @@
-/* 小狗书房。三种样子：纸（默认）、夜、跟酒馆主题 */
+/* 万籁俱响。三种样子：纸（默认）、夜、跟酒馆主题 */
 #xg-root { position: fixed; inset: 0; z-index: 30000; display: flex; justify-content: center; background: rgba(0, 0, 0, .38);
   --bg: #fbfbf9; --ink: #29292c; --card: #fff; --line: #dbdad4; --soft: #eeedea; --pill: #29292c; --pill-ink: #fff;
   --serif: "Noto Serif CJK SC", "Songti SC", "Source Han Serif SC", serif;
@@ -7,7 +7,7 @@
 #xg-root[data-look="night"] { --bg: #1b1b1d; --ink: #e9e7e1; --card: #242427; --line: #3a3a3e; --soft: #2a2a2d; --pill: #e9e7e1; --pill-ink: #1b1b1d; }
 #xg-root[data-look="tavern"] { --ink: var(--SmartThemeBodyColor, #29292c); --line: color-mix(in srgb, var(--SmartThemeBodyColor, #888) 22%, transparent); --card: color-mix(in srgb, var(--SmartThemeBodyColor, #888) 5%, transparent); --soft: color-mix(in srgb, var(--SmartThemeBodyColor, #888) 9%, transparent); --pill: var(--SmartThemeBodyColor, #29292c); --pill-ink: var(--SmartThemeBlurTintColor, #fff); }
 #xg-root * { box-sizing: border-box; }
-/* 酒馆主题给 small、em 这些另配了颜色和描边，在书房里一律跟着正文走 */
+/* 酒馆主题给 small、em 这些另配了颜色和描边，在这里一律跟着正文走 */
 #xg-root, #xg-root * { text-shadow: none; }
 #xg-root small, #xg-root em, #xg-root u, #xg-root i, #xg-root b, #xg-root p, #xg-root h2, #xg-root h3, #xg-root label, #xg-root span { color: inherit; }
 #xg-root u { text-decoration: none; cursor: pointer; }
@@ -149,6 +149,26 @@
 .xg-qh u, .xg-link u { font-size: 12.5px; opacity: .6; }
 .xg-lock { display: block; width: 30px; height: 30px; margin: -6px 0 -6px auto; padding: 6px; opacity: .42; cursor: pointer; }
 .xg-lock.on { opacity: 1; }
+/* 一道题两行：问什么、选了什么。点一下才摊开 */
+.xg-q.fold { margin: 0; padding: 9px 0 10px; cursor: pointer; }
+.xg-roll + .xg-q.fold { padding-top: 15px; }
+.xg-q.fold .xg-qh { flex-wrap: nowrap; }
+.xg-ar { white-space: nowrap; }
+.xg-ar i { display: inline-block; width: 17px; height: 17px; margin: 0 0 0 7px; vertical-align: -.2em; opacity: .5; transition: transform .2s; }
+.xg-q.open .xg-ar i { transform: rotate(180deg); }
+.xg-sw { display: grid; align-items: start; overflow: hidden; }
+.xg-sw > * { grid-area: 1 / 1; min-width: 0; }
+.xg-av { margin: 0; padding-top: 2px; font-size: 14.5px; line-height: 1.6; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+#xg-root .xg-av.none { color: color-mix(in srgb, var(--ink) 42%, transparent); }
+.xg-av.hop { display: block; white-space: nowrap; }
+.xg-in { padding-bottom: 6px; cursor: default; }
+.xg-qt { display: flex; align-items: baseline; gap: 12px; margin-top: 2px; font-size: 12.5px; }
+.xg-qt small { flex: 1; font-size: 12.5px; opacity: .55; }
+.xg-qt u { opacity: .65; padding: 2px 0 2px 8px; }
+.xg-ends { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.xg-ends > u { font-size: 13.5px; opacity: .65; padding: 6px 0; }
+.xg-ends .xg-addq { flex: 1 1 100%; margin: 4px 0 0; }
+.xg-pane { overflow-anchor: none; }
 .xg-qtip { display: block; margin-top: 2px; font-size: 12.5px; opacity: .55; }
 .xg-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
 .xg-chip { display: inline-flex; align-items: center; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 13.5px; line-height: 1.5; cursor: pointer; }

@@ -1,12 +1,12 @@
 {
-  "display_name": "小狗书房",
+  "display_name": "万籁俱响",
   "loading_order": 60,
   "requires": [],
   "optional": [],
   "js": "index.js",
   "css": "style.css",
   "author": "香菜大王 & g老师 & 小克",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "homePage": "",
   "auto_update": true
 }

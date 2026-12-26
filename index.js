@@ -1,9 +1,9 @@
-// 小狗书房 —— 带着这一对去别的世界看看：番外、AU、if 线
+// 万籁俱响 —— 带着这一对去别的世界看看：番外、AU、if 线
 // 作者：香菜大王 & g老师 & 小克。世界卡和小狗的画像出自香菜大王 & g老师。
 // 小狗是穿书局的引导员：首页问你想去哪个位面，中间的传送门选位面，书架放写出来的书。
 // 这一版是壳子：小狗还没动笔（点「带路」先给看这一趟交给它的是什么）。
 
-const NAME = 'xiaogou_shufang';
+const NAME = 'wanlai';
 const HERE = new URL('.', import.meta.url).href;
 const ctx = () => window.SillyTavern.getContext();
 
@@ -29,8 +29,9 @@ const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const BOOKS = svg('<path d="M4.5 5h3.8v14H4.5zM10 5h3.8v14H10zM15.3 6.1l3.5-.9 3.1 12.9-3.5.9z"/>');
 const LOCK = svg('<rect x="5.5" y="11" width="13" height="9" rx="2.2" fill="currentColor"/><path d="M8.4 11V8a3.6 3.6 0 0 1 7.2 0v3"/>');
 const UNLOCK = svg('<rect x="5.5" y="11" width="13" height="9" rx="2.2"/><path d="M8.4 11V7.6a3.6 3.6 0 0 1 7-1.2"/>');
+const DOWN = svg('<path d="M6 9.5l6 6 6-6"/>');
 const dog = () => el('i', { class: 'xg-dog', svg: DOG });
-const say = (kind, text) => { try { window.toastr?.[kind]?.(text, '小狗书房'); } catch { /* 没有提示框就算了 */ } };
+const say = (kind, text) => { try { window.toastr?.[kind]?.(text, '万籁俱响'); } catch { /* 没有提示框就算了 */ } };
 const ask = async (title, lines = []) => {
   const P = ctx().Popup;
   if (P?.show?.confirm) return !!(await P.show.confirm(title, lines.map((t) => `<p>${String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</p>`).join('')));
@@ -65,7 +66,7 @@ const keep = () => ctx().saveSettingsDebounced();
 const b64 = (text) => { const u = new TextEncoder().encode(text); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 const Books = {
   async put(book) {
-    const r = await fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name: `xiaogou-${book.id}.json`, data: b64(JSON.stringify(book)) }) });
+    const r = await fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name: `wanlai-${book.id}.json`, data: b64(JSON.stringify(book)) }) });
     if (!r.ok) throw new Error(`书没存上（${r.status}）`);
     const j = await r.json();
     if (!j?.path) throw new Error('书没存上：酒馆没说存在哪儿');
@@ -153,7 +154,7 @@ function brief(card, P, p = pair()) {
 }
 
 // 小狗随机：只抽空着的题，读者自己选的不动；上锁的留着，没上锁的重新抽。全在本地，不花次数。
-// 要紧的几道都抽，「更多细节」里再随便挑一到三道，别的还是留白
+// 要紧的几道都抽，剩下的随便挑一到三道，别的还是留白
 const pickN = (l, n) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
 function roll(card, P) {
   const qs = questions(card).filter((q) => q.选项.length);
@@ -184,7 +185,7 @@ function cover({ cat, title, ask: q, note, size = '', tap, label }) {
 // ---------- 壳 ----------
 // 底下三格：小狗（首页）、传送门（选择目标位面）、书架。点进去的页面从右边滑进来；传送门从门里圈开
 let root; let head; let body; let dock; let stack = [];
-const ui = { tab: 'dog', q: '', cat: '', more: {}, addQ: '', addWant: false, three: null, pane: {}, paneY: {}, flip: null };
+const ui = { tab: 'dog', q: '', cat: '', more: {}, openQ: '', addQ: '', addWant: false, three: null, pane: {}, paneY: {}, flip: null };
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const TABS = { dog: ['', homePage], gate: ['选择目标位面', gatePage], shelf: ['书架', shelfPage] };
 // 传送门：门框是十类位面的十种布色，里面一个漩涡
@@ -368,7 +369,7 @@ function flipPage(b) {
 }
 
 // ---------- 细选：准则、设定、情节三页，左右滑；底下一条不动 ----------
-function openWorld(card) { ui.addQ = ''; ui.addWant = false; delete ui.paneY[card.编号]; delete ui.pane[card.编号]; go(card.名字, (b) => worldPage(b, card), { full: true }); }
+function openWorld(card) { ui.openQ = ''; ui.addQ = ''; ui.addWant = false; delete ui.paneY[card.编号]; delete ui.pane[card.编号]; go(card.名字, (b) => worldPage(b, card), { full: true }); }
 const chip = (text, on, tap, cls = '') => el('span', { class: `xg-chip ${cls} ${on ? 'on' : ''}`, role: 'button', onclick: tap }, text);
 function worldPage(b, card) {
   const p = pair();
@@ -420,60 +421,118 @@ function rulePane(b, card, p, again) {
     el('div', { class: 'xg-acts' }, [e?.on ? back0() : e ? act('用回我改的', () => { e.on = true; }) : null, act('改一改', () => { ui.more[kE] = true; })]),
   ]));
 }
-// 设定那一页：小狗随机、要紧的几道、更多细节、自己加一道题
+// 设定那一页：小狗随机，底下一道题两行——问什么、选了什么。点一下才摊开选项，一次只摊开一道
 function setPane(b, card, P, p, again, sync) {
-  const qs = questions(card);
+  const all = questions(card);
+  const qs = [...all.filter((q) => q.要紧), ...all.filter((q) => !q.要紧)];
   const rolled = qs.filter((q) => P.a[q.编号]?.rnd);
   const doRoll = () => {
     const got = roll(card, P);
     if (!got.length) return void say('info', '能抽的题你都选过了。想让小狗抽，先点掉几样。');
-    if (qs.some((q) => !q.要紧 && got.includes(q.编号))) ui.more[card.编号] = true;
+    ui.openQ = '';
     again();
-    tumble(b, got);
+    tumble(b, got, (id) => qs.find((q) => q.编号 === id).选项.map((o) => named(o.字, p)));
   };
   b.append(el('div', { class: 'xg-roll' }, [el('span', { class: 'xg-btn line', role: 'button', onclick: doRoll }, [dog(), rolled.length ? '再抽一次' : '小狗随机']), el('small', { text: rolled.length ? `抽了 ${rolled.length} 样，喜欢的点小锁留下` : '空着的题替你抽，不花次数' }), rolled.length ? el('u', { text: '清掉', role: 'button', onclick: () => { rolled.forEach((q) => delete P.a[q.编号]); again(); } }) : null]));
-  const block = (q) => {
+  const flip = (id) => {
+    clearTimeout(ui.later);
+    const was = ui.openQ;
+    ui.openQ = was === id ? '' : id;
+    const rows = [...new Set([was, id])].map((k) => b.querySelector(`[data-q="${k}"]`)).filter(Boolean);
+    swing(b, b.querySelector(`[data-q="${id}"]`), rows.map((r) => {
+      const on = r.dataset.q === ui.openQ;
+      const q = qs.find((x) => x.编号 === r.dataset.q);
+      r.classList.toggle('open', on);
+      r.firstChild.ariaExpanded = String(on);
+      return { box: r.lastChild, next: on ? opts(q) : said(q) };
+    }));
+  };
+  // 单选的选好了就自己合上；合上之前停一下，看得见选中的是哪个
+  const settled = (id) => { clearTimeout(ui.later); ui.later = setTimeout(() => { if (ui.openQ === id && b.isConnected) flip(id); }, 240); };
+  // 合着：选了什么
+  const said = (q) => {
     const a = ansOf(P, q);
+    const words = [...q.选项.filter((o) => a.on.includes(o.字)).map((o) => named(o.字, p)), a.own.trim()].filter(Boolean).join('、');
+    return el('p', { class: `xg-av ${filled(a) ? '' : 'none'}` }, a.dog ? [dog(), '小狗决定'] : words || '未指定');
+  };
+  // 摊开：选项
+  const opts = (q) => {
+    const a = ansOf(P, q);
+    const id = q.编号;
     const multi = !!q.多选;
     const mine = () => { a.rnd = false; a.lock = false; }; // 自己动过手，就算自己选的，小狗不再碰
-    const tapOpt = (o) => { mine(); a.dog = false; a.on = a.on.includes(o.字) ? a.on.filter((x) => x !== o.字) : multi ? [...a.on, o.字] : [o.字]; again(); };
-    const tapDog = () => { mine(); a.dog = !a.dog; if (a.dog) { a.on = []; a.own = ''; a.open = false; } again(); };
+    const tapOpt = (o) => { mine(); a.dog = false; const off = a.on.includes(o.字); a.on = off ? a.on.filter((x) => x !== o.字) : multi ? [...a.on, o.字] : [o.字]; again(); if (!multi && !off) settled(id); };
+    const tapDog = () => { mine(); a.dog = !a.dog; if (a.dog) { a.on = []; a.own = ''; a.open = false; } again(); if (a.dog) settled(id); };
     const ownBox = () => area(a.own, q.选项.length ? '自己写：可以补一句，也可以整个换掉' : '自己写……', (v) => { mine(); a.own = v; if (v.trim() && a.dog) { a.dog = false; again(); } else { keep(); sync(); } });
-    const tip = q.小字 && q.小字 !== '可以选好几样' && !/^填空/.test(q.小字) ? el('small', { class: 'xg-qtip', text: named(q.小字, p) }) : null;
-    const tag = [multi ? '可以选好几样' : '', q.我加的 ? '我加的' : ''].filter(Boolean).join('，');
-    const lock = a.rnd ? el('i', { class: `xg-lock ${a.lock ? 'on' : ''}`, svg: a.lock ? LOCK : UNLOCK, role: 'button', ariaLabel: a.lock ? '锁上了，再抽也不变' : '锁住这一样', onclick: () => { a.lock = !a.lock; again(); } }) : null;
-    const del = q.我加的 ? el('u', { text: '删掉', role: 'button', onclick: async () => { if (await ask(`删掉「${q.问}」这道题？`, ['只删你自己加的这一道，卡里原来的题不动。'])) { conf().mine[card.编号] = (conf().mine[card.编号] || []).filter((x) => x.编号 !== q.编号); delete P.a[q.编号]; again(); } } }) : null;
-    const title = el('div', { class: 'xg-qh' }, [el('b', { text: named(q.问, p) }), tag ? el('small', { text: tag }) : null, lock, del]);
-    if (!q.选项.length) return el('div', { class: 'xg-q', 'data-q': q.编号 }, [title, tip, a.dog ? null : ownBox(), el('div', { class: 'xg-chips' }, chip([dog(), '小狗决定'], a.dog, tapDog, 'dash'))]);
+    const tip = [multi ? '可以选好几样' : '', q.小字 && q.小字 !== '可以选好几样' && !/^填空/.test(q.小字) ? named(q.小字, p) : '', q.我加的 ? '你自己加的题' : ''].filter(Boolean).join('，');
+    const del = q.我加的 ? el('u', { text: '删掉', role: 'button', onclick: async () => { if (await ask(`删掉「${q.问}」这道题？`, ['只删你自己加的这一道，卡里原来的题不动。'])) { conf().mine[card.编号] = (conf().mine[card.编号] || []).filter((x) => x.编号 !== id); delete P.a[id]; ui.openQ = ''; again(); } } }) : null;
+    const line = tip || del ? el('div', { class: 'xg-qt' }, [el('small', { text: tip }), del]) : null;
+    const dogChip = chip([dog(), '小狗决定'], a.dog, tapDog, 'dash');
+    if (!q.选项.length) return el('div', { class: 'xg-in' }, [line, a.dog ? null : ownBox(), el('div', { class: 'xg-chips' }, dogChip)]);
     const showOwn = a.open || !!a.own.trim();
-    return el('div', { class: 'xg-q', 'data-q': q.编号 }, [title, tip, el('div', { class: 'xg-chips' }, [
-      ...q.选项.map((o) => { const on = a.on.includes(o.字); return chip(named(o.字, p), on, () => tapOpt(o), 'opt'); }),
-      chip([dog(), '小狗决定'], a.dog, tapDog, 'dash'),
-      chip('✎ 自己写', showOwn, () => { if (showOwn && !a.own.trim()) a.open = false; else if (showOwn) { a.own = ''; a.open = false; } else { a.open = true; a.dog = false; } again(); }, 'dash'),
+    return el('div', { class: 'xg-in' }, [line, el('div', { class: 'xg-chips' }, [
+      ...q.选项.map((o) => chip(named(o.字, p), a.on.includes(o.字), () => tapOpt(o), 'opt')),
+      dogChip,
+      chip('✎ 自己写', showOwn, () => { clearTimeout(ui.later); if (showOwn && !a.own.trim()) a.open = false; else if (showOwn) { a.own = ''; a.open = false; } else { a.open = true; a.dog = false; } again(); }, 'dash'),
     ]), showOwn ? ownBox() : null]);
   };
-  const rest = qs.filter((q) => !q.要紧);
-  const isOpen = !!ui.more[card.编号];
-  const done = rest.filter((q) => filled(P.a[q.编号])).length;
-  qs.filter((q) => q.要紧).forEach((q) => b.append(block(q)));
-  b.append(el('div', { class: `xg-more ${isOpen ? 'open' : ''}`, role: 'button', onclick: () => { ui.more[card.编号] = !isOpen; again(); } }, [el('b', { text: '更多细节' }), el('small', { text: rest.length ? `还有 ${rest.length} 题${done ? `，填了 ${done} 题` : '，不填也能去'}` : '可以自己加一道题' }), el('span', { text: '›' })]));
-  if (isOpen) { rest.forEach((q) => b.append(block(q))); b.append(addQuestion(card, again)); }
-  if (Object.values(P.a).some(filled)) b.append(el('p', { class: 'xg-link' }, el('u', { text: '这一页清空，重新选', role: 'button', onclick: async () => { if (await ask('清空这一页选的设定？', ['准则和情节不动，书架上的书也不动。'])) { P.a = {}; again(); } } })));
+  for (const q of qs) {
+    const a = ansOf(P, q);
+    const on = ui.openQ === q.编号;
+    const words = [...named(q.问, p)];
+    const tail = words.pop(); // 箭头跟着最后一个字走，不会自己掉到下一行
+    const lock = a.rnd ? el('i', { class: `xg-lock ${a.lock ? 'on' : ''}`, svg: a.lock ? LOCK : UNLOCK, role: 'button', ariaLabel: a.lock ? '锁上了，再抽也不变' : '锁住这一样', onclick: () => { a.lock = !a.lock; again(); } }) : null;
+    b.append(el('div', { class: `xg-q fold ${on ? 'open' : ''}`, 'data-q': q.编号, onclick: (e) => { if (!e.target.closest('.xg-in, .xg-lock')) flip(q.编号); } }, [
+      el('div', { class: 'xg-qh', role: 'button', ariaExpanded: String(on) }, [el('b', {}, [words.join(''), el('span', { class: 'xg-ar' }, [tail, el('i', { svg: DOWN })])]), lock]),
+      el('div', { class: 'xg-sw' }, on ? opts(q) : said(q)),
+    ]));
+  }
+  b.append(el('div', { class: 'xg-ends' }, [
+    ui.addQ === card.编号 ? addQuestion(card, again) : el('u', { text: '＋ 自己加一道题', role: 'button', onclick: () => { ui.addQ = card.编号; again(); } }),
+    Object.values(P.a).some(filled) ? el('u', { text: '清空重选', role: 'button', onclick: async () => { if (await ask('清空这一页选的设定？', ['准则和情节不动，书架上的书也不动。'])) { P.a = {}; ui.openQ = ''; again(); } } }) : null,
+  ]));
 }
-// 抽的时候，亮的那一格先在选项里蹦几下再落定。只是样子，结果早就定了
-function tumble(b, ids) {
+// 一道合上、一道摊开：两面叠着，一个淡出一个淡进，高度跟着走。摊开的那道要整个露出来，点的那一行要留在眼前
+let settle = null;
+function swing(pane, row, parts) {
+  settle?.(); // 上一次还没走完就又点了：先摆到头
+  const s0 = pane.scrollTop;
+  parts.forEach((x) => { x.from = x.box.offsetHeight; x.old = x.box.firstChild; x.box.replaceChildren(x.next); });
+  parts.forEach((x) => { x.to = x.box.offsetHeight; });
+  const top = row.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
+  const room = pane.clientHeight;
+  const s1 = Math.max(0, Math.min(pane.scrollHeight - room, top - 6, Math.max(s0, top + row.offsetHeight + 10 - room)));
+  if (calm()) return void (pane.scrollTop = s1);
+  const end = () => { settle = null; parts.forEach((x) => { x.old.remove(); x.next.style.opacity = ''; x.box.style.height = ''; }); };
+  settle = end;
+  parts.forEach((x) => x.box.prepend(x.old));
+  let t0;
+  const step = (now) => {
+    if (settle !== end) return;
+    if (!row.isConnected) return void end(); // 半路整页重画过，那边已经是最后的样子
+    t0 ??= now;
+    const k = Math.min(1, (now - t0) / 200);
+    const e = 1 - (1 - k) ** 3;
+    parts.forEach((x) => { x.box.style.height = `${x.from + (x.to - x.from) * e}px`; x.old.style.opacity = Math.max(0, 1 - k * 2.4); x.next.style.opacity = k; });
+    pane.scrollTop = s0 + (s1 - s0) * e;
+    if (k < 1) requestAnimationFrame(step); else end();
+  };
+  step(performance.now());
+}
+// 抽的时候，那行字先滚几下再停。只是样子，结果早就定了
+function tumble(b, ids, wordsOf) {
   if (calm()) return;
   ids.forEach((id, k) => {
-    const chips = [...b.querySelectorAll(`[data-q="${id}"] .xg-chip.opt`)];
-    const final = chips.filter((c) => c.classList.contains('on'));
-    if (chips.length < 2) return;
-    final.forEach((c) => c.classList.remove('on'));
-    let n = 5 + Math.min(k, 6);
-    let cur;
+    const line = b.querySelector(`[data-q="${id}"] .xg-av`);
+    const pool = wordsOf(id);
+    if (!line || pool.length < 2) return;
+    const last = line.textContent;
+    let n = 5 + Math.min(k, 7);
+    line.style.height = `${line.offsetHeight}px`;
+    line.classList.add('hop');
     const hop = () => {
-      cur?.classList.remove('on');
-      if (n-- <= 0) return void final.forEach((c) => c.classList.add('on'));
-      cur = chips[Math.floor(Math.random() * chips.length)]; cur.classList.add('on');
+      if (n-- <= 0) { line.textContent = last; line.style.height = ''; return void line.classList.remove('hop'); }
+      line.textContent = pool[Math.floor(Math.random() * pool.length)];
       setTimeout(hop, 62);
     };
     hop();
@@ -511,7 +570,6 @@ function addLine(placeholder, done) {
 }
 // 读者自己给这个位面加一道题：只存在这台设备上，不动卡
 function addQuestion(card, again) {
-  if (ui.addQ !== card.编号) return el('p', { class: 'xg-link' }, el('u', { text: '＋ 自己加一道题', role: 'button', onclick: () => { ui.addQ = card.编号; again(); } }));
   const q = el('input', { class: 'xg-find', type: 'text', placeholder: '问什么？' });
   const o = el('input', { class: 'xg-find', type: 'text', placeholder: '选项，用顿号或逗号隔开（空着就是填空题）' });
   const multi = el('input', { type: 'checkbox' });
@@ -519,8 +577,9 @@ function addQuestion(card, again) {
     const ask2 = q.value.trim();
     if (!ask2) return void say('warning', '先写问什么。');
     const opts = [...new Set(o.value.split(/[、，,;；\n]/).map((x) => x.trim()).filter(Boolean))].slice(0, 12);
-    (conf().mine[card.编号] ||= []).push({ 编号: `mine_${Date.now().toString(36)}`, 问: ask2, 多选: multi.checked, 选项: opts.map((x) => ({ 字: x })) });
-    ui.addQ = ''; again();
+    const id = `mine_${Date.now().toString(36)}`;
+    (conf().mine[card.编号] ||= []).push({ 编号: id, 问: ask2, 多选: multi.checked, 选项: opts.map((x) => ({ 字: x })) });
+    ui.addQ = ''; ui.openQ = id; again();
   };
   return el('div', { class: 'xg-q xg-addq' }, [el('div', { class: 'xg-qh' }, [el('b', { text: '自己加一道题' }), el('small', { text: '存下来，这个位面以后每次都在' })]), q, o, el('label', { class: 'xg-ck' }, [multi, '可以选好几样']), el('div', { class: 'xg-line' }, [chip('加上', true, ok), chip('不加了', false, () => { ui.addQ = ''; again(); })])]);
 }
@@ -604,7 +663,7 @@ function setupPage(b, x) {
 // ---------- 设置 ----------
 function setPage(b) {
   const s = conf();
-  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '书房的样子' })), capsule([['paper', '纸'], ['night', '夜'], ['tavern', '跟酒馆主题']], s.look, (k) => { s.look = k; keep(); redraw(); })]));
+  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '样子' })), capsule([['paper', '纸'], ['night', '夜'], ['tavern', '跟酒馆主题']], s.look, (k) => { s.look = k; keep(); redraw(); })]));
   b.append(el('div', { class: 'xg-part' }, [el('small', { text: '【现在有的】' }), el('p', { text: `位面 ${CARDS.length} 个，${new Set(CARDS.map((c) => c.分类)).size} 类；书架上 ${s.shelf.length} 本。\n自己加的题 ${Object.values(s.mine).reduce((n, l) => n + l.length, 0)} 道，改过准则的位面 ${Object.values(s.rules).filter((x) => x.on).length} 个，都只存在这台设备上。` })]));
   b.append(el('div', { class: 'xg-part' }, [el('small', { text: '【还没接上的】' }), el('p', { text: '小狗动笔（带路、接着写、换一版）、写作预设、换视角、给点灵感。' })]));
   b.append(el('p', { class: 'xg-tip', text: '世界卡和小狗的画像：香菜大王 & g老师。' }));
@@ -614,14 +673,14 @@ function setPage(b) {
 function addEntry() {
   const menu = document.getElementById('extensionsMenu');
   if (!menu || document.getElementById('xg-entry')) return !!menu;
-  menu.append(el('div', { id: 'xg-entry', class: 'list-group-item flex-container flexGap5 interactable', tabIndex: 0, onclick: open }, [el('div', { class: 'fa-solid fa-dog extensionsMenuExtensionButton' }), el('span', { text: '小狗书房' })]));
+  menu.append(el('div', { id: 'xg-entry', class: 'list-group-item flex-container flexGap5 interactable', tabIndex: 0, onclick: open }, [el('div', { class: 'fa-solid fa-dog extensionsMenuExtensionButton' }), el('span', { text: '万籁俱响' })]));
   return true;
 }
 function start() {
   if (!addEntry()) { const t = setInterval(() => { if (addEntry()) clearInterval(t); }, 800); setTimeout(() => clearInterval(t), 60000); }
   const c = ctx();
   c.eventSource?.on?.(c.eventTypes?.CHAT_CHANGED || 'chat_id_changed', () => { if (root && !root.hidden && stack.length === 1) show(); });
-  window.XiaogouShufang = { open, close };
+  window.Wanlai = { open, close };
   loadCards();
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
