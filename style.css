@@ -1,0 +1,104 @@
+/* 小狗书房。三种样子：纸（默认）、夜、跟酒馆主题 */
+#xg-root { position: fixed; inset: 0; z-index: 30000; display: flex; justify-content: center; background: rgba(0, 0, 0, .38);
+  --bg: #fbfaf7; --ink: #2b2b2e; --card: #fff; --line: #dcd8cf; --soft: #efede7; --pill: #2b2b2e; --pill-ink: #fff;
+  font-family: var(--mainFontFamily, system-ui), sans-serif; font-size: 15px; line-height: 1.6; color: var(--ink); -webkit-text-size-adjust: 100%; }
+#xg-root[hidden] { display: none; }
+#xg-root[data-look="night"] { --bg: #1b1b1d; --ink: #e9e6df; --card: #242427; --line: #3a3a3e; --soft: #2a2a2d; --pill: #e9e6df; --pill-ink: #1b1b1d; }
+#xg-root[data-look="tavern"] { --ink: var(--SmartThemeBodyColor, #2b2b2e); --line: color-mix(in srgb, var(--SmartThemeBodyColor, #888) 22%, transparent); --card: color-mix(in srgb, var(--SmartThemeBodyColor, #888) 5%, transparent); --soft: color-mix(in srgb, var(--SmartThemeBodyColor, #888) 9%, transparent); --pill: var(--SmartThemeBodyColor, #2b2b2e); --pill-ink: var(--SmartThemeBlurTintColor, #fff); }
+#xg-root[data-look="tavern"] .xg-sheet { background: linear-gradient(var(--SmartThemeBlurTintColor, #fbfaf7), var(--SmartThemeBlurTintColor, #fbfaf7)), var(--SmartThemeChatTintColor, #222); }
+#xg-root * { box-sizing: border-box; }
+/* 酒馆主题给 small、em 这些另配了颜色和描边，在书房里一律跟着正文走 */
+#xg-root, #xg-root * { text-shadow: none; }
+#xg-root small, #xg-root em, #xg-root u, #xg-root i, #xg-root b, #xg-root p, #xg-root h3, #xg-root label, #xg-root span { color: inherit; }
+#xg-root .xg-cap > span { color: color-mix(in srgb, var(--ink) 62%, transparent); }
+#xg-root .xg-cap > span.on, #xg-root .xg-cats > span.on, #xg-root .xg-chip.on { color: var(--pill-ink); }
+#xg-root .xg-link u.warn { color: #c2523f; }
+.xg-sheet { width: 100%; max-width: 560px; height: 100%; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); padding-top: env(safe-area-inset-top, 0px); }
+.xg-bar { flex: none; display: flex; align-items: center; gap: 9px; height: 52px; padding: 0 16px 0 18px; }
+.xg-bar > b { flex: 1; min-width: 0; font-size: 17.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xg-bk { font-size: 27px; line-height: 1; width: 26px; margin-top: -4px; opacity: .7; cursor: pointer; }
+.xg-gear, .xg-x { display: grid; place-items: center; width: 34px; height: 34px; font-size: 18px; opacity: .6; cursor: pointer; }
+.xg-x { font-size: 15px; }
+.xg-rt { font-size: 13.5px; opacity: .62; padding: 6px 4px; cursor: pointer; white-space: nowrap; }
+.xg-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 4px 18px calc(28px + env(safe-area-inset-bottom, 0px)); }
+.xg-dog { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -.26em; margin-right: .3em; font-style: normal; }
+.xg-dog svg { display: block; width: 100%; height: 100%; }
+.xg-dog.big { width: 39px; height: 26px; margin: 0; vertical-align: middle; flex: none; }
+/* 会滑的胶囊 */
+.xg-cap { position: relative; display: flex; background: var(--soft); border-radius: 999px; padding: 4px; margin-bottom: 14px; }
+.xg-cap::before { content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n)); border-radius: 999px; background: var(--pill); transform: translateX(calc(var(--i) * 100%)); transition: transform .17s ease; }
+.xg-cap > span { position: relative; flex: 1; text-align: center; padding: 7px 2px; font-size: 14.5px; color: color-mix(in srgb, var(--ink) 62%, transparent); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .17s; }
+.xg-cap > span.on { color: var(--pill-ink); font-weight: 600; }
+.xg-pair { display: flex; align-items: center; gap: 11px; padding: 2px 2px 13px; }
+.xg-av { flex: none; width: 40px; height: 40px; border-radius: 12px; object-fit: cover; background: var(--soft); display: grid; place-items: center; font-style: normal; font-size: 18px; }
+.xg-av svg { width: 24px; height: 24px; }
+.xg-pair p { margin: 0; min-width: 0; }
+.xg-pair b { display: block; font-size: 15.5px; }
+.xg-pair small { font-size: 12.5px; opacity: .55; }
+.xg-find, .xg-ta { display: block; width: 100%; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); padding: 9px 15px; font: inherit; font-size: 16px; margin: 0 0 11px; outline: none; -webkit-appearance: none; appearance: none; }
+.xg-ta { border-radius: 13px; padding: 9px 12px; margin: 9px 0 0; line-height: 1.6; resize: none; overflow: hidden; min-height: 42px; }
+.xg-ta.thin { font-size: 16px; opacity: .85; }
+.xg-find::placeholder, .xg-ta::placeholder { color: color-mix(in srgb, var(--ink) 40%, transparent); }
+.xg-cats { display: flex; gap: 7px; overflow-x: auto; margin: 0 -18px 12px 0; padding-right: 18px; scrollbar-width: none; }
+.xg-cats::-webkit-scrollbar { display: none; }
+.xg-cats > span, .xg-chip { flex: none; display: inline-flex; align-items: center; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 13.5px; line-height: 1.5; cursor: pointer; }
+.xg-cats > span.on, .xg-chip.on { background: var(--pill); border-color: var(--pill); color: var(--pill-ink); }
+.xg-chip { flex: 0 1 auto; }
+.xg-chip.dash { border-style: dashed; background: none; color: color-mix(in srgb, var(--ink) 78%, transparent); }
+.xg-chip.dash.on { border-style: solid; background: var(--pill); color: var(--pill-ink); }
+.xg-chip.dim { opacity: .5; }
+.xg-chip.open { display: block; flex: 1 1 100%; border-radius: 14px; padding: 9px 13px; line-height: 1.65; }
+.xg-chip.open b { margin-right: 9px; }
+.xg-chip.open em { font-style: normal; font-size: 12px; opacity: .6; }
+.xg-wc { border: 1px solid var(--line); border-radius: 18px; background: var(--card); padding: 12px 15px 11px; margin-bottom: 9px; cursor: pointer; }
+.xg-wc b { font-size: 16px; }
+.xg-wc small { margin-left: 9px; font-size: 12px; opacity: .5; }
+.xg-wc p { margin: 3px 0 0; font-size: 13.5px; line-height: 1.65; opacity: .82; }
+.xg-wc:active, .xg-bk2:active, .xg-go:active { opacity: .7; }
+.xg-ask { margin: 2px 0 6px; font-family: "Noto Serif CJK SC", "Songti SC", "Source Han Serif SC", serif; font-size: 16.5px; line-height: 1.75; }
+.xg-intro { margin: 0 0 4px; font-size: 13.5px; opacity: .6; }
+.xg-q { margin-top: 17px; }
+.xg-qh { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.xg-qh b { font-size: 15.5px; }
+.xg-qh small { font-size: 12px; opacity: .5; }
+.xg-qh u, .xg-link u { text-decoration: none; font-size: 12.5px; opacity: .6; cursor: pointer; }
+.xg-qtip { display: block; margin-top: 2px; font-size: 12.5px; opacity: .55; }
+.xg-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.xg-more { display: flex; align-items: center; gap: 8px; margin-top: 17px; padding: 11px 2px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); cursor: pointer; }
+.xg-more b { font-size: 14.5px; font-weight: 500; }
+.xg-more small { flex: 1; font-size: 12px; opacity: .5; }
+.xg-more span { opacity: .45; font-size: 17px; transition: transform .17s; }
+.xg-more.open { border-bottom-color: transparent; }
+.xg-more.open span { transform: rotate(90deg); }
+.xg-sp { height: 16px; }
+.xg-go { display: flex; align-items: center; justify-content: center; margin-top: 16px; padding: 12px 0; border-radius: 15px; background: var(--pill); color: var(--pill-ink); font-size: 16px; font-weight: 600; cursor: pointer; }
+.xg-go.busy { opacity: .5; pointer-events: none; }
+.xg-link { margin: 14px 0 0; text-align: center; }
+.xg-link u.warn { color: #c2523f; opacity: .9; font-size: 13.5px; }
+.xg-line { display: flex; gap: 8px; align-items: center; margin-top: 9px; }
+.xg-line .xg-find { margin: 0; flex: 1; }
+.xg-addq .xg-find { margin: 9px 0 0; border-radius: 13px; }
+.xg-ck { display: flex; align-items: center; gap: 7px; margin-top: 9px; font-size: 13.5px; }
+.xg-tip { margin: 14px 2px 0; font-size: 12.5px; line-height: 1.7; opacity: .55; }
+.xg-note { margin: 2px 0 6px; padding: 10px 13px; border-radius: 13px; background: var(--soft); font-size: 13.5px; line-height: 1.7; }
+.xg-part { margin-top: 13px; padding: 11px 13px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.xg-part small { font-size: 12px; opacity: .5; }
+.xg-part p { margin: 3px 0 0; font-size: 14px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.xg-grp { margin: 14px 2px 7px; font-size: 12.5px; opacity: .55; }
+.xg-bk2 { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); padding: 12px 14px; margin-bottom: 9px; cursor: pointer; }
+.xg-bk2 .spine { flex: none; width: 5px; align-self: stretch; border-radius: 3px; background: var(--pill); opacity: .8; }
+.xg-bk2 p { margin: 0; flex: 1; min-width: 0; }
+.xg-bk2 b { display: block; font-size: 16px; margin-left: -6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xg-bk2 small { display: block; font-size: 12.5px; opacity: .55; }
+.xg-bk2 em { display: block; font-style: normal; font-size: 13.5px; margin-top: 3px; opacity: .82; }
+.xg-bk2 > span { opacity: .35; font-size: 18px; }
+.xg-empty { text-align: center; padding: 46px 10px 10px; }
+.xg-empty .xg-dog.big { width: 96px; height: 64px; opacity: .55; }
+.xg-empty p { margin: 12px 0 0; font-size: 13.5px; opacity: .6; }
+.xg-read p { margin: 0 0 .95em; font-family: "Noto Serif CJK SC", "Songti SC", "Source Han Serif SC", serif; font-size: 16.5px; line-height: 1.95; text-align: justify; -webkit-user-select: text; user-select: text; }
+.xg-read .xg-empty p, .xg-read .xg-part p, .xg-read p.xg-tip { font-family: inherit; text-align: inherit; }
+.xg-read .xg-empty p { font-size: 13.5px; line-height: 1.7; text-align: center; }
+.xg-read .xg-part p { font-size: 14px; line-height: 1.75; margin: 3px 0 0; }
+.xg-read .chn { margin-top: 6px; font-size: 12.5px; opacity: .5; letter-spacing: .1em; }
+.xg-read h3 { margin: 2px 0 16px; font-family: "Noto Serif CJK SC", "Songti SC", serif; font-size: 23px; }
+.xg-read .end { text-align: center; font-size: 12.5px; opacity: .4; margin: 20px 0 14px; }

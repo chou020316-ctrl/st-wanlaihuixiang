@@ -1,0 +1,12 @@
+{
+  "display_name": "小狗书房",
+  "loading_order": 60,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "香菜大王 & g老师 & 小克",
+  "version": "0.1.0",
+  "homePage": "",
+  "auto_update": true
+}
