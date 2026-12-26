@@ -150,9 +150,12 @@
 .xg-lock { display: block; width: 30px; height: 30px; margin: -6px 0 -6px auto; padding: 6px; opacity: .42; cursor: pointer; }
 .xg-lock.on { opacity: 1; }
 /* 一道题两行：问什么、选了什么。点一下才摊开 */
-.xg-q.fold, .xg-q.lone { margin: 0; padding: 9px 0 10px; cursor: pointer; }
+.xg-q.fold, .xg-q.grp, .xg-q.lone { margin: 0; padding: 9px 0 10px; cursor: pointer; }
+.xg-q.grp.still { cursor: default; padding-bottom: 14px; }
 .xg-roll + .xg-q.fold { padding-top: 15px; }
-.xg-q.fold .xg-qh, .xg-q.lone .xg-qh { flex-wrap: nowrap; }
+.xg-q.fold .xg-qh, .xg-q.grp .xg-qh, .xg-q.lone .xg-qh { flex-wrap: nowrap; }
+#xg-root .xg-sub { margin: 0; padding-top: 2px; font-size: 13.5px; line-height: 1.6; color: color-mix(in srgb, var(--ink) 62%, transparent); }
+.xg-chips.gap { margin-top: 12px; }
 .xg-ar { white-space: nowrap; }
 .xg-ar i { display: inline-block; width: 17px; height: 17px; margin: 0 0 0 7px; vertical-align: -.2em; opacity: .5; transition: transform .2s; }
 .xg-q.open .xg-ar i { transform: rotate(180deg); }

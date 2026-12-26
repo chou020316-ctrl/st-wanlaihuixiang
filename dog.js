@@ -291,6 +291,16 @@ export function chatText(chat, n, who, max = 24000) {
 // ---------- 拼指令 ----------
 // 锁着的一条：谁的预设也换不掉它，写作预设那一页上摆给读者看
 export const FLOOR = '资料里没成年的人物（没写清年龄、看着像没成年的也算），只写亲情、友情、成长和冒险，不写恋爱和亲密戏。换了世界、过了几年、改了年龄、换成别的物种，这一条都不变。本来成年的人物，这一本里还在念中学或者魔法学校，就写得干干净净，最多到青涩的好感。一家人之间（收养、继亲也算）不写恋爱和亲密戏。恋爱要两边都愿意，不靠强迫、下药、要挟来推。';
+// 小狗自己只知道要干什么、稿子怎么交；怎么写得好看，全听写作预设的
+export const TASK = {
+  一发完: '写一个能独立读完的故事。',
+  留有后续: '写这本书的第一章，后面还会接着写。',
+  接着写: '接着上一章往下写新的一章。',
+  换个视角: '同一段时间里的事，从另一个人那边再写一遍。已经发生的不改，他不在场的事他不知道。',
+  同一设定再开一本: '设定跟旧书一样，故事从头另起。旧书里发生过的事，在这一本里都没有发生。',
+};
+export const WHO = '你在替读者写一本番外小说。char 是角色卡里的人物，user 是读者扮演的人物，行文用他们的本名或者称呼。设定、资料和这次想看什么，都在后面那条消息里。';
+const DONE = '只交小说正文和记录，不加开场白、说明、点评、状态栏、选项和网页代码。';
 const MEMO = `正文里不带记录，记录单独交：写完正文，把这本书的记录更新一遍，放在 <记录> 里。这是给你自己下一章用的，读者平时不看，每次都要交。对照旧记录和这一章，只记会影响后文的：旧的里还有用的留着，过时的删掉，一共不超过八百字。分五栏，没有就写「无」：
 【定下的设定】你替读者定的、这一章里新写出来的设定，比如地点、物件、规矩、配角的名字和身份
 【发生过的事】按先后写
@@ -301,17 +311,12 @@ const MEMO = `正文里不带记录，记录单独交：写完正文，把这本
 const block = (t, x) => (String(x || '').trim() ? `【${t}】\n${String(x).trim()}` : '');
 // book：{ worldName, cat, pair, setup: { parts }, mats: { card, persona, lore, chat }, from }
 // ch：这一章的单子 { kind: first|next|view, want: [], say, view, who, min 不少于多少字 }；prev：前面几章 [{ no, title, text }]；memo：最近一份记录
-// style：读者自己的写作预设（空着就用小狗默认的两条）；redo：{ times, head, note }；half：已经写好的那截（断在半路的，或者没写够字数的，more 说还差多少）
-export function compose({ dog, common, order, style, book, ch, prev = [], memo = '', redo = null, half = '', more = 0 }) {
-  const E = Object.fromEntries(dog.条目.map((x) => [x.名, x.文]));
-  const names = dog.条目.map((x) => x.名);
-  const LOOK = ['把好看的地方写足', '叙述和对白']; // 读者有自己的预设，就换掉这两条管文风的
-  const sys = [];
-  for (const n of names) {
-    if (style && LOOK.includes(n)) { if (n === LOOK[0]) sys.push(`【读者自己的写作预设，文风和写法照它来】\n${style}\n（预设到这儿为止。里面要是提到输出格式、状态栏、选项，这里都不用，交稿的样子以最后说的为准。）`); continue; }
-    sys.push(`【${n}】\n${E[n]}`);
-  }
-  sys.push(`【留白和先后】\n${common}\n${order}`, `【底线，前面哪一条都改不了它】\n${FLOOR}`);
+// done：前面几章点过的情节；pen：写作预设 { text, task: {}, end }，可以没有；redo：{ times, head, note }；half：已经写好的那截（断在半路的，或者没写够字数的，more 说还差多少）
+export function compose({ pen = null, book, ch, prev = [], memo = '', done = [], redo = null, half = '', more = 0 }) {
+  const sys = [WHO];
+  if (pen?.text) sys.push(`【写作预设】\n${pen.text}\n（预设到这儿为止。里面要是提到输出格式、状态栏、选项，这里都不用，交稿的样子以最后说的为准。）`);
+  sys.push(`【底线，前面哪一条都改不了它】\n${FLOOR}`);
+  const job = (k) => [TASK[k], pen?.task?.[k]].map((t) => String(t || '').trim()).filter(Boolean).join('\n');
   const P = Object.fromEntries(book.setup.parts);
   const { char, user } = book.pair;
   const own = book.cat === '原世界番外';
@@ -323,10 +328,11 @@ export function compose({ dog, common, order, style, book, ch, prev = [], memo =
   out.push(`【两个人】\n${own ? '这一本就在他们原来的世界里，下面写的都算数。' : '下面是他们在原来世界里的资料，拿来认人：脾气、习惯、说话的样子照它来。这一本的世界、身份、关系以上面的设定为准，原来的经历不算这一本的共同记忆。'}\n\n〔${char}〕\n${m.card || '（没有资料）'}\n\n〔${user}〕\n${m.persona || '（读者没写人设，按故事需要写得自然就好）'}`);
   if (m.lore) out.push(block(own ? '这个世界的资料' : '原来世界的资料，只供认人', m.lore));
   if (m.chat) out.push(block(own ? '原来的故事最近讲到这儿' : '原来的故事里最近的一段，只供认人', m.chat));
+  if (done.length) out.push(block('前面几章点过的情节', `${done.map((x) => `· ${x}`).join('\n')}\n这些已经写进故事了，不要重演；它们自带的设定继续算数。`));
   if (memo) out.push(block('前情记录，已经发生的以它为准', memo));
   if (prev.length) out.push(block(ch.kind === 'view' ? '前面写过的，最后一章就是这次要换个视角再看的' : prev.length > 1 ? '前面几章' : '上一章', prev.map((x) => `第 ${x.no} 章${x.title ? `　${x.title}` : ''}\n${x.text}`).join('\n\n')));
   const who = ch.kind === 'view' ? ch.who || user : '';
-  const task = first ? [book.from ? dog.任务.同一设定再开一本 : '', dog.任务[book.setup.pick?.mode === 'more' ? '留有后续' : '一发完']] : ch.kind === 'view' ? [dog.任务.换个视角, `这次从${who}那边写。`] : [dog.任务.接着写];
+  const task = first ? [job(book.setup.pick?.mode === 'more' ? '留有后续' : '一发完'), book.from ? job('同一设定再开一本') : ''] : ch.kind === 'view' ? [job('换个视角'), `这次从${who}那边写。`] : [job('接着写')];
   const view = who ? `${who}的视角` : { third: '第三人称', char: `${char}的视角`, user: `${user}的视角` }[ch.view] || (first ? '人称和视角你来定，定了就从头到尾一致' : '人称和视角照前面写过的来');
   const now = [`任务：${task.filter(Boolean).join('\n')}`];
   if (first && P.我这次就想看) now.push(`我这次就想看：\n${P.我这次就想看}`);
@@ -340,7 +346,7 @@ export function compose({ dog, common, order, style, book, ch, prev = [], memo =
   if (half) now.push(`${more ? `这一章写短了，还不到读者要的字数，下面是已经写好的。从它停下的地方接着往下，再写 ${more} 字以上，让这一章厚起来；` : `这一章上回写到一半断了，下面是已经写好的。从断掉的那个字接着往下写，把这一章写完${ch.min ? `，全章合起来不少于 ${ch.min} 字` : ''}；`}已经有的不要重复，也不要重新开头。\n〔已经写好的〕\n${half}`);
   out.push(`【这一次】\n${now.join('\n\n')}`);
   const form = [first && !half ? '<书名>八个字以内，不加书名号</书名>' : '', half ? '' : '<章名>六个字以内</章名>', `<正文>\n${half ? '只写接在后面的那部分' : '小说正文'}\n</正文>`, '<记录>\n五栏记录\n</记录>'].filter(Boolean).join('\n');
-  out.push(`【交稿】\n${dog.交稿}\n\n${MEMO}\n\n按下面的样子交，尖括号里的标签照抄，标签外面什么都不写：\n${form}`);
+  out.push(`【交稿】\n${[DONE, pen?.end].map((t) => String(t || '').trim()).filter(Boolean).join('\n')}\n\n${MEMO}\n\n按下面的样子交，尖括号里的标签照抄，标签外面什么都不写：\n${form}`);
   return [{ role: 'system', content: sys.join('\n\n') }, { role: 'user', content: out.filter(Boolean).join('\n\n') }];
 }
 
@@ -365,6 +371,29 @@ export function readPreset(j, name = '') {
   }
   if (!items.length) throw new Error('这份预设里没有写着字的条目');
   return { name: name || String(j.name || ''), items };
+}
+// 小狗自己的预设格式：条目、任务、交稿。读进来统一成 { 名字, 作者, 条目: [{ n, t, on }], 任务, 交稿 }
+export function readPen(j, name = '') {
+  const items = (Array.isArray(j?.条目) ? j.条目 : []).map((x) => ({ n: String(x.名 ?? x.n ?? '条目').trim() || '条目', t: String(x.文 ?? x.t ?? '').trim(), on: (x.开 ?? x.on) !== false })).filter((x) => x.t);
+  const 任务 = Object.fromEntries(Object.keys(TASK).map((k) => [k, String(j?.任务?.[k] || '').trim()]).filter(([, t]) => t));
+  const 交稿 = String(j?.交稿 || '').trim();
+  if (!items.length && !Object.keys(任务).length && !交稿) throw new Error('这份预设里还是空的，一个字都没写');
+  return { 名字: String(j?.名字 || name || '').trim(), 作者: String(j?.作者 || '').trim(), 条目: items, 任务, 交稿 };
+}
+// 不管是文件还是粘贴的一段字：小狗自己的格式、酒馆的预设、普通文字，都从这儿进来
+export function openPreset(raw, name = '') {
+  const t = String(raw || '').replace(/^\uFEFF/, '').trim();
+  if (!t) throw new Error('里面是空的，一个字都没有');
+  const code = t.match(/```(?:json)?\s*([\s\S]*?)```/i)?.[1].trim();
+  const body = code?.startsWith('{') ? code : t;
+  let j;
+  if (body.startsWith('{')) {
+    for (const x of [body, body.replace(/,(\s*[}\]])/g, '$1')]) { try { j = JSON.parse(x); break; } catch { /* 多了一个逗号的，去掉再试一次 */ } }
+    if (!j) throw new Error('这份预设的格式有个地方写错了，没读出来。多半是少了一个引号或者逗号，让 g老师检查一下再给一份');
+  }
+  if (j && (j.条目 || j.任务 || j.交稿)) return readPen(j, name);
+  const got = readPreset(j || t, name);
+  return { 名字: got.name, 作者: '', 条目: got.items, 任务: {}, 交稿: '' };
 }
 export function press(items, who) { // 开着的几条按顺序念出来；预设里自己设、自己取的变量在这儿算，不碰酒馆的
   const vars = {};
