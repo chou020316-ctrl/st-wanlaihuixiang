@@ -65,9 +65,15 @@
 .xg-sec.tap { margin-top: 16px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); cursor: pointer; }
 .xg-sec.tap.open { border-bottom-color: transparent; padding-bottom: 6px; }
 .xg-sec.tap.open > span { transform: rotate(90deg); }
-.xg-rule { margin-top: 0; }
+.xg-part.xg-rule { margin-top: 0; }
 #xg-root .xg-rule p { margin: 0 0 .7em; font-size: 14px; line-height: 1.8; }
-#xg-root .xg-rule p:last-child { margin-bottom: 0; }
+#xg-root .xg-rule p.none { opacity: .55; }
+.xg-acts { display: flex; justify-content: flex-end; align-items: center; gap: 20px; }
+.xg-rule .xg-acts { margin: 4px 0 -5px; padding-top: 5px; border-top: 1px solid var(--line); }
+.xg-acts u { text-decoration: none; font-size: 13.5px; opacity: .72; padding: 6px 0; cursor: pointer; }
+.xg-acts .slot { display: contents; }
+.xg-ta.rule { margin-top: 0; line-height: 1.75; }
+.xg-tip.near { margin-top: 8px; }
 .xg-q { margin-top: 17px; }
 .xg-q.first { margin-top: 0; }
 .xg-sec:not(.tap) + .xg-q:not(.first) { margin-top: 11px; }

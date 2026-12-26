@@ -31,7 +31,8 @@ const ask = async (title, lines = []) => {
   if (P?.show?.confirm) return !!(await P.show.confirm(title, lines.map((t) => `<p>${String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</p>`).join('')));
   return window.confirm([title, ...lines].join('\n'));
 };
-const grow = (t) => { t.style.height = 'auto'; t.style.height = `${Math.max(42, t.scrollHeight + 2)}px`; };
+// 跟着字长高。量高度时框会先缩一下，页面靠底的时候会被带着跳，所以量完把位置放回去
+const grow = (t) => { const y = body?.scrollTop; t.style.height = 'auto'; t.style.height = `${Math.max(42, t.scrollHeight + 2)}px`; if (body && body.scrollTop !== y) body.scrollTop = y; };
 function area(value, placeholder, on, cls = '') {
   const t = el('textarea', { class: `xg-ta ${cls}`, rows: 1, placeholder, value: value || '' });
   t.addEventListener('input', () => { grow(t); on(t.value); });
@@ -48,7 +49,7 @@ function capsule(items, cur, pick) {
 
 // ---------- 存着的东西 ----------
 // 小东西（选到一半的题、自己加的题、书架目录）放酒馆设置里；每本书的正文单独存成一个文件，设置文件不会被撑大
-const DEF = { v: 1, look: 'paper', picks: {}, mine: {}, shelf: [], recent: '' };
+const DEF = { v: 1, look: 'paper', picks: {}, mine: {}, rules: {}, shelf: [], recent: '' };
 function conf() {
   const s = ctx().extensionSettings;
   if (!s[NAME] || typeof s[NAME] !== 'object') s[NAME] = {};
@@ -88,6 +89,20 @@ const COMMON_RULE = '读者选择的设定是本篇故事成立的基础。未�
 // 几处对不上时听谁的
 const ORDER_RULE = '几处说法对不上时，先听读者自己写的，再听读者选的，再看基本准则，最后才是你自己补的。';
 
+// 基本准则：卡里的原版，或者读者自己改过的那份。
+// 改的只存在这台设备上，卡文件不动：rules[卡编号] = { text 改过的, base 改的时候卡里的原文, on 现在用的是不是改过的 }。
+// 「还原」只是换回原版，改过的还留着，手滑了能拿回来
+const tidy = (t) => String(t || '').split(/\n+/).map((x) => x.trim()).filter(Boolean);
+const rawRule = (card) => tidy((card.规则 || []).join('\n'));
+const editOf = (card) => conf().rules[card.编号];
+const rulesOf = (card) => { const e = editOf(card); return e?.on ? tidy(e.text) : rawRule(card); };
+function setRule(card, text) { // 边写边存；改回跟原版一模一样，就当没改过
+  const base = rawRule(card).join('\n');
+  if (tidy(text).join('\n') === base) delete conf().rules[card.编号];
+  else conf().rules[card.编号] = { text, base, on: true };
+  keep();
+}
+
 // ---------- 这一对 ----------
 function pair() {
   const c = ctx();
@@ -123,7 +138,7 @@ function brief(card, P, p = pair()) {
   const VIEW = { '': '', third: '第三人称', char: `${p.char || '他'}的视角`, user: `${p.user || '你'}的视角` };
   const LEN = { '': '', s: '短一点，八百字上下', m: '一千五百字上下', l: '长一点，三千字上下' };
   return [
-    ['基本准则', [`世界：${card.名字}`, ...(card.规则 || []).map((r) => named(r, p))].join('\n')],
+    ['基本准则', [`世界：${card.名字}`, ...rulesOf(card).map((r) => named(r, p))].join('\n')],
     ['选定的设定', fix.map((t) => `· ${t}`).join('\n')],
     ['两个人', p.char ? `${p.char} 和 ${p.user || '读者扮演的人'}（角色卡、人设和相关世界书，开写时带上）` : '还没打开角色'],
     ['我这次就想看', [...wants.map((t) => `· ${t}`), P.say.trim()].filter(Boolean).join('\n')],
@@ -235,11 +250,7 @@ function worldPage(b, card) {
   // 三大部分：基本准则（跟着世界走，不管怎么选都成立）、可选设定（跟着书走）、特别想看到的情节（跟着这一章走）
   const fold = (k) => () => { ui.more[k] = !ui.more[k]; redraw(); };
   const sec = (title, small, right, tap, cls = '') => el('div', { class: `xg-sec ${cls}`, ...(tap ? { role: 'button', onclick: tap } : {}) }, [el('b', { text: title }), el('small', { text: small }), right || null]);
-  if ((card.规则 || []).length) {
-    const kR = `rule:${card.编号}`;
-    b.append(sec('基本准则', '不管怎么选都成立', el('span', { text: '›' }), fold(kR), `tap ${ui.more[kR] ? 'open' : ''}`));
-    if (ui.more[kR]) b.append(el('div', { class: 'xg-part xg-rule' }, card.规则.map((r) => el('p', { text: named(r, p) }))));
-  }
+  rulePart(b, card, p, sec, fold);
   b.append(sec('可选设定', '都能空着，空着的小狗自己发挥'));
   key.forEach((q) => b.append(qBlock(q)));
   b.append(el('div', { class: `xg-more ${open2 ? 'open' : ''}`, role: 'button', onclick: () => { ui.more[card.编号] = !open2; redraw(); } }, [el('b', { text: '更多细节' }), el('small', { text: rest.length ? `还有 ${rest.length} 题${done ? `，填了 ${done} 题` : '，不填也能开写'}` : '可以自己加一道题' }), el('span', { text: '›' })]));
@@ -271,6 +282,28 @@ function worldPage(b, card) {
   const any = Object.values(P.a).some(filled) || P.want.length || P.wantOwn.length || P.say.trim();
   b.append(el('div', { class: 'xg-go', role: 'button', onclick: () => go('这一单', (bb) => briefPage(bb, card)) }, [dog(), '小狗，开写']));
   if (any) b.append(el('p', { class: 'xg-link' }, el('u', { text: '清空这一页，重新选', onclick: async () => { if (await ask('清空这一页选的？', ['只清这个世界选到一半的，书架上的书不动。'])) { delete conf().picks[card.编号]; again(); } } })));
+}
+// 基本准则那一块：点开看、改一改、一键还原、用回我改的
+function rulePart(b, card, p, sec, fold) {
+  const kR = `rule:${card.编号}`; const kE = `edit:${card.编号}`;
+  const e = editOf(card);
+  b.append(sec('基本准则', e?.on ? '你改过' : '不管怎么选都成立', el('span', { text: '›' }), fold(kR), `tap ${ui.more[kR] ? 'open' : ''}`));
+  if (!ui.more[kR]) return;
+  const act = (text, tap) => el('u', { text, role: 'button', onclick: () => { tap(); keep(); redraw(); } });
+  const back0 = () => act('还原', () => { editOf(card).on = false; ui.more[kE] = false; say('success', '换回原版了。你改的那份还留着。'); });
+  if (ui.more[kE]) {
+    const back1 = el('span', { class: 'slot' }, e?.on ? back0() : null);
+    b.append(area(e?.on ? e.text : rawRule(card).join('\n\n'), '写这个世界里不管怎么选都成立的事，换一行就是新的一段', (v) => { const had = !!editOf(card)?.on; setRule(card, v); if (!!editOf(card)?.on !== had) { back1.replaceChildren(...(had ? [] : [back0()])); b.querySelector('.xg-sec.tap small').textContent = had ? '不管怎么选都成立' : '你改过'; } }, 'rule'),
+      el('p', { class: 'xg-tip near', text: '换一行就是新的一段，边改边存。书架上的书不变。' }),
+      el('div', { class: 'xg-acts' }, [back1, act('好了', () => { ui.more[kE] = false; })]));
+    return;
+  }
+  const rules = rulesOf(card);
+  b.append(el('div', { class: 'xg-part xg-rule' }, [
+    ...(rules.length ? rules.map((r) => el('p', { text: named(r, p) })) : [el('p', { class: 'none', text: '准则现在是空的，小狗只看你选的设定。' })]),
+    e?.on && e.base !== rawRule(card).join('\n') ? el('small', { class: 'xg-qtip', text: '这张卡的准则后来更新过，你现在用的还是自己改的那份。点「还原」就是新的。' }) : null,
+    el('div', { class: 'xg-acts' }, [e?.on ? back0() : e ? act('用回我改的', () => { e.on = true; }) : null, act('改一改', () => { ui.more[kE] = true; })]),
+  ]));
 }
 // 一行输入：回车或点「好了」
 function addLine(placeholder, done) {
@@ -367,7 +400,7 @@ function setupPage(b, x) {
 function setPage(b) {
   const s = conf();
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '书房的样子' })), capsule([['paper', '纸'], ['night', '夜'], ['tavern', '跟酒馆主题']], s.look, (k) => { s.look = k; keep(); redraw(); })]));
-  b.append(el('div', { class: 'xg-part' }, [el('small', { text: '【现在有的】' }), el('p', { text: `世界卡 ${CARDS.length} 张，${new Set(CARDS.map((c) => c.分类)).size} 类；书架上 ${s.shelf.length} 本。\n自己加的题 ${Object.values(s.mine).reduce((n, l) => n + l.length, 0)} 道，只存在这台设备上。` })]));
+  b.append(el('div', { class: 'xg-part' }, [el('small', { text: '【现在有的】' }), el('p', { text: `世界卡 ${CARDS.length} 张，${new Set(CARDS.map((c) => c.分类)).size} 类；书架上 ${s.shelf.length} 本。\n自己加的题 ${Object.values(s.mine).reduce((n, l) => n + l.length, 0)} 道，改过准则的世界 ${Object.values(s.rules).filter((x) => x.on).length} 个，都只存在这台设备上。` })]));
   b.append(el('div', { class: 'xg-part' }, [el('small', { text: '【还没接上的】' }), el('p', { text: '小狗动笔（开写、接着写、换一版）、写作预设、换视角、给点灵感。' })]));
   b.append(el('p', { class: 'xg-tip', text: '世界卡和小狗的画像：香菜大王 & g老师。' }));
 }
