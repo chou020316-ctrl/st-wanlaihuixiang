@@ -166,11 +166,13 @@ const moreText = (card, P, p = pair()) => {
 function brief(card, P, p = pair()) {
   const fix = [];
   const free = [];
+  const drawn = []; // 随机抽来、也没上锁的：跟点的情节打架时让一让
   for (const q of questions(card)) {
     const a = P.a[q.编号];
     if (!filled(a)) continue;
     const ask2 = named(q.问, p).replace(/[？?]\s*$/, '');
     if (a.dog) { free.push(`${ask2}${q.选项.length ? `（可以从这些里挑，也可以另想：${q.选项.map((o) => named(o.字, p)).join('、')}）` : ''}`); continue; }
+    if (a.rnd && !a.lock) drawn.push(`「${ask2}」`);
     const picked = q.选项.filter((o) => a.on.includes(o.字)).map((o) => named(o.给小狗 || o.字, p));
     const own = a.own.trim();
     fix.push(`${ask2}：${[...picked, own ? `${picked.length ? '另外，' : ''}读者自己写的（以这句为准）——${own}` : ''].filter(Boolean).join('；')}`);
@@ -181,7 +183,7 @@ function brief(card, P, p = pair()) {
   const VIEW = { '': '', third: '第三人称', char: `${p.char || '他'}的视角`, user: `${p.user || '你'}的视角` };
   return [
     ['基本准则', [`世界：${card.名字}`, ...rulesOf(card).map((r) => named(r, p))].join('\n')],
-    ['选定的设定', fix.map((t) => `· ${t}`).join('\n')],
+    ['选定的设定', [...fix.map((t) => `· ${t}`), drawn.length ? `（${drawn.join('')}是随机抽的。还没写进故事以前，要是跟想看的情节对不上，听情节的。）` : ''].filter(Boolean).join('\n')],
     ['我这次就想看', [...wants.map((t) => `· ${t}`), P.say.trim()].filter(Boolean).join('\n')],
     ['不要写', P.no.trim()],
     ['交给小狗', free.length ? ['这几样读者点名要你来定，定下来就写进故事里：', ...free.map((t) => `· ${t}`)].join('\n') : ''],
@@ -1166,7 +1168,7 @@ function apiPage(b, a) {
   const out = el('p', { class: 'xg-tip near' });
   b.append(...field('地址', 'url', '比如 https://api.deepseek.com/v1', { inputMode: 'url' }), kT, kI, mT, mI, list, ...field('叫什么', 'name', '不起也行，就叫模型名'), knob,
     el('div', { class: 'xg-qh' }, el('b', { text: '思考强度' })), capsule(Dog.EFFORT.map((k) => [k, k]), a.effort || 'auto', (k) => { a.effort = k; keep(); }),
-    el('p', { class: 'xg-tip near', text: '空着和 auto 都是听接口自己的。想得越深，等得越久。超时说的是多久没有新字过来，一直在出字就不会断。' }),
+    el('p', { class: 'xg-tip near', text: '空着和 auto 都是听接口自己的。最大 token 连它想的那部分也算在内，要填就填大一点。超时说的是多久没有新字过来，一直在出字就不会断。' }),
     el('div', { class: 'xg-go', role: 'button', onclick: async (e) => {
       const u = e.currentTarget; if (u.classList.contains('busy')) return;
       if (!a.url.trim() || !a.model.trim()) return void (out.textContent = '地址和模型都要填。');

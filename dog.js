@@ -94,7 +94,7 @@ const num = (x) => { const n = Number(String(x ?? '').trim()); return String(x ?
 export const knobs = (a) => ({
   ...(num(a.temp) !== null ? { temperature: num(a.temp) } : {}),
   ...(num(a.max) > 0 ? { max_tokens: Math.round(num(a.max)) } : {}),
-  ...(a.effort && a.effort !== 'auto' ? { reasoning_effort: a.effort } : {}),
+  ...(a.effort && a.effort !== 'auto' ? { reasoning_effort: a.effort === 'max' && /gemini/i.test(a.model || '') ? 'high' : a.effort } : {}), // Gemini 最高一档就叫 high
 });
 // 发出去，一边收一边往外报。停掉、断线、等太久，只要手里已经有字就交回去，用不用由外面定（cut 说明是怎么断的）
 export async function ask(a, messages, { onText, signal, headers, wait = 480000, quiet = 4000 } = {}) {
@@ -112,15 +112,15 @@ export async function ask(a, messages, { onText, signal, headers, wait = 480000,
   const rd = reader(onText);
   try {
     const post = (more) => send(url, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', ...auth(a) }, body: JSON.stringify({ model: String(a.model || '').trim(), messages, stream: true, ...more }) }, headers);
-    const more = knobs(a);
+    let more = knobs(a);
     let res = await post(more);
-    if (!res.ok) {
+    for (let k = 0; !res.ok && k < 2; k++) { // 被退回来的不算次数：换个它认的说法再递一次
       const said = await res.text();
-      if (res.status !== 400 || !more.max_tokens || !/max_completion_tokens/.test(said)) throw oops(res.status, said);
-      const { max_tokens: n, ...rest } = more; // 有的模型管「最大 token」叫另一个名字：被退回来就换个叫法再递一次
-      res = await post({ ...rest, max_completion_tokens: n });
-      if (!res.ok) throw oops(res.status, await res.text());
+      if (res.status === 400 && more.max_tokens && /max_completion_tokens/.test(said)) { const { max_tokens: n, ...rest } = more; more = { ...rest, max_completion_tokens: n }; } else if (res.status === 400 && more.reasoning_effort === 'max' && /effort/i.test(said)) more = { ...more, reasoning_effort: 'high' };
+      else throw oops(res.status, said);
+      res = await post(more);
     }
+    if (!res.ok) throw oops(res.status, await res.text());
     const src = res.body?.getReader?.();
     if (!src) rd.push(await res.text());
     else {
@@ -150,7 +150,7 @@ export async function ask(a, messages, { onText, signal, headers, wait = 480000,
 }
 export async function test(a, headers) {
   const t0 = Date.now();
-  const r = await ask(a, [{ role: 'user', content: '测试连接：只回复「收到」两个字。' }], { wait: 90000, headers });
+  const r = await ask(a, [{ role: 'user', content: '测试连接：只回复「收到」两个字。' }], { wait: 180000, headers });
   return { sec: ((Date.now() - t0) / 1000).toFixed(1), text: r.text.trim() };
 }
 export async function models(a, headers) {
