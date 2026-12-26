@@ -1,4 +1,4 @@
-/* 万籁俱响。三种样子：纸（默认）、夜、跟酒馆主题 */
+/* 万籁回响。三种样子：纸（默认）、夜、跟酒馆主题 */
 #xg-root { position: fixed; inset: 0; z-index: 30000; display: flex; justify-content: center; background: rgba(0, 0, 0, .38);
   --bg: #fbfbf9; --ink: #29292c; --card: #fff; --line: #dbdad4; --soft: #eeedea; --pill: #29292c; --pill-ink: #fff;
   --serif: "Noto Serif CJK SC", "Songti SC", "Source Han Serif SC", serif;

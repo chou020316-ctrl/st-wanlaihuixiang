@@ -1,6 +1,6 @@
-// 万籁俱响 —— 带着这一对去别的世界看看：番外、AU、if 线
+// 万籁回响 —— 带着这一对去别的世界看看：番外、AU、if 线
 // 作者：香菜大王 & g老师 & 小克。世界卡和小狗的画像出自香菜大王 & g老师。
-// 小狗是穿书局的引导员：首页问你想去哪个位面，中间的传送门选位面，书架放写出来的书。
+// 穿书局的名字也叫「万籁回响」，小狗是里头的引导员：首页问你想去哪个位面，中间的传送门选位面，书架放写出来的书。
 // 小狗怎么写字（接口、指令、收稿）在 dog.js，这里只管页面和存东西。
 
 import * as Dog from './dog.js';
@@ -34,7 +34,7 @@ const UNLOCK = svg('<rect x="5.5" y="11" width="13" height="9" rx="2.2"/><path d
 const DOWN = svg('<path d="M6 9.5l6 6 6-6"/>');
 const NEXT = svg('<path d="M9.5 6l6 6-6 6"/>');
 const dog = () => el('i', { class: 'xg-dog', svg: DOG });
-const say = (kind, text) => { try { window.toastr?.[kind]?.(text, '万籁俱响'); } catch { /* 没有提示框就算了 */ } };
+const say = (kind, text) => { try { window.toastr?.[kind]?.(text, '万籁回响'); } catch { /* 没有提示框就算了 */ } };
 const ask = async (title, lines = []) => {
   const P = ctx().Popup;
   if (P?.show?.confirm) return !!(await P.show.confirm(title, lines.map((t) => `<p>${String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</p>`).join('')));
@@ -347,7 +347,7 @@ function homePage(b) {
     setOut(card, P, () => { s.line = ''; });
   };
   const box = el('div', { class: 'xg-askbox' }, [area(s.line, '写一句就行，剩下的小狗安排', (v) => { s.line = v; keep(); }, 'bare'), el('span', { class: 'xg-btn', role: 'button', onclick: go1 }, [dog(), '带路'])]);
-  b.append(el('div', { class: 'xg-hero' }, [el('i', { class: 'xg-dog big', svg: DOG_BIG }), el('h2', { text: '今天想去哪个位面？' }), !p.char ? el('small', { text: '先在酒馆里点开一个角色的聊天，小狗才好带路' }) : apiNow() ? el('small', { text: '穿书局引导员小狗，当班中' }) : el('small', { class: 'go', role: 'button', text: '小狗还没有笔，点这里给它配一支 ›', onclick: () => go('接口', apisPage) })]), box);
+  b.append(el('div', { class: 'xg-hero' }, [el('i', { class: 'xg-dog big', svg: DOG_BIG }), el('h2', { text: '今天想去哪个位面？' }), !p.char ? el('small', { text: '先在酒馆里点开一个角色的聊天，小狗才好带路' }) : apiNow() ? el('small', { text: '万籁回响引导员小狗，当班中' }) : el('small', { class: 'go', role: 'button', text: '小狗还没有笔，点这里给它配一支 ›', onclick: () => go('接口', apisPage) })]), box);
   if (cardsErr) return void b.append(el('p', { class: 'xg-tip', text: `${cardsErr}。关掉重开试试。` }));
   if (!CARDS.length) return void b.append(el('p', { class: 'xg-tip', text: '小狗在核对位面……' }));
   if (!ui.three) { const cats = pickN([...new Set(CARDS.map((c) => c.分类))].filter((c) => c !== '自定义'), 3); ui.three = cats.map((k) => pickN(CARDS.filter((c) => c.分类 === k), 1)[0].编号); }
@@ -1328,7 +1328,7 @@ function readSetPage(b) {
 function addEntry() {
   const menu = document.getElementById('extensionsMenu');
   if (!menu || document.getElementById('xg-entry')) return !!menu;
-  menu.append(el('div', { id: 'xg-entry', class: 'list-group-item flex-container flexGap5 interactable', tabIndex: 0, onclick: open }, [el('div', { class: 'fa-solid fa-dog extensionsMenuExtensionButton' }), el('span', { text: '万籁俱响' })]));
+  menu.append(el('div', { id: 'xg-entry', class: 'list-group-item flex-container flexGap5 interactable', tabIndex: 0, onclick: open }, [el('div', { class: 'fa-solid fa-dog extensionsMenuExtensionButton' }), el('span', { text: '万籁回响' })]));
   return true;
 }
 function start() {

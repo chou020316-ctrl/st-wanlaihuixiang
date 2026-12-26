@@ -1,12 +1,12 @@
 {
-  "display_name": "万籁俱响",
+  "display_name": "万籁回响",
   "loading_order": 60,
   "requires": [],
   "optional": [],
   "js": "index.js",
   "css": "style.css",
   "author": "香菜大王 & g老师 & 小克",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "homePage": "",
   "auto_update": true
 }
