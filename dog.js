@@ -1,0 +1,350 @@
+// 小狗的笔：接口怎么连、资料怎么念、指令怎么拼、稿子怎么收、预设怎么认。
+// 这里不碰界面，也不存东西；要什么都由外面递进来，方便单独检查
+
+// ---------- 接口 ----------
+export function endpoint(u) {
+  let s = String(u || '').trim().replace(/\/+$/, '');
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = `https://${s}`;
+  if (/\/chat\/completions$/i.test(s)) return s;
+  if (/\/v\d+[a-z0-9]*$/i.test(s) || /\/openai$/i.test(s)) return `${s}/chat/completions`;
+  return `${s}/v1/chat/completions`;
+}
+const CORS = '连不上：这个接口不让网页直接访问，或者地址打错了。换一个支持网页直连的地址试试；电脑或 Termux 版酒馆也可以在 config.yaml 里把 enableCorsProxy 打开。';
+const SLOW = '等太久了：接口一直没有字过来。';
+const TOO_LONG = /context.?(?:length|limit|window|size)|(?:prompt|input|request|messages?|content)[^.]{0,40}too (?:long|large|many)|(?:token|input).{0,60}exceed|exceed.{0,50}(?:token|context)|input length should|maximum (?:number of )?(?:input )?tokens|(?:上下文|输入|内容|提示词|token)[^，。]{0,12}(?:过长|太长|超出|超过|超限)|(?:超出|超过)[^，。]{0,14}(?:上下文|长度|token)/i;
+export function explain(status, text) {
+  const t = String(text || '').toLowerCase();
+  if (status === 401 || status === 403) return `密钥不对，或者过期了（${status}）`;
+  if (status === 413 || (TOO_LONG.test(t) && (status !== 429 || /too large/.test(t)))) return `发过去的太长，这个模型一次装不下（${status}）。到「读什么」里少勾几条世界书试试`;
+  if (/model/.test(t) && /not.?found|not exist|does not|invalid|不存在|无效|unknown|no such/.test(t)) return '没有这个模型：看看模型名有没有打错，也可以点「读取模型列表」挑';
+  if (status === 404) return '地址不对：这个地址下面找不到聊天接口（404）';
+  if (status === 402 || /insufficient|余额|balance|quota|credit/.test(t)) return '账户余额不足，或者额度用完了';
+  if (status === 429) return '请求太频繁，被接口限流了（429），等一会儿再试';
+  if ([504, 522, 524].includes(status)) return `等得太久，中转站自己断开了（${status}）。换个快一点的模型再试`;
+  if (status >= 500) return `接口那头出错了（${status}），不是你这边的问题，过一会儿再试`;
+  return `接口没接受（${status}）`;
+}
+const oops = (status, raw) => Object.assign(new Error(explain(status, raw)), { raw: String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 400) });
+// 先直连；被浏览器拦了（跨域）就试酒馆自带的转发
+async function send(url, init, headers) {
+  try { return await fetch(url, init); } catch (e) {
+    if (e?.name === 'AbortError') throw e;
+    let r = null;
+    try { r = await fetch(`/proxy/${url}`, { ...init, headers: { ...(headers?.()['X-CSRF-Token'] ? { 'X-CSRF-Token': headers()['X-CSRF-Token'] } : {}), ...init.headers } }); } catch (e2) { if (e2?.name === 'AbortError') throw e2; }
+    if (r && !(r.status === 404 && /html/i.test(r.headers.get('content-type') || ''))) return r;
+    throw new Error(CORS);
+  }
+}
+const auth = (a) => (String(a.key || '').trim() ? { Authorization: `Bearer ${String(a.key).trim()}` } : {});
+const say = (x) => (Array.isArray(x) ? x.map((y) => (typeof y === 'string' ? y : y?.text || '')).join('') : typeof x === 'string' ? x : '');
+// 边收边拆：来一块认一块。OpenAI、Claude、Gemini 几种写法都认，一整个回来的（不是流式）也认
+export function reader(onText = () => {}) {
+  const out = { text: '', think: 0, finish: '', error: null, done: false };
+  let buf = '';
+  let kind = '';
+  let pend = '';
+  const eat = (j) => {
+    if (j.error) { out.error = j.error; return; }
+    const c = j.choices?.[0];
+    if (c?.index > 0) return;
+    const d = c?.delta || c?.message || {};
+    const thought = say(d.reasoning_content ?? d.reasoning) || say(j.delta?.thinking);
+    const bit = say(c ? d.content ?? c.text : j.delta?.text ?? j.content ?? (j.candidates?.[0]?.content?.parts || []).filter((x) => x.text && !x.thought));
+    out.finish = String(c?.finish_reason || j.delta?.stop_reason || j.candidates?.[0]?.finishReason || out.finish);
+    out.think += thought.length;
+    out.text += bit;
+    if (bit || thought) onText(out);
+  };
+  const line = (l) => {
+    if (!l.trim()) { pend = ''; return; }
+    const m = /^data:\s?(.*)$/.exec(l);
+    if (!m) return;
+    const s = pend + m[1];
+    if (s.trim() === '[DONE]') { out.done = true; return; }
+    let j;
+    try { j = JSON.parse(s); } catch { pend = `${s}\n`; return; }
+    pend = '';
+    eat(j);
+  };
+  return {
+    out,
+    push(piece) {
+      buf += piece;
+      if (!kind) { const h = buf.trimStart(); if (h.length < 6 && !h.includes('\n')) return; kind = /^(?:data|event|id|retry)?:/.test(h) ? 'sse' : 'json'; }
+      if (kind !== 'sse') return;
+      const ls = buf.split(/\r\n|\n|\r/);
+      buf = ls.pop();
+      ls.forEach(line);
+    },
+    end() {
+      if (kind === 'sse') { if (buf.trim()) line(buf); } else if (buf.trim()) { try { eat(JSON.parse(buf)); } catch { out.odd = true; } }
+      buf = '';
+      return out;
+    },
+  };
+}
+// 发出去，一边收一边往外报。停掉、断线、等太久，只要手里已经有字就交回去，用不用由外面定（cut 说明是怎么断的）
+export async function ask(a, messages, { onText, signal, headers, wait = 480000, quiet = 4000, stream = true, extra = {} } = {}) {
+  const url = endpoint(a.url);
+  if (!url) throw new Error('还没填接口地址');
+  const ctrl = new AbortController();
+  let why = '';
+  const stop = () => { why = 'stop'; ctrl.abort(); };
+  if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop);
+  const t0 = Date.now();
+  let tm;
+  const arm = () => { clearTimeout(tm); tm = setTimeout(() => { why = 'slow'; ctrl.abort(); }, Math.max(1000, Math.min(wait, 1500000 - (Date.now() - t0)))); }; // 有字在来就重新算，最长二十五分钟
+  arm();
+  const rd = reader(onText);
+  try {
+    const res = await send(url, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', ...auth(a) }, body: JSON.stringify({ model: String(a.model || '').trim(), messages, stream, ...extra }) }, headers);
+    if (!res.ok) throw oops(res.status, await res.text());
+    const src = res.body?.getReader?.();
+    if (!src) rd.push(await res.text());
+    else {
+      const dec = new TextDecoder();
+      const hush = () => new Promise((r) => { setTimeout(() => r(null), quiet); });
+      for (;;) { // 说了「写完了」之后四秒没动静，就当那头忘了挂电话
+        const r = await (rd.out.finish ? Promise.race([src.read(), hush()]) : src.read());
+        if (!r) { src.cancel().catch(() => {}); break; }
+        if (r.done) { rd.push(dec.decode()); break; }
+        arm();
+        rd.push(dec.decode(r.value, { stream: true }));
+        if (rd.out.done) { src.cancel().catch(() => {}); break; }
+      }
+    }
+    const got = rd.end();
+    if (got.error && !got.text) throw oops(Number(got.error.code || got.error.status) || 400, typeof got.error === 'string' ? got.error : JSON.stringify(got.error));
+    if (got.odd) throw new Error('接口回的东西看不懂：这个地址可能不是 OpenAI 格式的接口');
+    return { text: got.text, think: got.think, finish: got.finish, cut: got.error ? 'net' : /^(?:length|max_tokens)$/i.test(got.finish) ? 'length' : '' };
+  } catch (e) {
+    const got = rd.end();
+    if (why === 'stop') return { text: got.text, think: got.think, finish: '', cut: 'stop' };
+    if (got.text.trim()) return { text: got.text, think: got.think, finish: '', cut: why || 'net' };
+    if (why === 'slow') throw new Error(SLOW);
+    if (e?.name === 'AbortError' || /network|failed|load/i.test(e?.message || '')) throw Object.assign(new Error('网断了，或者接口那头挂断了'), { raw: e?.message });
+    throw e;
+  } finally { clearTimeout(tm); signal?.removeEventListener('abort', stop); }
+}
+export async function test(a, headers) {
+  const t0 = Date.now();
+  const r = await ask(a, [{ role: 'user', content: '测试连接：只回复「收到」两个字。' }], { wait: 60000, headers });
+  return { sec: ((Date.now() - t0) / 1000).toFixed(1), text: r.text.trim() };
+}
+export async function models(a, headers) {
+  const ctrl = new AbortController();
+  const tm = setTimeout(() => ctrl.abort(), 20000);
+  try {
+    const res = await send(endpoint(a.url).replace(/\/chat\/completions$/i, '/models'), { method: 'GET', signal: ctrl.signal, headers: auth(a) }, headers);
+    const text = await res.text();
+    if (!res.ok) throw oops(res.status, text);
+    let j;
+    try { j = JSON.parse(text); } catch { throw new Error('这个接口没有给模型列表，手动填模型名就好'); }
+    return [...new Set((j.data || j.models || []).map((x) => (typeof x === 'string' ? x : x.id || x.name)).filter(Boolean))].sort();
+  } catch (e) { if (e?.name === 'AbortError') throw new Error(SLOW); throw e; } finally { clearTimeout(tm); }
+}
+
+// ---------- 收稿 ----------
+export const count = (t) => String(t || '').replace(/\s+/g, '').length;
+const THINK = '(?:think(?:ing)?|reasoning|思考|思维链)';
+export function unthink(raw) {
+  let s = String(raw || '').replace(new RegExp(`<(${THINK})>[\\s\\S]*?</\\1>`, 'gi'), '');
+  const tails = [...s.matchAll(new RegExp(`</${THINK}>`, 'gi'))]; // 只剩后半个标签：前面都是想的
+  if (tails.length) s = s.slice(tails.at(-1).index + tails.at(-1)[0].length);
+  const at = s.search(new RegExp(`<${THINK}>`, 'i')); // 开了头没收尾：还在想
+  return at >= 0 ? { body: s.slice(0, at), open: true } : { body: s, open: false };
+}
+const L = '[<＜〈【]\\s*';
+const R = '\\s*[>＞〉】]';
+const head = (n) => new RegExp(`(?:^|\\n)[ \\t]*${L}${n}${R}`);
+const tail = (n) => new RegExp(`${L}[/／]\\s*${n}${R}`);
+const label = (t) => String(t || '').split('\n').map((x) => x.trim()).filter(Boolean)[0]?.replace(/^[#*《「“"\s]+|[*》」”"\s]+$/g, '').replace(/^第[\d一二三四五六七八九十百零两]+[章回节][\s：:、.·-]*/, '').slice(0, 24) || '';
+// 交上来的稿子拆成书名、章名、正文、记录。写到一半也能拆；没照格式交的，把认得的几样去掉，剩下都算正文
+export function sheet(raw, whole = false) {
+  const { body, open } = unthink(raw);
+  const s = body.replace(/^[ \t]*```[a-z]*[ \t]*$/gim, '').replace(/\r/g, '');
+  const cut = (n) => { const a = head(n).exec(s); if (!a) return null; const rest = s.slice(a.index + a[0].length); const z = tail(n).exec(rest); return { from: a.index, text: z ? rest.slice(0, z.index) : rest, shut: !!z }; };
+  const one = (n) => { const c = cut(n); return c && (c.shut || /\S[^\n]*\n/.test(c.text)) ? label(c.text) : ''; };
+  const main = cut('正文');
+  const memo = cut('记录');
+  let title = one('章名');
+  let text = '';
+  if (main) text = main.shut ? main.text : main.text.split(head('记录'))[0];
+  else {
+    text = (memo ? s.slice(0, memo.from) : s).replace(new RegExp(`${L}(书名|章名)${R}[\\s\\S]*?(?:${L}[/／]\\s*\\1${R}|\\n|$)`, 'g'), '');
+    if (!whole && count(text) < 100) text = ''; // 才来几个字，还看不出是不是正文
+  }
+  text = text.replace(/[<＜〈][^<>＜＞〈〉\n]{0,5}$/, '').replace(new RegExp(`${L}[/／]?\\s*(?:正文|书名|章名)${R}`, 'g'), '');
+  const ls = text.split('\n').map((x) => x.trim());
+  while (ls.length && !ls[0]) ls.shift();
+  const h = ls[0] || ''; // 正文头一行又写了一遍章名：拿掉；没给章名的，从这儿认
+  if (h.length < 26 && (/^#+\s*\S/.test(h) || /^\**第[\d一二三四五六七八九十百零两]+[章回]/.test(h) || (title && label(h) === title))) { if (!title) title = label(h); ls.shift(); }
+  return { book: one('书名').slice(0, 14), title, text: ls.join('\n').replace(/\n{3,}/g, '\n\n').trim(), memo: memo ? memo.text.replace(/[<＜〈][^<>＜＞〈〉\n]{0,5}$/, '').trim() : '', thinking: open, shut: !!main?.shut };
+}
+
+// ---------- 念资料 ----------
+// 名字换上，别的宏一律不执行：设变量、掷骰子那些会动到酒馆里的东西
+function spell(text, who, vars = null) {
+  let s = String(text ?? '').replace(/<(user|char|bot)>/gi, (m, x) => (/user/i.test(x) ? who.user || '你' : who.char || '他'));
+  for (let k = 0; k < 9; k++) {
+    let hit = false;
+    s = s.replace(/\{\{((?:(?!\{\{|\}\})[\s\S])*)\}\}/g, (m, raw) => {
+      hit = true;
+      const x = raw.trim();
+      if (/^char$/i.test(x)) return who.char || '他';
+      if (/^user$/i.test(x)) return who.user || '你';
+      if (/^newline/i.test(x)) return '\n';
+      const [f, key, ...rest] = x.split('::');
+      const v = rest.join('::');
+      if (vars && /^set(?:global)?var$/i.test(f)) { vars[key] = v; return ''; }
+      if (vars && /^add(?:global)?var$/i.test(f)) { vars[key] = (vars[key] || '') + v; return ''; }
+      if (vars && /^get(?:global)?var$/i.test(f)) return vars[key] ?? '';
+      if (/^(?:random|pick)$/i.test(f)) { const l = [key, ...rest]; return l[Math.floor(Math.random() * l.length)] || ''; }
+      const old = /^(?:random|pick)\s*:\s*([\s\S]+)$/i.exec(x);
+      if (old) { const l = old[1].split(','); return l[Math.floor(Math.random() * l.length)].trim(); }
+      return '';
+    });
+    if (!hit) break;
+  }
+  return s;
+}
+export const fill = (text, who) => spell(text, who);
+// 网页、脚本、状态栏的壳子去掉，留下字
+export const plain = (t) => String(t || '').replace(/\r/g, '')
+  .replace(new RegExp(`<(${THINK})>[\\s\\S]*?</\\1>`, 'gi'), '')
+  .replace(/<!--[\s\S]*?-->/g, '').replace(/<%[\s\S]*?%>/g, '')
+  .replace(/<(style|script|UpdateVariable|StatusBlock|StatusPlaceHolder\w*|details)\b[\s\S]*?<\/\1>/gi, '')
+  .replace(/```(?:html|css|js|javascript|xml)[\s\S]*?```/gi, '')
+  .replace(/<\/?[a-zA-Z][^<>\n]*>/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+// 写番外用不着的露骨设定不念：整条是写这个的不带，别的条目里夹着的几句也拿掉
+const RAW_WORDS = ['性交', '做爱', '交合', '交媾', '性爱', '性器', '下体', '肏', '屌', '鸡巴', '阴茎', '阳具', '肉棒', '龟头', '阴蒂', '阴唇', '阴道', '小穴', '蜜穴', '花穴', '骚穴', '后穴', '菊穴', '乳头', '乳尖', '奶头', '巨乳', '精液', '射精', '内射', '潮吹', '淫水', '淫荡', '淫乱', '淫靡', '自慰', '手淫', '口交', '肛交', '抽插', '勃起', '春药', '媚药', '强奸', '轮奸', '奸淫', '性奴', '肉便器', '全裸', '色情', 'R18', '18禁'];
+const RAW = new RegExp(`${RAW_WORDS.join('|')}|\\b(?:sex\\w*|fuck\\w*|cock|dick|pussy|cum|nsfw|nude|naked|rape\\w*|orgasm\\w*|penis|vagina|nipples?|erotic\\w*|horny|slut\\w*|whore\\w*|bdsm)\\b`, 'i');
+const RAW_ALL = new RegExp(RAW.source, 'gi');
+const RAW_HEAD = /^[\s【\[（(<#*>\-·•]*(?:nsfw|r-?18|18禁|🔞|性癖|性偏好|性经验|性经历|性习惯|性生活|性爱|性方面|xp|敏感(?:点|带|部位)|床上|床事|床笫|情事|房事|sex\w*|kinks?|fetish\w*)[\s】\]）)>*]*(?:[:：]|$)/i;
+const HEAD_LIKE = /^(?:[【\[#<]|\*\*|[^\s：:，。！？「」]{1,10}[:：])/;
+export const isRaw = (title, text) => /nsfw|r-?18|18禁|🔞|色色|涩涩|情色|性爱|床戏|肉戏/i.test(title) || (String(text).match(RAW_ALL) || []).length >= 3;
+export function decent(text) {
+  const out = [];
+  let inside = false;
+  for (const line of String(text || '').split('\n')) {
+    const s = line.trim();
+    if (!s) { inside = false; out.push(line); continue; }
+    if (RAW_HEAD.test(s)) { inside = !s.replace(RAW_HEAD, '').trim(); continue; }
+    if (inside) { if (HEAD_LIKE.test(s)) inside = false; else continue; }
+    if (!RAW.test(line)) { out.push(line); continue; }
+    const kept = (line.match(/[^。！？；!?;…]+[。！？；!?;…」』”]*|[。！？；!?;…」』”]+/g) || [line]).filter((x) => !RAW.test(x)).join('');
+    if (kept.trim()) out.push(kept);
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+// 管格式、变量、状态栏的条目：给别的场合用的，念进来会把交稿的样子带跑
+export const isTool = (title, text) => /状态栏|变量|输出格式|回复格式|格式要求|mvu|init ?var|脚本|前端|美化|小剧场|↓↓|↑↑|={3,}|-{3,}/i.test(title) || /<%|\{\{(?:get|set|add|inc|dec)(?:global)?var|<UpdateVariable|<StatusPlaceHolder|_\.set\(|```(?:html|css|js|javascript|json|ya?ml)/i.test(text);
+const clip = (t, n) => (t.length > n ? `${t.slice(0, n)}\n（后面太长，先念到这儿）` : t);
+export function cardText(ch, who) {
+  const d = ch?.data || {};
+  const get = (k) => decent(plain(fill(d[k] || ch?.[k] || '', who)));
+  const main = get('description');
+  const rows = [['', clip(main, 24000)], ['性格', get('personality')], ['处境', get('scenario')], ['说话的样子', clip(get('mes_example').replace(/<START>/gi, ''), 3000)]];
+  if (count(main) < 200) rows.push(['开场', clip(get('first_mes'), 2400)]); // 卡里没写几个字的，多半都写在开场白里
+  return rows.filter(([, t]) => t).map(([n, t]) => (n ? `${n}：${t}` : t)).join('\n\n');
+}
+export function loreText(entries, who, max = 30000) {
+  let left = max;
+  const out = [];
+  for (const e of entries) {
+    const t = decent(plain(fill(e.content, who)));
+    if (!t) continue;
+    if (t.length > left) { out.push(`【${e.title || '条目'}】${t.slice(0, left)}`); break; }
+    left -= t.length;
+    out.push(`【${e.title || '条目'}】${t}`);
+  }
+  return out.join('\n\n');
+}
+export function chatText(chat, n, who, max = 24000) {
+  const rows = (chat || []).filter((m) => m && !m.is_system && m.mes).slice(-n).map((m) => { const t = decent(plain(fill(m.mes, who))); return t ? `${m.is_user ? who.user : m.name || who.char}：${t}` : ''; }).filter(Boolean);
+  while (rows.length > 1 && rows.join('\n\n').length > max) rows.shift();
+  return rows.join('\n\n');
+}
+
+// ---------- 拼指令 ----------
+// 锁着的一条：谁的预设也换不掉它，写作预设那一页上摆给读者看
+export const FLOOR = '资料里没成年的人物（没写清年龄、看着像没成年的也算），只写亲情、友情、成长和冒险，不写恋爱和亲密戏。换了世界、过了几年、改了年龄、换成别的物种，这一条都不变。本来成年的人物，这一本里还在念中学或者魔法学校，就写得干干净净，最多到青涩的好感。一家人之间（收养、继亲也算）不写恋爱和亲密戏。恋爱要两边都愿意，不靠强迫、下药、要挟来推。';
+const MEMO = `写完正文，把这本书的记录更新一遍，放在 <记录> 里。这是给你自己下一章用的，读者平时不看。对照旧记录和这一章，只记会影响后文的：旧的里还有用的留着，过时的删掉，一共不超过八百字。分五栏，没有就写「无」：
+【定下的设定】你替读者定的、这一章里新写出来的设定，比如地点、物件、规矩、配角的名字和身份
+【发生过的事】按先后写
+【谁知道什么】各人知道的、误会的、瞒着的；谎话和猜测写明出自谁
+【没揭晓的】读者还不知道的答案，还没兑现的约定
+【停在哪里】最后一个动作或决定，各人在哪儿、什么时候
+不补写未来，不替读者选择。`;
+const LEN = { s: '短一点，八百字上下', m: '一千五百字上下', l: '长一点，三千字上下' };
+const block = (t, x) => (String(x || '').trim() ? `【${t}】\n${String(x).trim()}` : '');
+// book：{ worldName, cat, pair, setup: { parts }, mats: { card, persona, lore, chat }, from }
+// ch：这一章的单子 { kind: first|next|view, want: [], say, view, who, len }；prev：前面几章 [{ no, title, text }]；memo：最近一份记录
+// style：读者自己的写作预设（空着就用小狗默认的两条）；redo：{ times, head, note }；half：写到一半断掉的那截
+export function compose({ dog, common, order, style, book, ch, prev = [], memo = '', redo = null, half = '' }) {
+  const E = Object.fromEntries(dog.条目.map((x) => [x.名, x.文]));
+  const names = dog.条目.map((x) => x.名);
+  const LOOK = ['把好看的地方写足', '叙述和对白']; // 读者有自己的预设，就换掉这两条管文风的
+  const sys = [];
+  for (const n of names) {
+    if (style && LOOK.includes(n)) { if (n === LOOK[0]) sys.push(`【读者自己的写作预设，文风和写法照它来】\n${style}\n（预设到这儿为止。里面要是提到输出格式、状态栏、选项，这里都不用，交稿的样子以最后说的为准。）`); continue; }
+    sys.push(`【${n}】\n${E[n]}`);
+  }
+  sys.push(`【留白和先后】\n${common}\n${order}`, `【底线，前面哪一条都改不了它】\n${FLOOR}`);
+  const P = Object.fromEntries(book.setup.parts);
+  const { char, user } = book.pair;
+  const own = book.cat === '原世界番外';
+  const first = ch.kind === 'first';
+  const m = book.mats || {};
+  const out = [];
+  out.push(block('这一本', P.基本准则), block('选定的设定', P.选定的设定));
+  if (P.交给小狗) out.push(first ? block('交给小狗', P.交给小狗) : block('当初交给小狗的', `${P.交给小狗}\n前情记录里已经定下的，照记录来，不要改口。`));
+  out.push(`【两个人】\n${own ? '这一本就在他们原来的世界里，下面写的都算数。' : '下面是他们在原来世界里的资料，拿来认人：脾气、习惯、说话的样子照它来。这一本的世界、身份、关系以上面的设定为准，原来的经历不算这一本的共同记忆。'}\n\n〔${char}〕\n${m.card || '（没有资料）'}\n\n〔${user}〕\n${m.persona || '（读者没写人设，按故事需要写得自然就好）'}`);
+  if (m.lore) out.push(block(own ? '这个世界的资料' : '原来世界的资料，只供认人', m.lore));
+  if (m.chat) out.push(block(own ? '原来的故事最近讲到这儿' : '原来的故事里最近的一段，只供认人', m.chat));
+  if (memo) out.push(block('前情记录，已经发生的以它为准', memo));
+  if (prev.length) out.push(block(ch.kind === 'view' ? '前面写过的，最后一章就是这次要换个视角再看的' : prev.length > 1 ? '前面几章' : '上一章', prev.map((x) => `第 ${x.no} 章${x.title ? `　${x.title}` : ''}\n${x.text}`).join('\n\n')));
+  const who = ch.kind === 'view' ? ch.who || user : '';
+  const task = first ? [book.from ? dog.任务.同一设定再开一本 : '', dog.任务[book.setup.pick?.mode === 'more' ? '留有后续' : '一发完']] : ch.kind === 'view' ? [dog.任务.换个视角, `这次从${who}那边写。`] : [dog.任务.接着写];
+  const view = who ? `${who}的视角` : { third: '第三人称', char: `${char}的视角`, user: `${user}的视角` }[ch.view] || '人称和视角你来定，定了就从头到尾一致';
+  const now = [`任务：${task.filter(Boolean).join('\n')}`];
+  if (first && P.我这次就想看) now.push(`我这次就想看：\n${P.我这次就想看}`);
+  const wants = [...(ch.want || []), ch.say].filter((x) => String(x || '').trim());
+  if (wants.length) now.push(`${ch.kind === 'view' ? '想看那边的' : '这一章想看'}：\n${wants.map((x) => `· ${x}`).join('\n')}`);
+  if (P.不要写) now.push(`不要写：${P.不要写}`);
+  now.push(`写法：${view}；${LEN[ch.len] || '篇幅你来定，把这场戏写足，通常两千字上下'}。`);
+  if (redo) now.push(`这一章读者已经看过 ${redo.times} 版，想看一个新的。${redo.head ? `上一版是这样开头的：「${redo.head}……」这次换个地方切入，事情也换个安排，别跟它走一样的路。` : ''}${redo.note ? `\n读者说：${redo.note}` : ''}`);
+  if (half) now.push(`这一章上回写到一半断了，下面是已经写好的。从断掉的那个字接着往下写，把这一章写完，已经有的不要重复，也不要重新开头。\n〔写到一半的〕\n${half}`);
+  out.push(`【这一次】\n${now.join('\n\n')}`);
+  const form = [first && !half ? '<书名>八个字以内，不加书名号</书名>' : '', half ? '' : '<章名>六个字以内</章名>', `<正文>\n${half ? '接着断掉的地方往下写的部分' : '小说正文'}\n</正文>`, '<记录>\n五栏记录\n</记录>'].filter(Boolean).join('\n');
+  out.push(`【交稿】\n${dog.交稿}\n\n${MEMO}\n\n按下面的样子交，尖括号里的标签照抄，标签外面什么都不写：\n${form}`);
+  return [{ role: 'system', content: sys.join('\n\n') }, { role: 'user', content: out.filter(Boolean).join('\n\n') }];
+}
+
+// ---------- 写作预设 ----------
+// 会跟交稿的样子打架的条目：导入时先替读者关着，想开随时能开
+export const clash = (n, t) => /格式|状态栏|小剧场|思维链|\bcot\b|think|变量|html|前端|总结|摘要|选项|行动建议|字数统计/i.test(n) || /<%|```html|<style|<UpdateVariable/i.test(t);
+// 酒馆的聊天补全预设：词在 prompts，先后和开关在 prompt_order。占位的、空的不要
+export function readPreset(j, name = '') {
+  if (typeof j === 'string') return { name, items: [{ n: '全文', t: j.trim(), on: true }] };
+  const ps = Array.isArray(j?.prompts) ? j.prompts : null;
+  if (!ps) throw new Error('这个文件里没有找到写作条目，可能不是酒馆的聊天补全预设。可以改用粘贴');
+  const orders = (j.prompt_order || []).filter((x) => Array.isArray(x?.order));
+  const ord = (orders.find((x) => String(x.character_id) === '100001') || orders.sort((a, b) => b.order.length - a.order.length)[0])?.order || ps.map((p) => ({ identifier: p.identifier, enabled: p.enabled !== false }));
+  const items = [];
+  for (const o of ord) {
+    const p = ps.find((x) => x.identifier === o.identifier);
+    const t = String(p?.content || '').trim();
+    if (!t) continue;
+    const n = String(p.name || p.identifier || '条目').trim();
+    const bad = clash(n, t);
+    items.push({ n, t, on: o.enabled !== false && !bad, ...(o.enabled !== false && bad ? { off: true } : {}) });
+  }
+  if (!items.length) throw new Error('这份预设里没有写着字的条目');
+  return { name: name || String(j.name || ''), items };
+}
+export function press(items, who) { // 开着的几条按顺序念出来；预设里自己设、自己取的变量在这儿算，不碰酒馆的
+  const vars = {};
+  return items.filter((x) => x.on).map((x) => spell(x.t, who, vars).trim()).filter(Boolean).join('\n\n');
+}

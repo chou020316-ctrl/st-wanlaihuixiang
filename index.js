@@ -120,12 +120,20 @@ const named = (t, p = pair()) => String(t ?? '').replaceAll('{{char}}', p.char |
 // ---------- 细选：选到一半的那一单 ----------
 function pickOf(id) {
   const all = conf().picks;
-  if (!all[id]) all[id] = { a: {}, want: [], wantOwn: [], say: '', no: '', mode: 'one', view: '', len: '' };
+  if (!all[id]) all[id] = { a: {}, more: '', want: [], wantOwn: [], say: '', no: '', mode: 'one', view: '', len: '' };
   return all[id];
 }
 const ansOf = (P, q) => (P.a[q.编号] ||= { on: [], dog: false, own: '' });
 const filled = (a) => !!(a && (a.dog || a.on?.length || a.own?.trim()));
 const questions = (card) => [...card.问题, ...(conf().mine[card.编号] || []).map((q) => ({ ...q, 我加的: true, 要紧: false }))];
+
+// 最后那道开放题。引导问题点一下写进框里，读者接着答；只剩问题没写答案的那一行不带走
+const moreOf = (card) => ({ 标题: card.补充设定?.标题 || '还有哪些世界设定想要补充？', 引导问题: (card.补充设定?.引导问题 || []).map((t) => String(t).trim()).filter(Boolean), 输入框提示: card.补充设定?.输入框提示 || '在这里写下你对这个世界的其他设想……' });
+const moreText = (card, P, p = pair()) => {
+  const bare = new Set(moreOf(card).引导问题.map((t) => named(t, p)));
+  const ls = String(P.more || '').split('\n').map((t) => t.trim()).filter(Boolean);
+  return ls.filter((t, i) => !bare.has(t) || (ls[i + 1] && !bare.has(ls[i + 1]))).join('\n'); // 另起一行答的也算答了
+};
 
 // 这一趟交给小狗的：一段一段，穿越单上给人看的、书里存的都是这几段。角色卡、人设、写作指令动笔时再另外带上，不摆在这儿
 function brief(card, P, p = pair()) {
@@ -140,6 +148,8 @@ function brief(card, P, p = pair()) {
     const own = a.own.trim();
     fix.push(`${ask2}：${[...picked, own ? `${picked.length ? '另外，' : ''}读者自己写的（以这句为准）——${own}` : ''].filter(Boolean).join('；')}`);
   }
+  const more = moreText(card, P, p);
+  if (more) fix.push(`读者自己补充的（以这几句为准）：\n${more}`);
   const wants = [...(card.想看 || []).filter((w) => P.want.includes(w.名)).map((w) => `${w.名}：${named(w.字, p)}`), ...P.wantOwn];
   const VIEW = { '': '', third: '第三人称', char: `${p.char || '他'}的视角`, user: `${p.user || '你'}的视角` };
   const LEN = { '': '', s: '短一点，八百字上下', m: '一千五百字上下', l: '长一点，三千字上下' };
@@ -307,7 +317,7 @@ function homePage(b) {
     const card = cardOf('custom');
     if (!s.line.trim()) return void box.querySelector('textarea').focus();
     if (!card) return void say('warning', '位面还没装好，稍等一下再点。');
-    const P = { a: {}, want: [], wantOwn: [], say: s.line.trim(), no: '', mode: 'one', view: '', len: '' };
+    const P = { a: {}, more: '', want: [], wantOwn: [], say: s.line.trim(), no: '', mode: 'one', view: '', len: '' };
     go('穿越单', (bb) => orderPage(bb, card, P, () => { s.line = ''; }));
   };
   const box = el('div', { class: 'xg-askbox' }, [area(s.line, '写一句就行，剩下的小狗安排', (v) => { s.line = v; keep(); }, 'bare'), el('span', { class: 'xg-btn', role: 'button', onclick: go1 }, [dog(), '带路'])]);
@@ -379,7 +389,7 @@ function worldPage(b, card) {
   const rail = el('div', { class: 'xg-rail' }, KEYS.map((k) => pane[k]));
   const cap = el('div', { class: 'xg-cap follow', style: '--n:3;--i:1' }, ['准则', '设定', '情节'].map((t, i) => el('span', { role: 'button', onclick: () => rail.scrollTo({ left: rail.clientWidth * i, behavior: calm() ? 'auto' : 'smooth' }) }, [t, el('i')])));
   const foot = el('div', { class: 'xg-foot' });
-  const nSet = () => questions(card).filter((q) => filled(P.a[q.编号])).length;
+  const nSet = () => questions(card).filter((q) => filled(P.a[q.编号])).length + (moreText(card, P, p) ? 1 : 0);
   const nWant = () => P.want.length + P.wantOwn.length + (P.say.trim() ? 1 : 0);
   const order = () => go('穿越单', (bb) => orderPage(bb, card, P, () => { delete conf().picks[card.编号]; }));
   const sync = () => { // 数一数各选了几样，底下那条跟着变
@@ -441,10 +451,9 @@ function setPane(b, card, P, p, again, sync) {
     const rows = [...new Set([was, id])].map((k) => b.querySelector(`[data-q="${k}"]`)).filter(Boolean);
     swing(b, b.querySelector(`[data-q="${id}"]`), rows.map((r) => {
       const on = r.dataset.q === ui.openQ;
-      const q = qs.find((x) => x.编号 === r.dataset.q);
       r.classList.toggle('open', on);
       r.firstChild.ariaExpanded = String(on);
-      return { box: r.lastChild, next: on ? opts(q) : said(q) };
+      return { box: r.lastChild, next: face(r.dataset.q, on) };
     }));
   };
   // 单选的选好了就自己合上；合上之前停一下，看得见选中的是哪个
@@ -476,20 +485,46 @@ function setPane(b, card, P, p, again, sync) {
       chip('✎ 自己写', showOwn, () => { clearTimeout(ui.later); if (showOwn && !a.own.trim()) a.open = false; else if (showOwn) { a.own = ''; a.open = false; } else { a.open = true; a.dog = false; } again(); }, 'dash'),
     ]), showOwn ? ownBox() : null]);
   };
+  // 最后那道开放题：一个框，底下几个引导问题
+  const M = moreOf(card);
+  const saidMore = () => { const t = moreText(card, P, p); return el('p', { class: `xg-av ${t ? '' : 'none'}` }, t || '想到什么写什么，可以空着'); };
+  const optsMore = () => {
+    const box = area(P.more, named(M.输入框提示, p), (v) => { P.more = v; keep(); sync(); });
+    const left = () => M.引导问题.map((t) => named(t, p)).filter((t) => !String(P.more || '').includes(t));
+    const tags = el('div', { class: 'xg-chips' });
+    const paint = () => {
+      const l = left();
+      const few = ui.more[`tips:${card.编号}`] ? l : l.slice(0, 6);
+      tags.replaceChildren(...few.map((t) => chip(t, false, () => {
+        const was = String(P.more || '').replace(/\s+$/, '');
+        P.more = `${was ? `${was}\n` : ''}${t}`;
+        box.value = P.more; keep(); sync(); grow(box);
+        box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length);
+        paint();
+      }, 'tip')), ...(l.length > few.length ? [chip(`还有 ${l.length - few.length} 个`, false, () => { ui.more[`tips:${card.编号}`] = true; paint(); }, 'dash')] : []));
+    };
+    paint();
+    return el('div', { class: 'xg-in' }, [box, M.引导问题.length ? el('p', { class: 'xg-tip near', text: '没想好写什么？点一个问题，它会写进框里，你接着答。只有问题没写答案的，不会带给小狗。' }) : null, tags]);
+  };
+  const face = (id, on) => { if (id === '+') return on ? optsMore() : saidMore(); const q = qs.find((x) => x.编号 === id); return on ? opts(q) : said(q); };
+  const row = (id, text, lock) => {
+    const on = ui.openQ === id;
+    const words = [...text];
+    const tail = words.pop(); // 箭头跟着最后一个字走，不会自己掉到下一行
+    return el('div', { class: `xg-q fold ${on ? 'open' : ''}`, 'data-q': id, onclick: (e) => { if (!e.composedPath().some((n) => n.classList?.contains('xg-in') || n.classList?.contains('xg-lock'))) flip(id); } }, [
+      el('div', { class: 'xg-qh', role: 'button', ariaExpanded: String(on) }, [el('b', {}, [words.join(''), el('span', { class: 'xg-ar' }, [tail, el('i', { svg: DOWN })])]), lock]),
+      el('div', { class: 'xg-sw' }, face(id, on)),
+    ]);
+  };
   for (const q of qs) {
     const a = ansOf(P, q);
-    const on = ui.openQ === q.编号;
-    const words = [...named(q.问, p)];
-    const tail = words.pop(); // 箭头跟着最后一个字走，不会自己掉到下一行
     const lock = a.rnd ? el('i', { class: `xg-lock ${a.lock ? 'on' : ''}`, svg: a.lock ? LOCK : UNLOCK, role: 'button', ariaLabel: a.lock ? '锁上了，再抽也不变' : '锁住这一样', onclick: () => { a.lock = !a.lock; again(); } }) : null;
-    b.append(el('div', { class: `xg-q fold ${on ? 'open' : ''}`, 'data-q': q.编号, onclick: (e) => { if (!e.target.closest('.xg-in, .xg-lock')) flip(q.编号); } }, [
-      el('div', { class: 'xg-qh', role: 'button', ariaExpanded: String(on) }, [el('b', {}, [words.join(''), el('span', { class: 'xg-ar' }, [tail, el('i', { svg: DOWN })])]), lock]),
-      el('div', { class: 'xg-sw' }, on ? opts(q) : said(q)),
-    ]));
+    b.append(row(q.编号, named(q.问, p), lock));
   }
+  b.append(row('+', named(M.标题, p)));
   b.append(el('div', { class: 'xg-ends' }, [
     ui.addQ === card.编号 ? addQuestion(card, again) : el('u', { text: '＋ 自己加一道题', role: 'button', onclick: () => { ui.addQ = card.编号; again(); } }),
-    Object.values(P.a).some(filled) ? el('u', { text: '清空重选', role: 'button', onclick: async () => { if (await ask('清空这一页选的设定？', ['准则和情节不动，书架上的书也不动。'])) { P.a = {}; ui.openQ = ''; again(); } } }) : null,
+    Object.values(P.a).some(filled) || String(P.more || '').trim() ? el('u', { text: '清空重选', role: 'button', onclick: async () => { if (await ask('清空这一页选的设定？', ['准则和情节不动，书架上的书也不动。'])) { P.a = {}; P.more = ''; ui.openQ = ''; again(); } } }) : null,
   ]));
 }
 // 一道合上、一道摊开：两面叠着，一个淡出一个淡进，高度跟着走。摊开的那道要整个露出来，点的那一行要留在眼前
