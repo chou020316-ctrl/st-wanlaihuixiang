@@ -296,6 +296,10 @@
 .xg-qh .eye { margin-left: auto; padding: 2px; }
 .xg-page > .xg-find { border-radius: 13px; margin-bottom: 4px; }
 .xg-find.mask { -webkit-text-security: disc; }
+.xg-three { display: flex; gap: 10px; margin-top: 14px; }
+.xg-three label { flex: 1; min-width: 0; }
+.xg-three small { display: block; margin: 0 0 5px 2px; font-size: 13px; font-weight: 600; }
+.xg-three .xg-find { margin: 0; border-radius: 13px; padding: 9px 8px; text-align: center; }
 .xg-item { border-bottom: 1px solid var(--line); }
 .xg-item .hd { display: flex; align-items: center; gap: 10px; min-height: 50px; cursor: pointer; }
 .xg-item .hd b { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }

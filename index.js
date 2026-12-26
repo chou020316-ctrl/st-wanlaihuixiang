@@ -849,7 +849,7 @@ async function write(x, book, spec, opt = {}) {
       dog: PEN, common: COMMON_RULE, order: ORDER_RULE, style: await style(book.pair), book, ch, ...past(book, no),
       redo: old ? { times: ch.vers.length, head: old.text.replace(/\s+/g, '').slice(0, 110), note: note.trim() } : null, half: me.from, more: base && !base.cut ? Math.max(500, ch.min - Dog.count(base.text)) : 0,
     });
-    const got = await Dog.ask(api, messages, { signal: me.ctrl.signal, headers: csrf, extra: Number(api.max) > 0 ? { max_tokens: Number(api.max) } : {}, onText: (o) => { me.raw = o.text; me.fresh = true; tick(); } });
+    const got = await Dog.ask(api, messages, { signal: me.ctrl.signal, headers: csrf, onText: (o) => { me.raw = o.text; me.fresh = true; tick(); } });
     const sh = Dog.sheet(got.text, true);
     if (!sh.text && got.cut === 'stop') { if (fresh) book.chapters.splice(no, 1); say('info', '停下了，一个字都还没写。'); return; }
     if (!sh.text) throw Object.assign(new Error(/filter|safety|prohibited|blocked/i.test(got.finish) ? '接口那头把这次拦下了，一个字没给。换个说法，或者换个模型再试' : '接口回了话，里面却没有正文。再试一次多半就好'), { raw: got.text.slice(0, 300) });
@@ -1135,14 +1135,14 @@ function deskApis() { // 工作台里填过的：只看一眼有没有，点了�
 function apisPage(b) {
   const s = conf();
   s.apis = s.apis.filter((a) => !blank(a));
-  const add = () => { const a = { id: newId(), name: '', url: '', key: '', model: '', max: '' }; s.apis.push(a); go('加一个接口', (bb) => apiPage(bb, a)); };
+  const add = () => { const a = { id: newId(), name: '', url: '', key: '', model: '', temp: '', max: '', wait: '', effort: 'auto' }; s.apis.push(a); go('加一个接口', (bb) => apiPage(bb, a)); };
   const more = deskApis().filter((x) => !s.apis.some((y) => same(x, y)));
   b.append(el('p', { class: 'xg-tip first', text: s.apis.length ? '小狗用选中的那个写字，点一下就换。' : '小狗写字要用一个接口：地址、密钥、模型。填在这里，只存在这台设备的酒馆设置里。' }));
   const now = apiNow();
   b.append(...s.apis.map((a) => el('div', { class: `xg-pick ${a === now ? 'on' : ''}`, role: 'button', onclick: () => { s.api = a.id; keep(); redraw(); } }, [el('i', { class: 'dot' }), el('p', {}, [el('b', { text: apiName(a) }), el('small', { text: [hostOf(a.url), a.name?.trim() ? a.model : ''].filter(Boolean).join('，') || '还没填完' })]), el('u', { text: '改', role: 'button', onclick: (e) => { e.stopPropagation(); go('改接口', (bb) => apiPage(bb, a)); } })])));
   b.append(el('div', { class: 'xg-two-l' }, [
     el('span', { class: 'xg-btn line', role: 'button', text: '＋ 加一个', onclick: add }),
-    more.length ? el('span', { class: 'xg-btn line', role: 'button', text: `从工作台抄过来（${more.length} 个）`, onclick: () => { for (const x of more) s.apis.push({ id: newId(), name: String(x.name || ''), url: x.url, key: x.key || '', model: x.model }); s.api ||= s.apis[0].id; keep(); redraw(); say('success', `抄过来 ${more.length} 个。`); } }) : null,
+    more.length ? el('span', { class: 'xg-btn line', role: 'button', text: `从工作台抄过来（${more.length} 个）`, onclick: () => { for (const x of more) s.apis.push({ id: newId(), name: String(x.name || ''), url: x.url, key: x.key || '', model: x.model, temp: '', max: x.max || '', wait: x.wait || '', effort: x.effort || 'auto' }); s.api ||= s.apis[0].id; keep(); redraw(); say('success', `抄过来 ${more.length} 个。`); } }) : null,
   ]));
 }
 function apiPage(b, a) {
@@ -1161,8 +1161,12 @@ function apiPage(b, a) {
     u.textContent = '在读……';
     try { all = await Dog.models(a, csrf); show1(); u.textContent = all.length ? `${all.length} 个，点一个` : '没有列表，手动填'; } catch (err) { u.textContent = '读取模型列表'; say('warning', err.message); }
   } }));
+  const small = (t, k, placeholder, mode) => el('label', {}, [el('small', { text: t }), el('input', { class: 'xg-find', type: 'text', inputMode: mode, placeholder, value: a[k] ?? '', autocomplete: 'off', oninput: (e) => { a[k] = e.target.value.replace(/[^\d.]/g, ''); keep(); } })]);
+  const knob = el('div', { class: 'xg-three' }, [small('温度', 'temp', '听接口的', 'decimal'), small('最大 token', 'max', '听接口的', 'numeric'), small('超时（秒）', 'wait', '480', 'numeric')]);
   const out = el('p', { class: 'xg-tip near' });
-  b.append(...field('地址', 'url', '比如 https://api.deepseek.com/v1', { inputMode: 'url' }), kT, kI, mT, mI, list, ...field('叫什么', 'name', '不起也行，就叫模型名'), ...field('一次最多写多少 token', 'max', '空着就听接口的', { inputMode: 'numeric' }), el('p', { class: 'xg-tip near', text: '平时不用填。老是写到一半就断，再填个大的，比如 16000。' }),
+  b.append(...field('地址', 'url', '比如 https://api.deepseek.com/v1', { inputMode: 'url' }), kT, kI, mT, mI, list, ...field('叫什么', 'name', '不起也行，就叫模型名'), knob,
+    el('div', { class: 'xg-qh' }, el('b', { text: '思考强度' })), capsule(Dog.EFFORT.map((k) => [k, k]), a.effort || 'auto', (k) => { a.effort = k; keep(); }),
+    el('p', { class: 'xg-tip near', text: '空着和 auto 都是听接口自己的。想得越深，等得越久。超时说的是多久没有新字过来，一直在出字就不会断。' }),
     el('div', { class: 'xg-go', role: 'button', onclick: async (e) => {
       const u = e.currentTarget; if (u.classList.contains('busy')) return;
       if (!a.url.trim() || !a.model.trim()) return void (out.textContent = '地址和模型都要填。');

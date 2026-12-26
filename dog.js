@@ -11,11 +11,15 @@ export function endpoint(u) {
   return `${s}/v1/chat/completions`;
 }
 const CORS = '连不上：这个接口不让网页直接访问，或者地址打错了。换一个支持网页直连的地址试试；电脑或 Termux 版酒馆也可以在 config.yaml 里把 enableCorsProxy 打开。';
-const SLOW = '等太久了：接口一直没有字过来。';
+const SLOW = '等太久了：接口一直没有字过来。模型想得深的话，可以到接口那一页把超时改长';
 const TOO_LONG = /context.?(?:length|limit|window|size)|(?:prompt|input|request|messages?|content)[^.]{0,40}too (?:long|large|many)|(?:token|input).{0,60}exceed|exceed.{0,50}(?:token|context)|input length should|maximum (?:number of )?(?:input )?tokens|(?:上下文|输入|内容|提示词|token)[^，。]{0,12}(?:过长|太长|超出|超过|超限)|(?:超出|超过)[^，。]{0,14}(?:上下文|长度|token)/i;
 export function explain(status, text) {
   const t = String(text || '').toLowerCase();
   if (status === 401 || status === 403) return `密钥不对，或者过期了（${status}）`;
+  // 哪一样参数不认，先认出来：这种回话里也常带着 model 这个词，别说成「没有这个模型」
+  if (status === 400 && /reasoning_effort|effort/.test(t)) return '这个接口不认你选的思考强度：到接口那一页换一档，或者改回 auto';
+  if (status === 400 && /max_tokens|max_completion_tokens/.test(t)) return '「最大 token」填得超过这个模型的上限了：到接口那一页改小一点，或者空着';
+  if (status === 400 && /temperature/.test(t)) return '这个接口不认你填的温度：到接口那一页改一改，或者空着';
   if (status === 413 || (TOO_LONG.test(t) && (status !== 429 || /too large/.test(t)))) return `发过去的太长，这个模型一次装不下（${status}）。到「读什么」里少勾几条世界书试试`;
   if (/model/.test(t) && /not.?found|not exist|does not|invalid|不存在|无效|unknown|no such/.test(t)) return '没有这个模型：看看模型名有没有打错，也可以点「读取模型列表」挑';
   if (status === 404) return '地址不对：这个地址下面找不到聊天接口（404）';
@@ -84,8 +88,16 @@ export function reader(onText = () => {}) {
     },
   };
 }
+// 读者给这个接口单独设的几样：空着的一样都不发，听接口自己的
+export const EFFORT = ['auto', 'low', 'medium', 'high', 'max'];
+const num = (x) => { const n = Number(String(x ?? '').trim()); return String(x ?? '').trim() !== '' && Number.isFinite(n) ? n : null; };
+export const knobs = (a) => ({
+  ...(num(a.temp) !== null ? { temperature: num(a.temp) } : {}),
+  ...(num(a.max) > 0 ? { max_tokens: Math.round(num(a.max)) } : {}),
+  ...(a.effort && a.effort !== 'auto' ? { reasoning_effort: a.effort } : {}),
+});
 // 发出去，一边收一边往外报。停掉、断线、等太久，只要手里已经有字就交回去，用不用由外面定（cut 说明是怎么断的）
-export async function ask(a, messages, { onText, signal, headers, wait = 480000, quiet = 4000, stream = true, extra = {} } = {}) {
+export async function ask(a, messages, { onText, signal, headers, wait = 480000, quiet = 4000 } = {}) {
   const url = endpoint(a.url);
   if (!url) throw new Error('还没填接口地址');
   const ctrl = new AbortController();
@@ -94,12 +106,21 @@ export async function ask(a, messages, { onText, signal, headers, wait = 480000,
   if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop);
   const t0 = Date.now();
   let tm;
-  const arm = () => { clearTimeout(tm); tm = setTimeout(() => { why = 'slow'; ctrl.abort(); }, Math.max(1000, Math.min(wait, 1500000 - (Date.now() - t0)))); }; // 有字在来就重新算，最长二十五分钟
+  const lim = num(a.wait) > 0 ? num(a.wait) * 1000 : wait; // 这么久没有新字过来才算超时：有字在来就重新算，一共最长四十分钟
+  const arm = () => { clearTimeout(tm); tm = setTimeout(() => { why = 'slow'; ctrl.abort(); }, Math.max(1000, Math.min(lim, 2400000 - (Date.now() - t0)))); };
   arm();
   const rd = reader(onText);
   try {
-    const res = await send(url, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', ...auth(a) }, body: JSON.stringify({ model: String(a.model || '').trim(), messages, stream, ...extra }) }, headers);
-    if (!res.ok) throw oops(res.status, await res.text());
+    const post = (more) => send(url, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', ...auth(a) }, body: JSON.stringify({ model: String(a.model || '').trim(), messages, stream: true, ...more }) }, headers);
+    const more = knobs(a);
+    let res = await post(more);
+    if (!res.ok) {
+      const said = await res.text();
+      if (res.status !== 400 || !more.max_tokens || !/max_completion_tokens/.test(said)) throw oops(res.status, said);
+      const { max_tokens: n, ...rest } = more; // 有的模型管「最大 token」叫另一个名字：被退回来就换个叫法再递一次
+      res = await post({ ...rest, max_completion_tokens: n });
+      if (!res.ok) throw oops(res.status, await res.text());
+    }
     const src = res.body?.getReader?.();
     if (!src) rd.push(await res.text());
     else {
@@ -129,7 +150,7 @@ export async function ask(a, messages, { onText, signal, headers, wait = 480000,
 }
 export async function test(a, headers) {
   const t0 = Date.now();
-  const r = await ask(a, [{ role: 'user', content: '测试连接：只回复「收到」两个字。' }], { wait: 60000, headers });
+  const r = await ask(a, [{ role: 'user', content: '测试连接：只回复「收到」两个字。' }], { wait: 90000, headers });
   return { sec: ((Date.now() - t0) / 1000).toFixed(1), text: r.text.trim() };
 }
 export async function models(a, headers) {
