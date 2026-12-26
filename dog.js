@@ -157,7 +157,7 @@ export function unthink(raw) {
 }
 const L = '[<＜〈【]\\s*';
 const R = '\\s*[>＞〉】]';
-const head = (n) => new RegExp(`(?:^|\\n)[ \\t]*${L}${n}${R}`);
+const head = (n) => new RegExp(`(?:^|\\n|[>＞〉】])[ \\t]*${L}${n}${R}|<\\s*${n}\\s*>`); // 尖括号的在哪儿都认；别的括号要在一行开头，或者紧跟着上一个标签
 const tail = (n) => new RegExp(`${L}[/／]\\s*${n}${R}`);
 const label = (t) => String(t || '').split('\n').map((x) => x.trim()).filter(Boolean)[0]?.replace(/^[#*《「“"\s]+|[*》」”"\s]+$/g, '').replace(/^第[\d一二三四五六七八九十百零两]+[章回节][\s：:、.·-]*/, '').slice(0, 24) || '';
 // 交上来的稿子拆成书名、章名、正文、记录。写到一半也能拆；没照格式交的，把认得的几样去掉，剩下都算正文
@@ -175,7 +175,7 @@ export function sheet(raw, whole = false) {
     text = (memo ? s.slice(0, memo.from) : s).replace(new RegExp(`${L}(书名|章名)${R}[\\s\\S]*?(?:${L}[/／]\\s*\\1${R}|\\n|$)`, 'g'), '');
     if (!whole && count(text) < 100) text = ''; // 才来几个字，还看不出是不是正文
   }
-  text = text.replace(/[<＜〈][^<>＜＞〈〉\n]{0,5}$/, '').replace(new RegExp(`${L}[/／]?\\s*(?:正文|书名|章名)${R}`, 'g'), '');
+  text = text.replace(/[<＜〈][^<>＜＞〈〉\n]{0,5}$/, '').replace(/【\s*[/／]?\s*(?:正文?|记录?|书名?|章名?)?$/, '').replace(new RegExp(`${L}[/／]?\\s*(?:正文|书名|章名)${R}`, 'g'), '');
   const ls = text.split('\n').map((x) => x.trim());
   while (ls.length && !ls[0]) ls.shift();
   const h = ls[0] || ''; // 正文头一行又写了一遍章名：拿掉；没给章名的，从这儿认
@@ -277,12 +277,11 @@ const MEMO = `写完正文，把这本书的记录更新一遍，放在 <记录>
 【没揭晓的】读者还不知道的答案，还没兑现的约定
 【停在哪里】最后一个动作或决定，各人在哪儿、什么时候
 不补写未来，不替读者选择。`;
-const LEN = { s: '短一点，八百字上下', m: '一千五百字上下', l: '长一点，三千字上下' };
 const block = (t, x) => (String(x || '').trim() ? `【${t}】\n${String(x).trim()}` : '');
 // book：{ worldName, cat, pair, setup: { parts }, mats: { card, persona, lore, chat }, from }
-// ch：这一章的单子 { kind: first|next|view, want: [], say, view, who, len }；prev：前面几章 [{ no, title, text }]；memo：最近一份记录
-// style：读者自己的写作预设（空着就用小狗默认的两条）；redo：{ times, head, note }；half：写到一半断掉的那截
-export function compose({ dog, common, order, style, book, ch, prev = [], memo = '', redo = null, half = '' }) {
+// ch：这一章的单子 { kind: first|next|view, want: [], say, view, who, min 不少于多少字 }；prev：前面几章 [{ no, title, text }]；memo：最近一份记录
+// style：读者自己的写作预设（空着就用小狗默认的两条）；redo：{ times, head, note }；half：已经写好的那截（断在半路的，或者没写够字数的，more 说还差多少）
+export function compose({ dog, common, order, style, book, ch, prev = [], memo = '', redo = null, half = '', more = 0 }) {
   const E = Object.fromEntries(dog.条目.map((x) => [x.名, x.文]));
   const names = dog.条目.map((x) => x.名);
   const LOOK = ['把好看的地方写足', '叙述和对白']; // 读者有自己的预设，就换掉这两条管文风的
@@ -313,11 +312,13 @@ export function compose({ dog, common, order, style, book, ch, prev = [], memo =
   const wants = [...(ch.want || []), ch.say].filter((x) => String(x || '').trim());
   if (wants.length) now.push(`${ch.kind === 'view' ? '想看那边的' : '这一章想看'}：\n${wants.map((x) => `· ${x}`).join('\n')}`);
   if (P.不要写) now.push(`不要写：${P.不要写}`);
-  now.push(`写法：${view}；${LEN[ch.len] || '篇幅你来定，把这场戏写足，通常两千字上下'}。`);
+  now.push(`写法：${view}。`);
+  if (ch.min && !half) now.push(`篇幅：正文不少于 ${ch.min} 字，这是底线，宁可多写。字数靠把场景、动作、对话和来回写实写足，不靠重复、排比和空话凑；事情没写完别急着收尾，写到最后觉得短了，就回去把最要紧的那场戏写透。`);
+  else if (!half) now.push('篇幅你来定，把这场戏写足。');
   if (redo) now.push(`这一章读者已经看过 ${redo.times} 版，想看一个新的。${redo.head ? `上一版是这样开头的：「${redo.head}……」这次换个地方切入，事情也换个安排，别跟它走一样的路。` : ''}${redo.note ? `\n读者说：${redo.note}` : ''}`);
-  if (half) now.push(`这一章上回写到一半断了，下面是已经写好的。从断掉的那个字接着往下写，把这一章写完，已经有的不要重复，也不要重新开头。\n〔写到一半的〕\n${half}`);
+  if (half) now.push(`${more ? `这一章写短了，还不到读者要的字数，下面是已经写好的。从它停下的地方接着往下，再写 ${more} 字以上，让这一章厚起来；` : `这一章上回写到一半断了，下面是已经写好的。从断掉的那个字接着往下写，把这一章写完${ch.min ? `，全章合起来不少于 ${ch.min} 字` : ''}；`}已经有的不要重复，也不要重新开头。\n〔已经写好的〕\n${half}`);
   out.push(`【这一次】\n${now.join('\n\n')}`);
-  const form = [first && !half ? '<书名>八个字以内，不加书名号</书名>' : '', half ? '' : '<章名>六个字以内</章名>', `<正文>\n${half ? '接着断掉的地方往下写的部分' : '小说正文'}\n</正文>`, '<记录>\n五栏记录\n</记录>'].filter(Boolean).join('\n');
+  const form = [first && !half ? '<书名>八个字以内，不加书名号</书名>' : '', half ? '' : '<章名>六个字以内</章名>', `<正文>\n${half ? '只写接在后面的那部分' : '小说正文'}\n</正文>`, '<记录>\n五栏记录\n</记录>'].filter(Boolean).join('\n');
   out.push(`【交稿】\n${dog.交稿}\n\n${MEMO}\n\n按下面的样子交，尖括号里的标签照抄，标签外面什么都不写：\n${form}`);
   return [{ role: 'system', content: sys.join('\n\n') }, { role: 'user', content: out.filter(Boolean).join('\n\n') }];
 }
