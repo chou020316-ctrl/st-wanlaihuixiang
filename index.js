@@ -237,7 +237,7 @@ function cover({ cat, title, ask: q, note, size = '', tap, label, art }) {
 // ---------- 壳 ----------
 // 底下三格：小狗（首页）、传送门（选择目标位面）、书架。点进去的页面从右边滑进来；传送门从门里圈开
 let root; let head; let body; let dock; let stack = [];
-const ui = { tab: 'dog', q: '', cat: '', more: {}, openQ: '', openG: '', openN: '', openT: '', item: '', itemEdit: '', addQ: '', addWant: false, three: null, pane: {}, paneY: {}, flip: null };
+const ui = { tab: 'dog', q: '', cat: '', more: {}, openQ: '', openG: '', openN: '', openT: '', toneFull: '', item: '', itemEdit: '', addQ: '', addWant: false, three: null, pane: {}, paneY: {}, flip: null };
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const TABS = { dog: ['', homePage], gate: ['选择目标位面', gatePage], shelf: ['书架', shelfPage] };
 // 传送门：门框是十类位面的十种布色，里面一个漩涡
@@ -510,7 +510,7 @@ function homePage(b) {
     el('img', { class: `dog ${dogNow()}`, src: `${HERE}px/${dogNow()}.png`, alt: '' }),
   ]);
   const star = () => el('i', { class: 'st', svg: PX.star });
-  b.append(el('div', { class: 'xg-hero' }, [P ? scene() : el('i', { class: 'xg-dog big', svg: DOG_BIG }), P ? el('h2', {}, [star(), '今天想去哪个位面？', star()]) : el('h2', { text: '今天想去哪个位面？' }), !p.char ? el('small', { text: '先在酒馆里点开一个角色的聊天，小狗才好带路' }) : apiNow() ? el('small', { text: P ? `${DOGS[dogNow()]}小狗，正在值班` : '万籁回响实习观测员小狗，当班中' }) : el('small', { class: 'go', role: 'button', text: '小狗还没有笔，点这里给它配一支 ›', onclick: () => go('接口', apisPage) })]), box);
+  b.append(el('div', { class: 'xg-hero' }, [P ? scene() : el('img', { class: `xg-toon ${dogNow()}`, src: `${HERE}toon/${dogNow()}.png`, alt: '' }), P ? el('h2', {}, [star(), '今天想去哪个位面？', star()]) : el('h2', { text: '今天想去哪个位面？' }), !p.char ? el('small', { text: '先在酒馆里点开一个角色的聊天，小狗才好带路' }) : apiNow() ? el('small', { text: `${DOGS[dogNow()]}小狗，正在值班` }) : el('small', { class: 'go', role: 'button', text: '小狗还没有笔，点这里给它配一支 ›', onclick: () => go('接口', apisPage) })]), box);
   if (cardsErr) return void b.append(el('p', { class: 'xg-tip', text: `${cardsErr}。关掉重开试试。` }));
   if (!CARDS.length) return void b.append(el('p', { class: 'xg-tip', text: '小狗在核对位面……' }));
   if (!ui.three) { const cats = pickN([...new Set(CARDS.map((c) => c.分类))].filter((c) => c !== '自定义'), 3); ui.three = cats.map((k) => pickN(CARDS.filter((c) => c.分类 === k), 1)[0].编号); }
@@ -806,8 +806,11 @@ function toneRow(pane, card, o, p, again) {
   const sub = () => el('p', { class: 'xg-sub', text: '想让小狗用怎样的笔触，记录这一次的故事？' });
   const face = (id, on) => {
     const now = toneOf(o.tone);
-    if (!on) return el('div', {}, [sub(), el('p', { class: `xg-av ${now ? '' : 'none'}`, text: now?.name || '小狗自由发挥' })]);
-    return el('div', { class: 'xg-in' }, [sub(), el('div', { class: 'xg-tones', role: 'radiogroup' }, l.map((t) => el('div', { class: `xg-tone ${t === now ? 'on' : ''}`, role: 'radio', ariaChecked: String(t === now), onclick: () => tap(t) }, [el('i', { class: 'dot' }), el('p', {}, [el('b', { text: t.name }), t.note ? el('small', { text: named(t.note, p) }) : null])]))), el('p', { class: 'xg-tip near', text: '不选择文风时，由小狗自由发挥。' })]);
+    // 「看全文」：发给小狗的那段指令，点了才摆出来。选之前能挨个看，选好合上以后也能看
+    const more = (t) => el('u', { class: 'xg-tmore', role: 'button', text: ui.toneFull === t.id ? '收起' : '看全文', onclick: (e) => { e.stopPropagation(); ui.toneFull = ui.toneFull === t.id ? '' : t.id; again(); } });
+    const full = (t) => (ui.toneFull === t.id ? el('span', { class: 'xg-tfull', onclick: (e) => e.stopPropagation() }, [el('em', { text: '发给小狗的话' }), named(t.text, p)]) : null);
+    if (!on) return el('div', {}, [sub(), now ? el('div', { class: 'xg-tnow' }, [el('p', { class: 'xg-av', text: now.name }), more(now)]) : el('p', { class: 'xg-av none', text: '小狗自由发挥' }), now ? full(now) : null].filter(Boolean));
+    return el('div', { class: 'xg-in' }, [sub(), el('div', { class: 'xg-tones', role: 'radiogroup' }, l.map((t) => el('div', { class: `xg-tone ${t === now ? 'on' : ''}`, role: 'radio', ariaChecked: String(t === now), onclick: () => tap(t) }, [el('i', { class: 'dot' }), el('p', {}, [el('b', { text: t.name }), t.note ? el('small', { text: named(t.note, p) }) : null, full(t)].filter(Boolean)), more(t)]))), el('p', { class: 'xg-tip near', text: '不选择文风时，由小狗自由发挥。' })]);
   };
   const { flip, row } = folder(pane, 'openT', face, 'tone');
   const tap = (t) => {
@@ -1360,7 +1363,7 @@ function setPage(b) {
     lineTo('读什么', readSay(), () => go('读什么', readSetPage)),
   ]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '样子' })), capsule([['pixel', '像素'], ['paper', '纸'], ['night', '夜'], ['tavern', '跟酒馆']], s.look, (k) => { s.look = k; keep(); redraw(); })]));
-  if (px()) b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '值班小狗' })), capsule(Object.entries(DOGS), dogNow(), (k) => { s.dog = k; keep(); redraw(); })]));
+  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '值班小狗' })), capsule(Object.entries(DOGS), dogNow(), (k) => { s.dog = k; keep(); redraw(); })]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '正文的字' })), capsule([['s', '小'], ['m', '中'], ['l', '大'], ['xl', '特大']], s.fz, (k) => { s.fz = k; keep(); redraw(); }), el('div', { class: 'xg-read xg-try', 'data-fz': s.fz }, el('p', { text: '字这么大，看着舒服就留着。' }))]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, [el('b', { text: '开场' }), el('u', { class: 'eye', role: 'button', text: '放一遍', onclick: boot })]), capsule([['first', '开酒馆头一回'], ['each', '每次进门'], ['off', '不放']], s.boot, (k) => { s.boot = k; keep(); })]));
   b.append(el('p', { class: 'xg-tip', text: `位面 ${CARDS.length} 个，${new Set(CARDS.map((c) => c.分类)).size} 类；书架上 ${s.shelf.length} 本。世界卡、开场的词和小狗的画像：香菜大王 & g老师。` }));

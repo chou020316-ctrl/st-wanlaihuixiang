@@ -103,6 +103,8 @@
 /* 首页：小狗当班 */
 .xg-hero { text-align: center; padding: 26px 0 22px; }
 .xg-hero .xg-dog.big { width: 126px; height: 84px; }
+.xg-toon { display: block; width: 62%; max-width: 250px; height: auto; margin: 0 auto 4px; }
+.xg-toon.long { width: 70%; max-width: 280px; }
 .xg-hero h2 { margin: 10px 0 3px; font-family: var(--serif); font-size: 26px; font-weight: 600; letter-spacing: .03em; line-height: 1.4; }
 .xg-hero small { font-size: 13px; opacity: .55; }
 .xg-askbox { display: flex; flex-direction: column; padding: 11px 14px 12px; border: 1.5px solid var(--ink); border-radius: 22px; background: var(--card); }
@@ -199,6 +201,11 @@
 .xg-tone p b { display: block; font-size: 15.5px; font-weight: 500; }
 .xg-tone.on p b { font-weight: 700; }
 .xg-tone p small { display: block; margin-top: 1px; font-size: 13px; opacity: .58; }
+.xg-tmore { flex: none; align-self: flex-start; padding: 3px 0 3px 8px; font-size: 13px; opacity: .6; white-space: nowrap; }
+.xg-tnow { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.xg-tnow .xg-av { flex: 1; min-width: 0; }
+.xg-tfull { display: block; margin: 8px 0 4px; padding: 10px 13px 11px; border-radius: 10px; background: var(--soft); font-size: 13.5px; line-height: 1.75; white-space: pre-wrap; cursor: text; }
+.xg-tfull em { display: block; margin-bottom: 3px; font-size: 12px; opacity: .55; }
 .xg-ar { white-space: nowrap; }
 .xg-ar i { display: inline-block; width: 17px; height: 17px; margin: 0 0 0 7px; vertical-align: -.2em; opacity: .5; transition: transform .2s; }
 .xg-q.open .xg-ar i { transform: rotate(180deg); }
