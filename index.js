@@ -254,20 +254,22 @@ function brief(card, P, p = leadNow()) {
   ].filter(([, t]) => t);
 }
 
-// 小狗随机：只抽空着的题，读者自己选的不动；上锁的留着，没上锁的重新抽。全在本地，不花次数。
-// 要紧的几道都抽，剩下的随便挑一到三道，别的还是留白
+// 小狗随机：空着的题全抽，读者自己选的不动；上锁的留着，没上锁的重新抽。全在本地，不花次数。
+// 单选抽一个；多选抽两到四个，照选项原来的先后摆
 const pickN = (l, n) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
 function roll(card, P, p = leadNow()) {
   const qs = questions(card).filter((q) => q.选项.length);
   const last = {};
-  for (const q of qs) { const a = P.a[q.编号]; if (a?.rnd && !a.lock) { last[q.编号] = a.on.join(); P.a[q.编号] = { on: [], dog: false, own: '' }; } }
-  const free = qs.filter((q) => !filled(P.a[q.编号]));
-  const kept = qs.filter((q) => !q.要紧 && P.a[q.编号]?.rnd).length;
-  const go2 = [...free.filter((q) => q.要紧), ...pickN(free.filter((q) => !q.要紧), Math.max(0, 1 + Math.floor(Math.random() * 3) - kept))];
+  for (const q of qs) { const a = P.a[q.编号]; if (a?.rnd && !a.lock) { last[q.编号] = [...a.on].sort().join(); P.a[q.编号] = { on: [], dog: false, own: '' }; } }
+  const go2 = qs.filter((q) => !filled(P.a[q.编号]));
   for (const q of go2) {
     const all = Cast.options(q, p).map((o) => o.key);
-    const pool = all.length > 1 ? all.filter((t) => t !== last[q.编号]) : all; // 别抽到跟刚才一模一样的
-    Object.assign(ansOf(P, q), { on: pickN(pool, q.多选 ? 1 + Math.floor(Math.random() * Math.min(2, pool.length)) : 1), dog: false, own: '', rnd: true, lock: false });
+    let on = [];
+    for (let i = 0; i < 6; i++) { // 别抽到跟刚才一模一样的
+      on = pickN(all, q.多选 ? Math.min(all.length, 2 + Math.floor(Math.random() * 3)) : 1);
+      if ([...on].sort().join() !== last[q.编号]) break;
+    }
+    Object.assign(ansOf(P, q), { on: all.filter((k) => on.includes(k)), dog: false, own: '', rnd: true, lock: false });
   }
   return go2.map((q) => q.编号);
 }
@@ -867,12 +869,12 @@ function folder(b, key, face, cls = 'fold') {
       return { box: r.lastChild, next: face(r.dataset.q, on) };
     }));
   };
-  const row = (id, text, lock) => {
+  const row = (id, text, lock, tag) => {
     const on = ui[key] === id;
     const words = [...text];
     const tail = words.pop(); // 箭头跟着最后一个字走，不会自己掉到下一行
     return el('div', { class: `xg-q ${cls} ${on ? 'open' : ''}`, 'data-q': id, onclick: (e) => { if (!e.composedPath().some((n) => n.classList?.contains('xg-in') || n.classList?.contains('xg-lock'))) flip(id); } }, [
-      el('div', { class: 'xg-qh', role: 'button', ariaExpanded: String(on) }, [el('b', {}, [words.join(''), el('span', { class: 'xg-ar' }, [tail, el('i', { svg: DOWN })])]), lock]),
+      el('div', { class: 'xg-qh', role: 'button', ariaExpanded: String(on) }, [el('b', {}, [words.join(''), el('span', { class: 'xg-ar' }, [tail, el('i', { svg: DOWN })])]), tag ? el('small', { class: 'xg-kind', text: tag }) : null, lock]),
       el('div', { class: 'xg-sw' }, face(id, on)),
     ]);
   };
@@ -934,12 +936,12 @@ function setPane(b, card, P, p, again, sync) {
   const go2 = pair();
   const doRoll = () => {
     const got = roll(card, P, p);
-    if (!got.length) return void say('info', '能抽的题你都选过了。想让小狗抽，先点掉几样。');
+    if (!got.length) return void say('info', '没有能抽的题了：自己选的和锁上的，小狗不碰。想再抽，开几把锁，或者点掉几样。');
     ui.openQ = '';
     again();
     tumble(b, got, (id) => Cast.options(qs.find((q) => q.编号 === id), p).map((o) => o.show));
   };
-  const rollRow = el('div', { class: 'xg-roll' }, [el('span', { class: 'xg-btn line', role: 'button', onclick: doRoll }, [dog(), rolled.length ? '再抽一次' : '小狗随机']), el('small', { text: rolled.length ? `抽了 ${rolled.length} 样，喜欢的点小锁留下` : '空着的题替你抽，不花次数' }), rolled.length ? el('u', { text: '清掉', role: 'button', onclick: () => { rolled.forEach((q) => delete P.a[q.编号]); again(); } }) : null]);
+  const rollRow = el('div', { class: 'xg-roll' }, [el('span', { class: 'xg-btn line', role: 'button', onclick: doRoll }, [dog(), rolled.length ? '再抽一次' : '小狗随机']), el('small', { text: rolled.length ? `抽了 ${rolled.length} 样，喜欢的点小锁留下` : '空着的题都替你抽，不花次数' }), rolled.length ? el('u', { text: '清掉', role: 'button', onclick: () => { rolled.forEach((q) => delete P.a[q.编号]); again(); } }) : null]);
   const { flip, row } = folder(b, 'openQ', (id, on) => face(id, on));
   // 单选的选好了就自己合上；合上之前停一下，看得见选中的是哪个
   const settled = (id) => { clearTimeout(ui.later); ui.later = setTimeout(() => { if (ui.openQ === id && b.isConnected) flip(id); }, 240); };
@@ -1001,7 +1003,7 @@ function setPane(b, card, P, p, again, sync) {
   for (const q of qs) {
     const a = ansOf(P, q);
     const lock = a.rnd ? el('i', { class: `xg-lock ${a.lock ? 'on' : ''}`, svg: a.lock ? LOCK : UNLOCK, role: 'button', ariaLabel: a.lock ? '锁上了，再抽也不变' : '锁住这一样', onclick: () => { a.lock = !a.lock; again(); } }) : null;
-    b.append(row(q.编号, named(q.问, p), lock));
+    b.append(row(q.编号, named(q.问, p), lock, !q.选项.length ? '填空' : q.多选 ? '多选' : '单选'));
   }
   b.append(row('+', named(M.标题, p)));
   b.append(el('div', { class: 'xg-ends' }, [

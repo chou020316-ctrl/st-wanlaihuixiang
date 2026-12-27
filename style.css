@@ -209,6 +209,8 @@
 .xg-qh b { font-size: 15.5px; }
 .xg-qh small { font-size: 12px; opacity: .5; }
 .xg-qh u, .xg-link u { font-size: 12.5px; opacity: .6; }
+.xg-kind { flex: none; padding: 0 5px; border: 1px solid currentColor; border-radius: 3px; font-size: 11px !important; line-height: 17px; white-space: nowrap; }
+#xg-root[data-look="pixel"] .xg-kind { border-radius: 0; }
 .xg-lock { display: block; width: 30px; height: 30px; margin: -6px 0 -6px auto; padding: 6px; opacity: .42; cursor: pointer; }
 .xg-lock.on { opacity: 1; }
 /* 一道题两行：问什么、选了什么。点一下才摊开 */
