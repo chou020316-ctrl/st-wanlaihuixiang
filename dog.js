@@ -42,9 +42,10 @@ async function send(url, init, headers) {
 }
 const auth = (a) => (String(a.key || '').trim() ? { Authorization: `Bearer ${String(a.key).trim()}` } : {});
 const say = (x) => (Array.isArray(x) ? x.map((y) => (typeof y === 'string' ? y : y?.text || '')).join('') : typeof x === 'string' ? x : '');
+const MIND = 60000; // 一章的思考最多留这么多字，书的文件别被它撑得太大
 // 边收边拆：来一块认一块。OpenAI、Claude、Gemini 几种写法都认，一整个回来的（不是流式）也认
 export function reader(onText = () => {}) {
-  const out = { text: '', think: 0, finish: '', error: null, done: false };
+  const out = { text: '', think: 0, mind: '', finish: '', error: null, done: false }; // think、mind：接口另外给的思考，多少字、写了什么
   let buf = '';
   let kind = '';
   let pend = '';
@@ -57,6 +58,7 @@ export function reader(onText = () => {}) {
     const bit = say(c ? d.content ?? c.text : j.delta?.text ?? j.content ?? (j.candidates?.[0]?.content?.parts || []).filter((x) => x.text && !x.thought));
     out.finish = String(c?.finish_reason || j.delta?.stop_reason || j.candidates?.[0]?.finishReason || out.finish);
     out.think += thought.length;
+    if (thought && out.mind.length < MIND) out.mind = (out.mind + thought).slice(0, MIND);
     out.text += bit;
     if (bit || thought) onText(out);
   };
@@ -138,11 +140,11 @@ export async function ask(a, messages, { onText, signal, headers, wait = 480000,
     const got = rd.end();
     if (got.error && !got.text) throw oops(Number(got.error.code || got.error.status) || 400, typeof got.error === 'string' ? got.error : JSON.stringify(got.error));
     if (got.odd) throw new Error('接口回的东西看不懂：这个地址可能不是 OpenAI 格式的接口');
-    return { text: got.text, think: got.think, finish: got.finish, cut: got.error ? 'net' : /^(?:length|max_tokens)$/i.test(got.finish) ? 'length' : '' };
+    return { text: got.text, think: got.think, mind: got.mind, finish: got.finish, cut: got.error ? 'net' : /^(?:length|max_tokens)$/i.test(got.finish) ? 'length' : '' };
   } catch (e) {
     const got = rd.end();
-    if (why === 'stop') return { text: got.text, think: got.think, finish: '', cut: 'stop' };
-    if (got.text.trim()) return { text: got.text, think: got.think, finish: '', cut: why || 'net' };
+    if (why === 'stop') return { text: got.text, think: got.think, mind: got.mind, finish: '', cut: 'stop' };
+    if (got.text.trim()) return { text: got.text, think: got.think, mind: got.mind, finish: '', cut: why || 'net' };
     if (why === 'slow') throw new Error(SLOW);
     if (e?.name === 'AbortError' || /network|failed|load/i.test(e?.message || '')) throw Object.assign(new Error('网断了，或者接口那头挂断了'), { raw: e?.message });
     throw e;
@@ -168,13 +170,29 @@ export async function models(a, headers) {
 
 // ---------- 收稿 ----------
 export const count = (t) => String(t || '').replace(/\s+/g, '').length;
-const THINK = '(?:think(?:ing)?|reasoning|思考|思维链)';
-export function unthink(raw) {
-  let s = String(raw || '').replace(new RegExp(`<(${THINK})>[\\s\\S]*?</\\1>`, 'gi'), '');
-  const tails = [...s.matchAll(new RegExp(`</${THINK}>`, 'gi'))]; // 只剩后半个标签：前面都是想的
-  if (tails.length) s = s.slice(tails.at(-1).index + tails.at(-1)[0].length);
-  const at = s.search(new RegExp(`<${THINK}>`, 'i')); // 开了头没收尾：还在想
-  return at >= 0 ? { body: s.slice(0, at), open: true } : { body: s, open: false };
+// 思考过程写在标签里的：收出来给读者看，不算正文。认得的几种，加上读者自己填的（写作预设里让它包在 <story-record> 里）
+const THINK = ['think', 'thinking', 'reasoning', '思考', '思考过程', '思维链'];
+export const TAG = 'story-record';
+export const tagsOf = (more = TAG) => [...new Set(String(more).split(/[\s,，、;；<>/]+/).map((t) => t.trim()).filter(Boolean))].slice(0, 6);
+const plainRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export function unthink(raw, more = TAG, whole = false) {
+  const T = `(?:${[...tagsOf(more), ...THINK].map(plainRe).sort((a, b) => b.length - a.length).join('|')})`;
+  const got = [];
+  let s = String(raw || '').replace(new RegExp(`<(${T})(?:\\s[^<>]*)?>([\\s\\S]*?)</\\1\\s*>`, 'gi'), (m, k, t) => { got.push(t); return ''; });
+  const tails = [...s.matchAll(new RegExp(`</${T}\\s*>`, 'gi'))]; // 只剩后半个标签：前面都是想的
+  if (tails.length) { got.unshift(s.slice(0, tails.at(-1).index).replace(new RegExp(`</${T}\\s*>`, 'gi'), '')); s = s.slice(tails.at(-1).index + tails.at(-1)[0].length); }
+  // 开了头没收尾：还在想。忘了收尾、已经交到书名章名和正文的，就到那儿为止；它想的时候也会提到「<正文>」，所以边收边看要见到章名收好了、后头跟着正文才算
+  const m = new RegExp(`<${T}(?:\\s[^<>]*)?>`, 'i').exec(s);
+  let open = false;
+  if (m) {
+    const rest = s.slice(m.index + m[0].length);
+    let z = rest.search(/(?:^|\n)[ \t]*<\s*(?:书名|章名)\s*>[^\n<]{0,40}<\/\s*(?:书名|章名)\s*>\s*<\s*(?:章名|正文)\s*>/);
+    if (z < 0 && whole) z = rest.search(/(?:^|\n)[ \t]*<\s*(?:书名|章名|正文)\s*>/);
+    got.push(z < 0 ? rest : rest.slice(0, z));
+    open = z < 0;
+    s = s.slice(0, m.index) + (z < 0 ? '' : rest.slice(z));
+  }
+  return { body: s, open, mull: got.map((t) => t.replace(/<[^<>\n]{0,24}$/, '').replace(/\n{3,}/g, '\n\n').trim()).filter(Boolean).join('\n\n').slice(0, MIND) };
 }
 const L = '[<＜〈【]\\s*';
 const R = '\\s*[>＞〉】]';
@@ -182,8 +200,8 @@ const head = (n) => new RegExp(`(?:^|\\n|[>＞〉】])[ \\t]*${L}${n}${R}|<\\s*$
 const tail = (n) => new RegExp(`${L}[/／]\\s*${n}${R}`);
 const label = (t) => String(t || '').split('\n').map((x) => x.trim()).filter(Boolean)[0]?.replace(/^[#*《「“"\s]+|[*》」”"\s]+$/g, '').replace(/^第[\d一二三四五六七八九十百零两]+[章回节][\s：:、.·-]*/, '').slice(0, 24) || '';
 // 交上来的稿子拆成书名、章名、正文、记录。写到一半也能拆；没照格式交的，把认得的几样去掉，剩下都算正文
-export function sheet(raw, whole = false) {
-  const { body, open } = unthink(raw);
+export function sheet(raw, whole = false, more = TAG) {
+  const { body, open, mull } = unthink(raw, more, whole);
   const s = body.replace(/^[ \t]*```[a-z]*[ \t]*$/gim, '').replace(/\r/g, '');
   const cut = (n) => { const a = head(n).exec(s); if (!a) return null; const rest = s.slice(a.index + a[0].length); const z = tail(n).exec(rest); return { from: a.index, text: z ? rest.slice(0, z.index) : rest, shut: !!z }; };
   const one = (n) => { const c = cut(n); return c && (c.shut || /\S[^\n]*\n/.test(c.text)) ? label(c.text) : ''; };
@@ -201,7 +219,7 @@ export function sheet(raw, whole = false) {
   while (ls.length && !ls[0]) ls.shift();
   const h = ls[0] || ''; // 正文头一行又写了一遍章名：拿掉；没给章名的，从这儿认
   if (h.length < 26 && (/^#+\s*\S/.test(h) || /^\**第[\d一二三四五六七八九十百零两]+[章回]/.test(h) || (title && label(h) === title))) { if (!title) title = label(h); ls.shift(); }
-  return { book: one('书名').slice(0, 14), title, text: ls.join('\n').replace(/\n{3,}/g, '\n\n').trim(), memo: memo ? memo.text.replace(/[<＜〈][^<>＜＞〈〉\n]{0,5}$/, '').trim() : '', thinking: open, shut: !!main?.shut };
+  return { book: one('书名').slice(0, 14), title, text: ls.join('\n').replace(/\n{3,}/g, '\n\n').trim(), memo: memo ? memo.text.replace(/[<＜〈][^<>＜＞〈〉\n]{0,5}$/, '').trim() : '', thinking: open, mull, shut: !!main?.shut };
 }
 
 // ---------- 念资料 ----------
@@ -341,9 +359,12 @@ function sizeText(min, max) {
 // ch：这一章的单子 { kind: first|next|view, want: [], say, view, who, min 不少于多少字, max 不超过多少字 }；prev：前面几章 [{ no, title, text }]；memo：最近一份记录
 // tone：这一章用的文风 { name, text 指令, shift 跟上一章不是同一种 }，没挑就是 null
 // done：前面几章点过的情节；pen：写作预设 { text, task: {}, end }，可以没有；redo：{ times, head, note }；half：已经写好的那截（断在半路的，或者没写够字数的，more 说还差多少）
-export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '', done = [], redo = null, half = '', more = 0 }) {
+// tags：思考过程用的标签；预设里提到了哪一个，交稿的样子里就把它摆在最前面，不然「标签外面什么都不写」会让它跳过去
+export const mullTag = (pen, tags = TAG) => { const all = [pen?.text, pen?.end, ...Object.values(pen?.task || {})].join('\n').toLowerCase(); return [...tagsOf(tags), ...THINK].find((t) => all.includes(`<${t.toLowerCase()}>`)) || ''; };
+export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '', done = [], redo = null, half = '', more = 0, tags = TAG }) {
   const sys = [WHO];
-  if (pen?.text) sys.push(`【写作预设】\n${pen.text}\n（预设到这儿为止。里面要是提到输出格式、状态栏、选项，这里都不用，交稿的样子以最后说的为准。）`);
+  const mull = mullTag(pen, tags);
+  if (pen?.text) sys.push(`【写作预设】\n${pen.text}\n（预设到这儿为止。里面要是提到输出格式、状态栏、选项，这里都不用，交稿的样子以最后说的为准。${mull ? `要写的思考过程照写，包在 <${mull}> 里，排在最前面。` : ''}）`);
   if (tone?.text) sys.push(`【这一次的文风：${tone.name}】\n${tone.text}\n${TONE_END}`);
   const job = (k) => [TASK[k], pen?.task?.[k]].map((t) => String(t || '').trim()).filter(Boolean).join('\n');
   const P = Object.fromEntries(book.setup.parts);
@@ -375,8 +396,8 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
   if (redo) now.push(`这一章读者已经看过 ${redo.times} 版，想看一个新的。${redo.head ? `上一版是这样开头的：「${redo.head}……」这次换个地方切入，事情也换个安排，别跟它走一样的路。` : ''}${redo.note ? `\n读者说：${redo.note}` : ''}`);
   if (half) now.push(`${more ? `这一章写短了，还不到读者要的字数，下面是已经写好的。从它停下的地方接着往下，再写 ${more} 字以上，让这一章厚起来${ch.max ? `，全章合起来不超过 ${ch.max} 字` : ''}；` : `这一章上回写到一半断了，下面是已经写好的。从断掉的那个字接着往下写，把这一章写完${ch.min || ch.max ? `，全章合起来${[ch.min ? `不少于 ${ch.min} 字` : '', ch.max ? `不超过 ${ch.max} 字` : ''].filter(Boolean).join('、')}` : ''}；`}已经有的不要重复，也不要重新开头。\n〔已经写好的〕\n${half}`);
   out.push(`【这一次】\n${now.join('\n\n')}`);
-  const form = [first && !half ? '<书名>八个字以内，不加书名号</书名>' : '', half ? '' : '<章名>六个字以内</章名>', `<正文>\n${half ? '只写接在后面的那部分' : '小说正文'}\n</正文>`, '<记录>\n五栏记录\n</记录>'].filter(Boolean).join('\n');
-  out.push(`【交稿】\n${[DONE, pen?.end].map((t) => String(t || '').trim()).filter(Boolean).join('\n')}\n\n${MEMO}\n\n按下面的样子交，尖括号里的标签照抄，标签外面什么都不写：\n${form}`);
+  const form = [mull ? `<${mull}>\n动笔前的思考，照写作预设里说的写\n</${mull}>` : '', first && !half ? '<书名>八个字以内，不加书名号</书名>' : '', half ? '' : '<章名>六个字以内</章名>', `<正文>\n${half ? '只写接在后面的那部分' : '小说正文'}\n</正文>`, '<记录>\n五栏记录\n</记录>'].filter(Boolean).join('\n');
+  out.push(`【交稿】\n${[mull ? DONE.replace('只交小说正文和记录', '只交思考过程、小说正文和记录') : DONE, pen?.end].map((t) => String(t || '').trim()).filter(Boolean).join('\n')}\n\n${MEMO}\n\n按下面的样子交，尖括号里的标签照抄，标签外面什么都不写：\n${form}`);
   return [{ role: 'system', content: sys.join('\n\n') }, { role: 'user', content: out.filter(Boolean).join('\n\n') }];
 }
 

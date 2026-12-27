@@ -310,6 +310,18 @@
 .xg-read .chn > span:first-child { opacity: .5; }
 .xg-read h3 { margin: 0 0 18px; font-family: var(--serif); font-size: calc(var(--fz) + 7px); line-height: 1.4; }
 .xg-read h3:empty { display: none; }
+.xg-mull { margin: 0 0 20px; border: 1px solid var(--line); border-radius: 14px; }
+.xg-read h3:empty + .xg-mull { margin-top: 6px; }
+.xg-mull .hd { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px 0 15px; cursor: pointer; }
+.xg-mull .hd b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
+.xg-mull .hd small { flex: none; font-size: 12.5px; opacity: .55; }
+.xg-mull .arr { flex: none; width: 17px; height: 17px; opacity: .45; transition: transform .2s; }
+.xg-mull.open .arr { transform: rotate(180deg); }
+.xg-mull .bd { padding: 0 15px 6px; }
+.xg-mull .bd > div + div { margin-top: 16px; }
+.xg-mull .bd > div > small { display: block; margin-bottom: 7px; font-size: 12.5px; font-weight: 700; opacity: .6; }
+#xg-root .xg-mull .tx p { margin: 0 0 .7em; font-size: 14px; line-height: 1.75; color: color-mix(in srgb, var(--ink) 74%, transparent) !important; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.xg-mull .bd > u { display: block; padding: 8px 0 10px; text-align: center; font-size: 13px; opacity: .6; cursor: pointer; }
 .xg-read .end { text-align: center; font-size: 12.5px; margin: 20px 0 12px; }
 .xg-read .end > span { opacity: .42; }
 .ver { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; }
@@ -537,3 +549,7 @@
 /* 书架的搁板：一条木板 */
 #xg-root[data-look="pixel"] .xg-board { height: 9px; background: linear-gradient(#e9c98f, #e9c98f) 0 0 / 100% 3px no-repeat, #d3a66a; box-shadow: 0 -2px 0 var(--ink), 0 2px 0 var(--ink); margin-top: 2px; margin-bottom: 2px; }
 #xg-root[data-look="pixel"] .xg-read h3, #xg-root[data-look="pixel"] .xg-desk b { font-weight: 800; }
+#xg-root[data-look="pixel"] .xg-mull { border: 2px dashed var(--line); border-radius: 0; background: var(--card); }
+#xg-root[data-look="pixel"] .xg-mull .hd b { font-weight: 800; }
+#xg-root[data-look="pixel"] .xg-mull .hd small { opacity: 1; color: var(--tan); }
+#xg-root[data-look="pixel"] .xg-mull .bd > u { opacity: 1; color: var(--leaf); font-weight: 700; }
