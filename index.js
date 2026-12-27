@@ -5,6 +5,7 @@
 
 import * as Dog from './dog.js';
 import { PX } from './px.js';
+import { FONT } from './pixelfont.js';
 
 const NAME = 'wanlai';
 const HERE = new URL('.', import.meta.url).href;
@@ -43,10 +44,15 @@ const ask = async (title, lines = []) => {
   return window.confirm([title, ...lines].join('\n'));
 };
 // 跟着字长高。量高度时框会先缩一下，页面靠底的时候会被带着跳，所以量完把位置放回去
-const grow = (t) => { const s = t.closest('.xg-scroll'); const y = s?.scrollTop; t.style.height = 'auto'; t.style.height = `${Math.max(42, t.scrollHeight + 2)}px`; if (s && s.scrollTop !== y) s.scrollTop = y; };
+// 字多了不再一直长：最高到看得见的地方的一小半（键盘弹起来会更矮），再多就在框里上下滑
+const tallest = () => Math.max(150, Math.round((window.visualViewport?.height || window.innerHeight) * 0.46));
+const grow = (t) => { const s = t.closest('.xg-scroll'); const y = s?.scrollTop; const at = t.scrollTop; t.style.height = 'auto'; const need = t.scrollHeight + 2; const cap = tallest(); t.style.height = `${Math.max(42, Math.min(need, cap))}px`; t.style.overflowY = need > cap ? 'auto' : 'hidden'; t.scrollTop = at; if (s && s.scrollTop !== y) s.scrollTop = y; };
+window.visualViewport?.addEventListener('resize', () => { const t = document.activeElement; if (t?.classList?.contains('xg-ta')) grow(t); });
 function area(value, placeholder, on, cls = '') {
   const t = el('textarea', { class: `xg-ta ${cls}`, rows: 1, placeholder, value: value || '' });
+  t.style.setProperty('max-height', 'none', 'important'); // 酒馆主题给输入框定的最高高度会把字截在里头，这里自己管
   t.addEventListener('input', () => { grow(t); on(t.value); });
+  t.addEventListener('focus', () => grow(t));
   requestAnimationFrame(() => grow(t));
   return t;
 }
@@ -362,7 +368,6 @@ function close() {
 // 词是香菜大王 & g老师写的，一个字不动。[哪种, 字, 同时发生的事]：tag 首尾的标签，name 系统的名字，sys 系统在说，say 有人在说话；
 // paw 爪印按在确认键上，lit 确认键亮了。改了词要重跑一遍像素字体（只装用得到的字）
 const BOOT = [
-  ['tag', '<Resonance>'],
   ['name', '万籁回响 · 世界观测系统启动'],
   [],
   ['sys', '[01] 接入万千世界的回响 …… 已连接'],
@@ -381,9 +386,14 @@ const BOOT = [
   ['sys', '[05] 定位目标世界 …… 已就绪'],
   [],
   ['say', '「人类，走吧。我们去看看。」'],
-  ['tag', '</Resonance>'],
 ];
 let booted = false; // 这次开酒馆放过没有
+// 像素字体直接带在程序里（pixelfont.js），不另外去取文件：酒馆怎么装、主题怎么改路径，它都在
+let fontJob = null;
+function pixelFont() {
+  fontJob ||= (async () => { const f = new FontFace('Wanlai Pixel', Uint8Array.from(atob(FONT), (c) => c.charCodeAt(0)).buffer); await f.load(); document.fonts.add(f); })().catch(() => {});
+  return fontJob;
+}
 // 每个字什么时候出来。系统敲得快，省略号一个一个蹦，后面的结果一下子给；说话的慢一点，句号那儿停一停
 function bootScore() {
   const PACE = { tag: 13, name: 34, sys: 19, say: 66 };
@@ -482,7 +492,7 @@ function boot() {
     };
     requestAnimationFrame(step);
   };
-  Promise.race([document.fonts?.load('16px "Wanlai Pixel"', '万籁回响') || null, new Promise((r) => { setTimeout(r, 800); })]).then(begin, begin); // 像素字体到了再敲，等不到就用别的字
+  Promise.race([pixelFont(), new Promise((r) => { setTimeout(r, 800); })]).then(begin, begin); // 像素字体到了再敲，等不到就用别的字
 }
 
 // ---------- 小狗（首页） ----------
@@ -895,7 +905,7 @@ const catOf = (x) => x.cat || cardOf(x.world)?.分类 || '';
 function shelfPage(b) {
   const s = conf();
   const board = () => el('div', { class: 'xg-board' });
-  if (!s.shelf.length) return void b.append(el('div', { class: 'xg-sit' }, el('i', { class: 'xg-dog big', svg: DOG_BIG })), board(), el('p', { class: 'xg-tip mid', text: '书架还空着。点底下的传送门，去开第一本。' }), el('div', { class: 'xg-bare' }), board(), el('div', { class: 'xg-bare' }), board());
+  if (!s.shelf.length) return void b.append(el('div', { class: 'xg-sit' }, el('img', { class: `xg-toon ${dogNow()}`, src: `${HERE}toon/${dogNow()}.png`, alt: '' })), board(), el('p', { class: 'xg-tip mid', text: '书架还空着。点底下的传送门，去开第一本。' }), el('div', { class: 'xg-bare' }), board(), el('div', { class: 'xg-bare' }), board());
   const now = s.shelf.find((x) => x.id === s.recent) || s.shelf[0];
   b.append(el('div', { class: 'xg-desk' }, [cover({ cat: catOf(now), title: now.title, size: 'desk', tap: () => openBook(now) }), el('div', {}, [el('b', { text: now.title }), el('p', { text: `${now.worldName}，${howFar(now)}` }), el('span', { class: 'xg-btn', role: 'button', text: now.n ? '接着读' : '翻开', onclick: () => openBook(now) })])]), board());
   const rest = s.shelf.filter((x) => x !== now);
