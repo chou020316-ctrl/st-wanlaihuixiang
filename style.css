@@ -281,6 +281,7 @@
 .xg-chip.open em { font-size: 12px; opacity: .6; }
 .xg-sp { height: 18px; }
 .xg-link { margin: 18px 0 0; text-align: center; }
+.xg-link.two { display: flex; justify-content: center; gap: 26px; }
 #xg-root .xg-link u.warn { color: #c2523f; opacity: .9; font-size: 13.5px; }
 .xg-addq .xg-find { margin: 9px 0 0; border-radius: 13px; }
 .xg-ck { display: flex; align-items: center; gap: 7px; margin-top: 9px; font-size: 13.5px; }

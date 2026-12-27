@@ -393,17 +393,23 @@ function sizeText(min, max) {
 // book：{ worldName, cat, pair, cast 出场的人（见 cast.js，平常那样就没有）, setup: { parts }, mats: { card, persona, lore, chat, mem: [{ name, text }] }, from }
 // ch：这一章的单子 { kind: first|next|view, want: [], say, view, who, min 不少于多少字, max 不超过多少字 }；prev：前面几章 [{ no, title, text }]；memo：最近一份记录
 // tone：这一章用的文风 { name, text 指令, shift 跟上一章不是同一种 }，没挑就是 null
-// done：前面几章点过的情节；pen：写作预设 { text, tail, think, task: {}, end }（见 sortOut），可以没有；redo：{ times, head, note }；half：已经写好的那截（断在半路的，或者没写够字数的，more 说还差多少）
+// done：前面几章点过的情节；pen：写作预设 { text, tail, think, task: {}, end }（见 sortOut），可以没有；redo：{ note }，换一版时读者另外写的要求；half：已经写好的那截（断在半路的，或者没写够字数的，more 说还差多少）
 // tags：思考过程用的标签；预设里提到了哪一个，交稿的样子里就把它摆在最前面，不然「标签外面什么都不写」会让它跳过去
 // plan：接着补一章没写完的，把动笔前想好的那段还给它照着写，不叫它从头再想一遍
 // lock：思维链锁。预设里提到了思考标签才放，两头各一次：整段话的最前面，和紧挨着动笔的地方
-export const mullTag = (pen, tags = TAG) => { const all = [pen?.think, pen?.text, pen?.tail, pen?.end, ...Object.values(pen?.task || {})].join('\n').toLowerCase(); return [...tagsOf(tags), ...THINK].find((t) => all.includes(`<${t.toLowerCase()}>`) || all.includes(`</${t.toLowerCase()}>`)) || ''; };
+export const mullTag = (pen, tags = TAG) => { const all = [pen?.think, pen?.text, pen?.tail, pen?.end, ...Object.values(pen?.task || {}), ...(pen?.lay || []).map((x) => x.t || '')].join('\n').toLowerCase(); return [...tagsOf(tags), ...THINK].find((t) => all.includes(`<${t.toLowerCase()}>`) || all.includes(`</${t.toLowerCase()}>`)) || ''; };
 export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '', done = [], redo = null, half = '', more = 0, plan = '', lock = '', tags = TAG }) {
   const mull = half ? '' : mullTag(pen, tags);
   const bolt = mull ? String(lock || '').replace(/<(\/?)story-record>/gi, `<$1${mull}>`).trim() : '';
   const sys = [bolt, WHO].filter(Boolean);
-  if (pen?.text) sys.push(`【写作预设】\n${pen.text}\n（预设到这儿为止。里面要是提到输出格式、状态栏、选项，这里都不用，交稿的样子以最后说的为准。${!mull ? '' : pen.think ? '动笔前要怎么想，也在最后说。' : `要写的思考过程照写，包在 <${mull}> 里，排在最前面。`}）`);
-  if (tone?.text) sys.push(`【这一次的文风：${tone.name}】\n${tone.text}\n${TONE_END}`);
+  const lay = Array.isArray(pen?.lay) && pen.lay.length ? pen.lay : null; // 预设自己排了资料的位置
+  const wrap = new Set(); // 预设自己写了开头的那几块：小狗原来的小标题和那句交代让位，只交内容。只写了结尾的，标题照旧
+  { const seen = new Set(); for (const x of lay || []) { if (x.slot) seen.add(x.slot); else if (x.of && !seen.has(x.of)) wrap.add(x.of); } }
+  const note = `里面要是提到输出格式、状态栏、选项，这里都不用，交稿的样子以最后说的为准。${!mull ? '' : pen.think ? '动笔前要怎么想，也在最后说。' : `要写的思考过程照写，包在 <${mull}> 里，排在最前面。`}`;
+  if (pen?.text) sys.push(`【写作预设】\n${pen.text}\n（${lay ? '写作预设还没完：剩下的几条跟资料穿插着排在后面那条消息里，一样算数。' : '预设到这儿为止。'}${note}）`);
+  else if (lay?.some((x) => x.t)) sys.push(`（后面那条消息里，夹在资料前后、不带【】标题的话，是读者的写作预设，照它写。${note}）`);
+  const toneText = tone?.text ? `【这一次的文风：${tone.name}】\n${tone.text}\n${TONE_END}` : '';
+  if (toneText && !lay?.some((x) => x.slot === '文风')) sys.push(toneText);
   const job = (k) => [TASK[k], pen?.task?.[k]].map((t) => String(t || '').trim()).filter(Boolean).join('\n');
   const P = Object.fromEntries(book.setup.parts);
   const { char, user } = book.pair;
@@ -412,17 +418,22 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
   const first = ch.kind === 'first';
   const m = book.mats || {};
   const out = [];
-  out.push(block('这一本', P.基本准则), block('出场的人', P.出场的人), block('选定的设定', P.选定的设定));
-  if (P.交给小狗) out.push(first ? block('交给小狗', P.交给小狗) : block('当初交给小狗的', `${P.交给小狗}\n前情记录里已经定下的，照记录来，不要改口。`));
-  const crew = !!P.出场的人; // 不止两个人，或者有人不去：谁出场，上面那一段说了
-  out.push(`【${crew ? '他们的资料' : '两个人'}】\n${own ? '这一本就在他们原来的世界里，下面写的都算数。' : '下面是他们在原来世界里的资料，拿来认人：脾气、习惯、说话的样子照它来。这一本的世界、身份、关系以上面的设定为准，原来的经历不算这一本的共同记忆。'}\n\n〔${char}〕\n${m.card || '（没有资料）'}${book.cast?.me === false ? '' : `\n\n〔${user}〕\n${m.persona || '（读者没写人设，按故事需要写得自然就好）'}`}`);
-  if (m.lore) out.push(block(own ? '这个世界的资料' : '原来世界的资料，只供认人', m.lore));
-  for (const x of Array.isArray(m.mem) ? m.mem : []) if (x?.text) out.push(block(own ? `${x.name}替这个故事记着的前情` : `${x.name}替原来的故事记着的前情，只供认人`, x.text));
-  if (m.chat) out.push(block(own ? '原来的故事最近讲到这儿' : '原来的故事里最近的一段，只供认人', m.chat));
-  if ([m.card, m.persona, m.lore, m.chat, ...(Array.isArray(m.mem) ? m.mem.map((x) => x?.text) : [])].some((t) => String(t || '').includes('□'))) out.push('（上面资料里的 □ 是遮掉的字，按前后文明白意思就好。正文里不要写出 □。）');
-  if (done.length) out.push(block('前面几章点过的情节', `${done.map((x) => `· ${x}`).join('\n')}\n这些已经写进故事了，不要重演；它们自带的设定继续算数。`));
-  if (memo) out.push(block('前情记录，已经发生的以它为准', memo));
-  if (prev.length) out.push(block(ch.kind === 'view' ? '前面写过的，最后一章就是这次要换个视角再看的' : prev.length > 1 ? '前面几章' : '上一章', prev.map((x) => `第 ${x.no} 章${x.title ? `　${x.title}` : ''}\n${x.text}`).join('\n\n')));
+  // 十块资料各自是什么。put：平常带小标题；预设包起来的那几块只交内容
+  const put = (k, title, x) => (String(x || '').trim() ? (wrap.has(k) ? String(x).trim() : block(title, x)) : '');
+  const crew = !!P.出场的人; // 不止两个人，或者有人不去：谁出场，那一段说了
+  const people = `〔${char}〕\n${m.card || '（没有资料）'}${book.cast?.me === false ? '' : `\n\n〔${user}〕\n${m.persona || '（读者没写人设，按故事需要写得自然就好）'}`}`;
+  const mems = (Array.isArray(m.mem) ? m.mem : []).filter((x) => x?.text);
+  const S = {
+    位面准则: put('位面准则', '这一本', P.基本准则),
+    出场的人: put('出场的人', '出场的人', P.出场的人),
+    选定的设定: [put('选定的设定', '选定的设定', P.选定的设定), !P.交给小狗 ? '' : first ? block('交给小狗', P.交给小狗) : block('当初交给小狗的', `${P.交给小狗}\n前情记录里已经定下的，照记录来，不要改口。`)].filter(Boolean).join('\n\n'),
+    角色资料: wrap.has('角色资料') ? people : `【${crew ? '他们的资料' : '两个人'}】\n${own ? '这一本就在他们原来的世界里，下面写的都算数。' : '下面是他们在原来世界里的资料，拿来认人：脾气、习惯、说话的样子照它来。这一本的世界、身份、关系以上面的设定为准，原来的经历不算这一本的共同记忆。'}\n\n${people}`,
+    世界书: put('世界书', own ? '这个世界的资料' : '原来世界的资料，只供认人', m.lore),
+    记忆插件: mems.map((x) => (wrap.has('记忆插件') ? `〔${x.name}〕\n${String(x.text).trim()}` : block(own ? `${x.name}替这个故事记着的前情` : `${x.name}替原来的故事记着的前情，只供认人`, x.text))).join('\n\n'),
+    主世界回响: put('主世界回响', own ? '原来的故事最近讲到这儿' : '原来的故事里最近的一段，只供认人', m.chat),
+    文风: !tone?.text ? '' : wrap.has('文风') ? `〔${tone.name}〕\n${tone.text}` : toneText,
+    前情: [done.length ? block('前面几章点过的情节', `${done.map((x) => `· ${x}`).join('\n')}\n这些已经写进故事了，不要重演；它们自带的设定继续算数。`) : '', memo ? block('前情记录，已经发生的以它为准', memo) : '', prev.length ? block(ch.kind === 'view' ? '前面写过的，最后一章就是这次要换个视角再看的' : prev.length > 1 ? '前面几章' : '上一章', prev.map((x) => `第 ${x.no} 章${x.title ? `　${x.title}` : ''}\n${x.text}`).join('\n\n')) : ''].filter(Boolean).join('\n\n'),
+  };
   const who = ch.kind === 'view' ? ch.who || lead.user : '';
   const task = first ? [job(book.setup.pick?.mode === 'more' ? '留有后续' : '一发完'), book.from ? job('同一设定再开一本') : ''] : ch.kind === 'view' ? [job('换个视角'), `这次从${who}那边写。`] : [job('接着写')];
   const view = who ? `${who}的视角` : { third: '第三人称', char: `${lead.char}的视角`, user: `${lead.user}的视角` }[ch.view] || (/^@./.test(ch.view || '') ? `${ch.view.slice(1)}的视角` : '') || (first ? '人称和视角你来定，定了就从头到尾一致' : '人称和视角照前面写过的来');
@@ -433,9 +444,20 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
   if (P.不要写) now.push(`不要写：${P.不要写}`);
   now.push(`写法：${view}。${tone?.text ? `笔触照「${tone.name}」来，从头到尾是同一种。${tone.shift ? '前面几章不是这种笔触，从这一章起换过来：事情接着前面的，腔调不用跟着前面走。' : ''}` : ''}`);
   if (!half) now.push(sizeText(ch.min, ch.max));
-  if (redo) now.push(`这一章读者已经看过 ${redo.times} 版，想看一个新的。${redo.head ? `上一版是这样开头的：「${redo.head}……」这次换个地方切入，事情也换个安排，别跟它走一样的路。` : ''}${redo.note ? `\n读者说：${redo.note}` : ''}`);
+  if (redo?.note) now.push(`读者对这一章另外交代：${redo.note}`); // 换一版：发的跟头一回一样，不提上一版，免得它把上一版当成发生过的事。读者写了要求才多这一句
   if (half) now.push(`${more ? `这一章写短了，还不到读者要的字数，下面是已经写好的。从它停下的地方接着往下，再写 ${more} 字以上，让这一章厚起来${ch.max ? `，全章合起来不超过 ${ch.max} 字` : ''}；` : `这一章上回写到一半断了，下面是已经写好的。从断掉的那个字接着往下写，把这一章写完${ch.min || ch.max ? `，全章合起来${[ch.min ? `不少于 ${ch.min} 字` : '', ch.max ? `不超过 ${ch.max} 字` : ''].filter(Boolean).join('、')}` : ''}；`}已经有的不要重复，也不要重新开头。\n〔已经写好的〕\n${half}`);
-  out.push(`【这一次】\n${now.join('\n\n')}`);
+  S.这一次 = `【这一次】\n${now.join('\n\n')}`;
+  // 排顺序。平常就是上面那个先后（文风跟着写作预设在前一条消息里）；预设摆了占位的照预设来，没摆出来的几块照原来的先后接在后面。
+  // 跟着某一块的条目（它的开头、结尾），那一块空着就不念
+  const rest = SLOTS.filter((k) => k !== '文风' && !lay?.some((x) => x.slot === k)).map((slot) => ({ slot }));
+  const line = [...(lay || []), ...rest].map((x) => (x.slot ? { k: x.slot, t: S[x.slot] || '' } : { k: x.of || '', own: true, t: x.of && !S[x.of] ? '' : x.t })).filter((x) => x.t);
+  if ([m.card, m.persona, m.lore, m.chat, ...mems.map((x) => x.text)].some((t) => String(t || '').includes('□'))) { // 遮过字的：在最后一块资料（连它的结尾）后面说一声
+    let at = -1;
+    line.forEach((x, i) => { if (!x.own && ['角色资料', '世界书', '记忆插件', '主世界回响'].includes(x.k)) at = i; });
+    while (at >= 0 && line[at + 1]?.own && line[at + 1].k === line[at].k) at += 1;
+    if (at >= 0) line.splice(at + 1, 0, { t: '（上面资料里的 □ 是遮掉的字，按前后文明白意思就好。正文里不要写出 □。）' });
+  }
+  out.push(...line.map((x) => x.t));
   // 越靠近动笔的地方，它记得越牢：读者放到最后的几条、讲怎么思考的几条，都在这儿才念
   if (pen?.tail) out.push(block('动笔前再看一遍', pen.tail));
   if (half) out.push(block('这一章动笔前已经想好的，照它接着写，不用再想一遍', clip(String(plan || ''), 8000)));
@@ -459,6 +481,43 @@ export const fitTones = (list, all) => [...new Set((Array.isArray(list) ? list :
 
 // ---------- 写作预设 ----------
 // 会跟交稿的样子打架的条目：导入时先替读者关着，想开随时能开
+// ---------- 占位 ----------
+// 预设里的占位条目：自己没有内容，只说「这块资料摆在这儿」。小狗这边能摆的就是这十块，后面是它们各自装着什么
+export const SLOT_SAY = {
+  位面准则: '这个位面的基本准则',
+  出场的人: '这一次谁一起穿越。平常两个人的时候是空的',
+  选定的设定: '你选的设定，和交给小狗定的那几样',
+  角色资料: '角色卡和你的人设',
+  世界书: '勾了要读的世界书条目',
+  记忆插件: '记忆插件替原来的故事记着的前情',
+  主世界回响: '酒馆正文最近的一段',
+  文风: '这一本挑的文风',
+  前情: '这本书的前情记录、点过的情节和前面几章',
+  这一次: '这一章的任务、想看的梗、视角和篇幅',
+};
+export const SLOTS = Object.keys(SLOT_SAY);
+const SLOT_AS = { 基本准则: '位面准则', 准则: '位面准则', 出场: '出场的人', 出场角色: '出场的人', 本次出场角色: '出场的人', 设定: '选定的设定', 位面设定: '选定的设定', 选择设定: '选定的设定', 人设: '角色资料', 角色卡: '角色资料', 角色: '角色资料', 记忆: '记忆插件', 主世界: '主世界回响', 聊天记录: '主世界回响', 历史记录: '主世界回响', 酒馆正文: '主世界回响', 文风库: '文风', 适配文风: '文风', 前情记录: '前情', 前文: '前情', 前面几章: '前情', 任务: '这一次', 本次任务: '这一次', 这一章: '这一次' };
+const SEP = '·・.:：\\-—|｜';
+const bare = (v) => String(v ?? '').replace(/[\s〔〕【】[\]()（）<>《》「」]/g, '');
+// 占位写的是哪一块。差不多的叫法也认；认不出来就是空的
+export const slotOf = (v) => { const k = bare(v).replace(new RegExp(`^占位[${SEP}]?`), ''); return SLOTS.includes(k) ? k : SLOT_AS[k] || ''; };
+const isSlotName = (n) => new RegExp(`^占位[${SEP}]?.`).test(bare(n));
+// 名字是「主世界回响 · 开始」这样、拿一块资料的名字打头的，是跟着那一块的：那一块空着，这一条也不念。这儿只认十个正名，免得误伤别的条目
+const boundBy = (n) => { const m = bare(n).match(new RegExp(`^([^${SEP}]+)[${SEP}].`)); return m && SLOTS.includes(m[1]) ? m[1] : ''; };
+const onlyOf = (v) => (!String(v || '').trim() ? '' : /原世界|主世界|原作|own/i.test(v) ? 'own' : 'away'); // 只在原世界番外念，还是只在别的位面念
+// 一条读进来：是占位、是跟着哪一块的、只在哪种书里念。x 是已经认好名字、内容、开关的那一条
+function mark(x, raw = {}) {
+  const slot = raw.占位 ?? raw.slot;
+  if (slot !== undefined || (!x.t && isSlotName(x.n))) {
+    const k = slotOf(slot ?? x.n);
+    const only = onlyOf(raw.只在 ?? raw.only);
+    return { n: x.n && x.n !== '条目' ? x.n : `〔占位·${k || String(slot || '').trim()}〕`, t: '', on: x.on, slot: k, ...(only ? { only } : {}) };
+  }
+  if (!x.t) return null;
+  const of = slotOf(raw.跟 ?? raw.of ?? '') || boundBy(x.n);
+  const only = onlyOf(raw.只在 ?? raw.only);
+  return { ...x, ...(of ? { of } : {}), ...(only ? { only } : {}) };
+}
 export const clash = (n, t) => /格式|状态栏|小剧场|变量|html|前端|总结|摘要|选项|行动建议|字数统计/i.test(n) || /<%|```html|<style|<UpdateVariable/i.test(t);
 // 酒馆的聊天补全预设：词在 prompts，先后和开关在 prompt_order。占位的、空的不要
 export function readPreset(j, name = '') {
@@ -473,22 +532,22 @@ export function readPreset(j, name = '') {
     if (o.identifier === 'chatHistory') after = true;
     const p = ps.find((x) => x.identifier === o.identifier);
     const t = String(p?.content || '').trim();
-    if (!t) continue;
-    const n = String(p.name || p.identifier || '条目').trim();
+    const n = String(p?.name || p?.identifier || '条目').trim();
+    if (!t) { const hole = p && isSlotName(n) ? mark({ n, t: '', on: o.enabled !== false }) : null; if (hole) items.push(hole); continue; } // 酒馆自己的占位不管；写着〔占位·某一块〕的是给小狗的
     const bad = clash(n, t);
     const late = after || (Number(p.injection_position) === 1 && Number(p.injection_depth ?? 4) <= 4);
-    items.push({ n, t, on: o.enabled !== false && !bad, ...(o.enabled !== false && bad ? { off: true } : {}), ...(late ? { at: 'tail' } : {}) });
+    items.push(mark({ n, t, on: o.enabled !== false && !bad, ...(o.enabled !== false && bad ? { off: true } : {}), ...(late ? { at: 'tail' } : {}) }));
   }
-  if (!items.length) throw new Error('这份预设里没有写着字的条目');
+  if (!items.some((x) => x.t)) throw new Error('这份预设里没有写着字的条目');
   return { name: name || String(j.name || ''), items };
 }
 // 小狗自己的预设格式：条目、任务、交稿。读进来统一成 { 名字, 作者, 条目: [{ n, t, on, at }], 任务, 交稿 }；at 是读者指定念在哪儿，没指定的没有这一项
 export function readPen(j, name = '') {
   const at = (v) => (/最后|末尾|tail/.test(v) ? { at: 'tail' } : /开头|前面|head/.test(v) ? { at: 'head' } : {});
-  const items = (Array.isArray(j?.条目) ? j.条目 : []).map((x) => ({ n: String(x.名 ?? x.n ?? '条目').trim() || '条目', t: String(x.文 ?? x.t ?? '').trim(), on: (x.开 ?? x.on) !== false, ...at(String(x.放 ?? x.at ?? '')) })).filter((x) => x.t);
+  const items = (Array.isArray(j?.条目) ? j.条目 : []).map((x) => mark({ n: String(x.名 ?? x.n ?? '条目').trim() || '条目', t: String(x.文 ?? x.t ?? '').trim(), on: (x.开 ?? x.on) !== false, ...at(String(x.放 ?? x.at ?? '')) }, x)).filter(Boolean);
   const 任务 = Object.fromEntries(Object.keys(TASK).map((k) => [k, String(j?.任务?.[k] || '').trim()]).filter(([, t]) => t));
   const 交稿 = String(j?.交稿 || '').trim();
-  if (!items.length && !Object.keys(任务).length && !交稿) throw new Error('这份预设里还是空的，一个字都没写');
+  if (!items.some((x) => x.t) && !Object.keys(任务).length && !交稿) throw new Error('这份预设里还是空的，一个字都没写');
   return { 名字: String(j?.名字 || name || '').trim(), 作者: String(j?.作者 || '').trim(), 条目: items, 任务, 交稿 };
 }
 // 不管是文件还是粘贴的一段字：小狗自己的格式、酒馆的预设、普通文字，都从这儿进来
@@ -507,17 +566,19 @@ export function openPreset(raw, name = '') {
   return { 名字: got.name, 作者: '', 条目: got.items, 任务: {}, 交稿: '' };
 }
 // 开着的几条按顺序念出来；预设里自己设、自己取的变量在这儿算，不碰酒馆的
-const readOut = (items, who) => { const vars = {}; return items.filter((x) => x.on).map((x) => ({ x, t: spell(x.t, who, vars).trim() })).filter((r) => r.t); };
+// own：这本书是不是原世界番外。写着「只在」的条目，对不上的不念；没说是哪种书（预览的时候）就都算上
+const fits = (x, own) => !x.only || own === undefined || (x.only === 'own') === !!own;
+const readOut = (items, who, own) => { const vars = {}; return items.filter((x) => x.on && fits(x, own)).map((x) => ({ x, t: spell(x.t || '', who, vars).trim() })).filter((r) => r.t); };
 export const press = (items, who) => readOut(items, who).map((r) => r.t).join('\n\n');
 // 每一条念在哪儿。平时都念在最前面，后头还有人设、世界书、前几章好几万字；讲怎么思考的那几条要是也在前面，等动笔的时候模型早忘了，
 // 所以提到思考标签的、夹在开头和结尾两个标签之间的（think），挪到最后，挨着动笔的地方。读者自己指定了放开头还是放最后的，听读者的
-export function places(items, who, tags = TAG) {
+export function places(items, who, tags = TAG, own = undefined) {
   const T = `(?:${[...tagsOf(tags), ...THINK].map(plainRe).sort((a, b) => b.length - a.length).join('|')})`;
   const any = new RegExp(`</?${T}(?:\\s[^<>]*)?>`, 'i');
   const start = new RegExp(`(?:^|\\n)[ \\t]*<${T}(?:\\s[^<>]*)?>[ \\t]*(?=\\n|$)`, 'gi'); // 自己占一行的才是真的开头，句子里提到的不算
   const stop = new RegExp(`</${T}\\s*>`, 'gi');
   const last = (re, t) => [...t.matchAll(re)].at(-1)?.index ?? -1;
-  const l = readOut(items, who);
+  const l = readOut(items, who, own);
   const think = new Set();
   l.forEach((r, i) => {
     if (any.test(r.t)) think.add(r);
@@ -527,9 +588,31 @@ export function places(items, who, tags = TAG) {
   });
   return l.map((r) => ({ ...r, at: r.x.at === 'head' ? 'head' : think.has(r) ? 'think' : r.x.at === 'tail' ? 'tail' : 'head' }));
 }
-// 分成三截交给 compose：text 开头念的，tail 读者指定放最后的，think 讲怎么思考的
-export function sortOut(items, who, tags) {
-  const l = places(items, who, tags);
+// 分成三截交给 compose：text 开头念的，tail 读者指定放最后的，think 讲怎么思考的。
+// 预设里摆了占位的，再多一样 lay：从第一块资料起，条目和资料照预设里的先后排成一串，[{ slot } 或 { t, of 跟着哪一块 }]；这时候 text 只剩排在第一块资料前面的
+export function sortOut(items, who, tags, own) {
+  const l = places(items, who, tags, own);
   const of = (k) => l.filter((r) => r.at === k).map((r) => r.t).join('\n\n');
-  return { text: of('head'), tail: of('tail'), think: of('think') };
+  const lay = layout(items, l, own);
+  return lay ? { text: lay.head, tail: of('tail'), think: of('think'), lay: lay.seq } : { text: of('head'), tail: of('tail'), think: of('think') };
+}
+const ENDING = /结束|结尾|收尾|末尾|之后|以后|[后完尾]$/;
+function layout(items, l, own) {
+  const by = new Map(l.map((r) => [r.x, r]));
+  const seq = [];
+  const seen = new Set();
+  for (const x of items) {
+    if (!x.on || !fits(x, own)) continue;
+    if (x.slot !== undefined) { if (x.slot && !seen.has(x.slot)) { seen.add(x.slot); seq.push({ slot: x.slot }); } continue; } // 同一块摆了两回的，听头一回
+    const r = by.get(x);
+    if (r?.at === 'head') seq.push({ t: r.t, n: x.n, ...(x.of ? { of: x.of } : x.at === 'head' ? { top: true } : {}) }); // 读者点了「开头念」的，提到最前面
+  }
+  if (!seq.some((s) => s.slot || s.of)) return null;
+  for (const k of new Set(seq.map((s) => s.of).filter(Boolean))) { // 只写了开始、结束，没摆占位的：占位就在它们中间
+    if (seen.has(k)) continue;
+    const mine = seq.map((s, i) => (s.of === k ? i : -1)).filter((i) => i >= 0);
+    seq.splice(mine.find((i) => ENDING.test(seq[i].n)) ?? mine.at(-1) + 1, 0, { slot: k });
+  }
+  const cut = seq.findIndex((s) => s.slot || s.of);
+  return { head: seq.filter((s, i) => s.t && (i < cut || s.top)).map((s) => s.t).join('\n\n'), seq: seq.slice(cut).filter((s) => !s.top).map((s) => (s.slot ? { slot: s.slot } : { t: s.t, ...(s.of ? { of: s.of } : {}) })) };
 }
