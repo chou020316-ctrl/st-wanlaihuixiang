@@ -1322,7 +1322,7 @@ function setPage(b) {
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '样子' })), capsule([['paper', '纸'], ['night', '夜'], ['tavern', '跟酒馆主题']], s.look, (k) => { s.look = k; keep(); redraw(); })]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '正文的字' })), capsule([['s', '小'], ['m', '中'], ['l', '大'], ['xl', '特大']], s.fz, (k) => { s.fz = k; keep(); redraw(); }), el('div', { class: 'xg-read xg-try', 'data-fz': s.fz }, el('p', { text: '字这么大，看着舒服就留着。' }))]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, [el('b', { text: '开场' }), el('u', { class: 'eye', role: 'button', text: '放一遍', onclick: boot })]), capsule([['first', '开酒馆头一回'], ['each', '每次进门'], ['off', '不放']], s.boot, (k) => { s.boot = k; keep(); })]));
-  b.append(el('p', { class: 'xg-tip', text: `位面 ${CARDS.length} 个，${new Set(CARDS.map((c) => c.分类)).size} 类；书架上 ${s.shelf.length} 本。世界卡和小狗的画像：香菜大王 & g老师。` }));
+  b.append(el('p', { class: 'xg-tip', text: `位面 ${CARDS.length} 个，${new Set(CARDS.map((c) => c.分类)).size} 类；书架上 ${s.shelf.length} 本。世界卡、开场的词和小狗的画像：香菜大王 & g老师。` }));
 }
 // 接口：能存好几个，点一下就换。地址、密钥、模型只在这台设备的酒馆设置里
 const blank = (a) => !['url', 'key', 'model', 'name'].some((k) => String(a[k] || '').trim());
@@ -1448,7 +1448,7 @@ function presPage(b) {
     el('span', { class: 'xg-btn line', role: 'button', text: '从酒馆里挑', onclick: () => go('从酒馆里挑', tavernPres) }),
     el('span', { class: 'xg-btn line', role: 'button', text: '导入文件', onclick: () => file.click() }),
     el('span', { class: 'xg-btn line', role: 'button', text: '粘贴', onclick: () => go('粘贴一份预设', pastePage) }),
-  ]), file, el('div', { class: 'xg-part xg-floor' }, [el('b', {}, [el('i', { class: 'xg-lock on', svg: LOCK }), '小狗的底线']), el('p', { text: Dog.FLOOR }), el('p', { class: 'xg-tip near', text: '用哪份预设都带着这一条，关不掉。' })]));
+  ]), file);
 }
 const arrived = (items) => { const n = items.filter((x) => x.off).length; say('success', `进来 ${items.length} 条，${items.filter((x) => x.on).length} 条开着。${n ? `有 ${n} 条是管输出格式、状态栏这些的，会跟交稿的样子打架，先替你关了。` : ''}`); };
 function tavernPres(b) { // 酒馆里现成的预设：抄一份过来，酒馆那份不动
@@ -1469,20 +1469,33 @@ function penPage(b) {
   b.append(el('p', { class: 'xg-tip first', text: '不管用不用预设，小狗每次都知道这些：这一本的设定、两个人的资料、前情记录、这次想看什么、不少于多少字、稿子怎么交。按了哪个按钮，就多告诉它一句要干什么：' }), ...Object.entries(Dog.TASK).map(([k, t]) => part(k, t)), el('p', { class: 'xg-tip', text: '想让它写成什么味道，就传一份写作预设。' }));
 }
 // 一条：左边胶囊开关，点名字摊开看内容，跟工作台的条目一样。sw = { on, tap }，没有就是一直带着的；body() 给摊开以后的东西，没有就摊不开
-function itemRow(key, name, note, draw, { sw, body: inside }) {
+function itemRow(key, name, note, draw, { sw, lead, body: inside }) {
   const on = ui.item === key && !!inside;
-  const flip = () => {
-    const at = () => body.now.querySelector(`[data-i="${CSS.escape(key)}"]`)?.getBoundingClientRect().top || 0;
-    const y = at();
-    ui.item = ui.item === key ? '' : key; ui.itemEdit = '';
+  const flip = () => { // 原来开着的那条合起来，点的这条摊开，两边一起滑；点的这一行留在手底下，摊开的要整个露出来
+    const box = body.now;
+    const row = (k) => box.querySelector(`[data-i="${CSS.escape(k)}"]`);
+    const top = () => row(key)?.getBoundingClientRect().top || 0;
+    const y0 = top();
+    const was = ui.item;
+    const ghost = row(was)?.querySelector('.bd')?.cloneNode(true);
+    const h0 = row(was)?.querySelector('.bd')?.offsetHeight || 0;
+    ui.item = was === key ? '' : key; ui.itemEdit = '';
     draw();
-    body.now.scrollTop += at() - y; // 上面那条合起来的时候，点的这一行还在手底下
-    const n = body.now.querySelector('.xg-item.open .bd');
-    if (n && !calm()) n.animate([{ height: 0, opacity: 0 }, { height: `${n.offsetHeight}px`, opacity: 1 }], { duration: 190, easing: 'cubic-bezier(.25,.8,.3,1)' });
+    const now = row(key);
+    const bd = now?.querySelector('.bd');
+    const t = box.getBoundingClientRect().top;
+    const y1 = bd ? Math.min(y0, Math.max(t + 6, t + box.clientHeight - now.offsetHeight - 10)) : y0;
+    if (calm() || !now) return void (box.scrollTop += top() - y1);
+    const slide = (n, a, z) => n.animate([{ height: `${a}px`, opacity: a ? 1 : 0 }, { height: `${z}px`, opacity: z ? 1 : 0 }], { duration: 200, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'both' });
+    if (ghost && row(was)) { row(was).append(ghost); slide(ghost, h0, 0).onfinish = () => ghost.remove(); }
+    if (bd) { const a = slide(bd, 0, bd.offsetHeight); a.onfinish = () => a.cancel(); }
+    let s0;
+    const hold = (at) => { s0 ??= at; const p = Math.min(1, (at - s0) / 215); if (!now.isConnected) return; box.scrollTop += top() - (y0 + (y1 - y0) * (1 - (1 - p) ** 3)); if (p < 1) requestAnimationFrame(hold); };
+    requestAnimationFrame(hold);
   };
   return el('div', { class: `xg-item ${sw && !sw.on ? 'off' : ''} ${on ? 'open' : ''}`, 'data-i': key }, [
     el('div', { class: 'hd' }, [
-      sw ? el('i', { class: `sw ${sw.on ? 'on' : ''}`, role: 'switch', ariaLabel: name, ariaChecked: String(!!sw.on), onclick: () => { sw.tap(); draw(); } }) : null,
+      sw ? el('i', { class: `sw ${sw.on ? 'on' : ''}`, role: 'switch', ariaLabel: name, ariaChecked: String(!!sw.on), onclick: () => { sw.tap(); draw(); } }) : lead || null,
       el('p', inside ? { role: 'button', ariaExpanded: String(on), onclick: flip } : {}, [el('b', { text: name }), el('small', { text: note }), inside ? el('i', { class: 'arr', svg: DOWN }) : null]),
     ]),
     on ? el('div', { class: 'bd' }, inside()) : null,

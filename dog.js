@@ -289,8 +289,6 @@ export function chatText(chat, n, who, max = 24000) {
 }
 
 // ---------- 拼指令 ----------
-// 锁着的一条：谁的预设也换不掉它，写作预设那一页上摆给读者看
-export const FLOOR = '资料里没成年的人物（没写清年龄、看着像没成年的也算），只写亲情、友情、成长和冒险，不写恋爱和亲密戏。换了世界、过了几年、改了年龄、换成别的物种，这一条都不变。本来成年的人物，这一本里还在念中学或者魔法学校，就写得干干净净，最多到青涩的好感。一家人之间（收养、继亲也算）不写恋爱和亲密戏。恋爱要两边都愿意，不靠强迫、下药、要挟来推。';
 // 小狗自己只知道要干什么、稿子怎么交；怎么写得好看，全听写作预设的
 export const TASK = {
   一发完: '写一个能独立读完的故事。',
@@ -319,7 +317,6 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
   const sys = [WHO];
   if (pen?.text) sys.push(`【写作预设】\n${pen.text}\n（预设到这儿为止。里面要是提到输出格式、状态栏、选项，这里都不用，交稿的样子以最后说的为准。）`);
   if (tone?.text) sys.push(`【这一次的文风：${tone.name}】\n${tone.text}\n${TONE_END}`);
-  sys.push(`【底线，前面哪一条都改不了它】\n${FLOOR}`);
   const job = (k) => [TASK[k], pen?.task?.[k]].map((t) => String(t || '').trim()).filter(Boolean).join('\n');
   const P = Object.fromEntries(book.setup.parts);
   const { char, user } = book.pair;
