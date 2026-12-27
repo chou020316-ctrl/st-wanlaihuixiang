@@ -100,12 +100,21 @@
 #xg-root .xg-cv.tiny > b { width: 5px; height: 13px; padding: 0; left: 22%; top: 14%; }
 .xg-cv.s { width: 44px; height: 62px; border-radius: 1px 4px 4px 1px; }
 #xg-root .xg-cv.s > b { top: 7%; max-height: 88%; letter-spacing: .1em; }
-.xg-cv.m { height: 252px; margin-bottom: 12px; }
-.xg-cv.m > p { left: 26px; right: 12px; bottom: 15px; font-size: 14px; line-height: 1.7; }
+.xg-cv.m { aspect-ratio: 2 / 3; }
 .xg-cv.xl { width: 304px; height: min(100%, 500px); border-radius: 4px 9px 9px 4px; }
 .xg-cv.xl > p { left: 44px; right: 24px; bottom: 28px; font-size: 22px; line-height: 1.75; }
 .xg-cv.desk { width: 118px; height: 158px; }
-.xg-cv.b { width: calc((100% - 28px) / 3); height: 160px; }
+/* 大封面：整张画，2∶3，不裁 */
+.xg-cv.art { height: auto; background: none; border-radius: 0; overflow: visible; }
+.xg-cv.art::before { content: none; }
+.xg-cv.art > img { display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 3px 5px 5px 3px; background: var(--soft); }
+.xg-cv.art.tiny > img { border-radius: 1px 2px 2px 1px; }
+.xg-cv.art.xl { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.xg-cv.art.xl > img { width: auto; height: min(calc(100% - 84px), 450px); }
+#xg-root .xg-cv.art.xl > p { position: static; margin: 16px 0 0; font-size: 17px; line-height: 1.65; text-align: center; color: var(--ink); }
+.xg-show { display: block; width: 66%; max-width: 250px; aspect-ratio: 2 / 3; margin: 6px auto 18px; border-radius: 4px 7px 7px 4px; background: var(--soft); cursor: pointer; }
+.xg-veil.art { padding: 14px 10px; background: rgba(14, 14, 20, .96); }
+.xg-veil.art img { display: block; max-width: 100%; max-height: 100%; border-radius: 4px; }
 
 /* 首页：小狗当班 */
 .xg-hero { text-align: center; padding: 26px 0 22px; }
@@ -144,16 +153,22 @@
 .xg-cats::-webkit-scrollbar, .xg-flip::-webkit-scrollbar, .xg-rail::-webkit-scrollbar { display: none; }
 .xg-cats > span { flex: none; padding: 5px 0 7px; font-size: 15px; opacity: .5; cursor: pointer; border-bottom: 2px solid transparent; }
 .xg-cats > span.on { opacity: 1; font-weight: 700; border-bottom-color: currentColor; }
-.xg-grid { display: flex; gap: 12px; align-items: flex-start; }
-.xg-wide { display: flex; gap: 18px; align-items: center; padding: 18px 0; cursor: pointer; border-bottom: 1px solid var(--line); }
-.xg-wide:active { opacity: .75; }
-.xg-wide > div:last-child { flex: 1; min-width: 0; }
-.xg-wide b { font-size: 19px; }
-#xg-root .xg-wide p { margin: 7px 0 0; font-size: 14.5px; line-height: 1.7; }
-.xg-wide small { display: block; margin-top: 7px; font-size: 13px; line-height: 1.7; opacity: .62; }
 .xg-ln.own { margin-top: 12px; border-bottom: 0; }
-.xg-grid > div { flex: 1; min-width: 0; }
-.xg-grid > div + div { margin-top: 28px; }
+/* 位面墙：两列错开，左边那列低一截，空出来的地方写有几个 */
+.xg-wall { --drop: 92px; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 14px; align-items: start; padding: 4px 0 var(--drop); }
+.xg-wall > .num { position: absolute; left: 2px; top: 14px; width: calc(50% - 12px); }
+.xg-wall > .num b { display: block; font-family: var(--serif); font-size: 40px; font-weight: 500; line-height: 44px; }
+.xg-wall > .num small { display: block; font-size: 12.5px; opacity: .5; white-space: nowrap; }
+.xg-cell { position: relative; margin-bottom: 14px; border-radius: 5px; overflow: hidden; cursor: pointer; transform: translateZ(0); transition: scale .22s ease; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.xg-wall .xg-cell:nth-child(even) { top: var(--drop); }
+.xg-cell:active { scale: .975; }
+.xg-cell img { pointer-events: none; -webkit-touch-callout: none; }
+/* 点一下浮上来的那句：一层纸雾托着字，抬到哪儿画就虚到哪儿 */
+.xg-fog { position: absolute; z-index: 1; left: -1px; right: -1px; bottom: -1px; padding: 74px 14px 12px; background: linear-gradient(to top, var(--bg) 12%, color-mix(in srgb, var(--bg) 90%, transparent) 52%, transparent); }
+.xg-fog::before { content: ""; position: absolute; inset: 0; z-index: -1; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); -webkit-mask-image: linear-gradient(to top, #000 52%, transparent 96%); mask-image: linear-gradient(to top, #000 52%, transparent 96%); }
+#xg-root .xg-fog p { margin: 0; font-family: var(--serif); font-size: 15px; font-weight: 500; line-height: 1.65; }
+.xg-fog i { display: block; margin-top: 7px; text-align: right; font-style: normal; font-size: 12.5px; font-weight: 600; }
+.xg-hold { position: absolute; inset: 0; z-index: 9; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .xg-flip { flex: 1; min-height: 0; display: flex; align-items: center; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 4px calc(50% - 160px); }
 .xg-flip > div { flex: 0 0 320px; height: 100%; display: flex; align-items: center; justify-content: center; scroll-snap-align: center; scroll-snap-stop: always; opacity: .5; transform: scale(.93); transition: opacity .2s, transform .2s; }
 .xg-flip > div.mid { opacity: 1; transform: none; }
@@ -230,6 +245,22 @@
 #xg-root .xg-av.none { color: color-mix(in srgb, var(--ink) 42%, transparent); }
 .xg-av.hop { display: block; white-space: nowrap; }
 .xg-in { padding-bottom: 6px; cursor: default; }
+.xg-man { display: inline-flex; align-items: center; gap: 7px; padding: 5px 13px 5px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; line-height: 1.6; cursor: pointer; }
+.xg-man i { flex: none; width: 16px; height: 16px; border: 1.5px solid color-mix(in srgb, var(--ink) 45%, transparent); border-radius: 5px; }
+.xg-man.on { border-color: var(--ink); font-weight: 600; }
+.xg-man.on i { border-color: var(--pill); background: var(--pill); }
+#xg-root .xg-man.on i { color: var(--pill-ink); }
+.xg-man small { font-size: 12px; font-weight: 400; opacity: .6; }
+.xg-cast .xg-chips { margin-top: 9px; }
+.xg-cast .edit .xg-man i { border: 0; background: none; }
+.xg-cast .edit .xg-man i::after { content: "✕"; display: block; font-size: 12px; line-height: 16px; text-align: center; opacity: .7; }
+.xg-cast .xg-line { margin-top: 10px; }
+.xg-mantip { margin-top: 12px; }
+.xg-mantip small { font-size: 12.5px; opacity: .55; }
+.xg-mantip .xg-chips { margin-top: 6px; }
+.xg-cast .xg-qt { margin: 14px 0 7px; }
+.xg-cast .xg-cap { margin-bottom: 4px; }
+.xg-q.fold[data-q="@"] { padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
 .xg-qt { display: flex; align-items: baseline; gap: 12px; margin-top: 2px; font-size: 12.5px; }
 .xg-qt small { flex: 1; font-size: 12.5px; opacity: .55; }
 .xg-qt u { opacity: .65; padding: 2px 0 2px 8px; }
@@ -275,19 +306,67 @@
 .xg-go.busy { opacity: .5; pointer-events: none; }
 
 /* 书架 */
-.xg-board { height: 5px; margin: 0 -18px; background: color-mix(in srgb, var(--ink) 14%, transparent); }
 .xg-desk { display: flex; gap: 18px; align-items: flex-end; padding-top: 6px; }
 .xg-desk > div:last-child { flex: 1; min-width: 0; padding-bottom: 16px; }
 .xg-desk b { font-size: 21px; }
 .xg-desk > div:last-child > b { display: block; font-family: var(--serif); line-height: 1.4; }
 .xg-desk > div:last-child > p { margin: 5px 0 13px; font-size: 13.5px; opacity: .65; }
-.xg-row { display: flex; gap: 14px; margin-top: 26px; }
 .xg-sit { display: flex; justify-content: center; padding-top: 74px; }
 .xg-sit .xg-dog.big { width: 120px; height: 80px; margin-bottom: -7px; }
 .xg-sit { padding-top: 40px; }
 .xg-sit .xg-toon { width: 52%; max-width: 210px; margin: 0 auto -3px; }
 .xg-sit .xg-toon.long { width: 60%; max-width: 240px; }
-.xg-bare { height: 150px; }
+.xg-by { margin-top: 6px; }
+.xg-by .xg-cap { margin-bottom: 0; }
+/* 架子：一层一层搁板。书侧着放，露出书脊；一层放不下就左右滑 */
+.xg-case { position: relative; margin: 12px -18px 0; }
+.xg-lay { position: relative; }
+.xg-lay .bk { display: flex; align-items: flex-end; gap: 3px; min-height: 184px; padding: 16px 20px 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.xg-lay .bk::-webkit-scrollbar { display: none; }
+.xg-lay + .xg-lay .bk { padding-top: 42px; }
+.xg-lay.none .bk { min-height: 128px; }
+.xg-lay .bd { position: relative; height: 5px; background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.xg-lay .plate { position: absolute; left: 20px; right: 20px; top: 9px; display: flex; align-items: baseline; gap: 8px; font-size: 13px; line-height: 1.4; white-space: nowrap; }
+.xg-lay .plate b { font-weight: 600; }
+.xg-lay .plate small { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; opacity: .55; }
+.xg-case + .xg-tip { margin-top: 34px; }
+/* 书脊：越写越厚。--w 多厚，--h 多高，--c 书皮。平平的一块布面贴一张签；像素那一套另外画 */
+.xg-spine { position: relative; flex: none; width: var(--w); height: var(--h); border-radius: 3px 3px 0 0; background: var(--c); cursor: pointer; transition: transform .18s cubic-bezier(.25, .8, .3, 1); }
+.xg-spine:active { transform: translateY(-3px); }
+.xg-spine.out { transform: translateY(-13px); }
+.xg-spine b { position: absolute; left: 50%; top: 14px; bottom: 36px; min-width: 21px; max-width: calc(100% - 8px); transform: translateX(-50%); display: flex; flex-direction: row-reverse; align-items: center; justify-content: center; padding: 0 3px; overflow: hidden; background: #f4efe3; font-family: var(--serif); font-weight: 600; font-size: 13px; }
+#xg-root .xg-spine b { color: #2f2a24; }
+.xg-spine b span { white-space: pre; text-align: center; line-height: 14px; }
+.xg-spine.two b { font-size: 11.5px; padding: 0 2px; gap: 2px; }
+.xg-spine.two b span { line-height: 12.5px; }
+.xg-spine > i { position: absolute; left: 50%; bottom: 8px; width: 20px; height: 20px; transform: translateX(-50%); font-size: 12px; line-height: 20px; text-align: center; }
+#xg-root .xg-spine > i:is(.word, .seal) { color: #f4efe3; opacity: .82; }
+.xg-spine > u { position: absolute; right: 5px; top: -4px; width: 7px; height: 21px; background: #d6453f; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%); }
+/* 书签：从书里抽出来的一张 */
+.xg-veil { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; padding: 60px 24px 26px; background: rgba(20, 18, 16, .46); }
+.xg-mark { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 312px; max-height: 100%; padding-bottom: 16px; border-radius: 4px 4px 16px 16px; background: var(--bg); }
+#xg-root[data-look="tavern"] .xg-mark { background: linear-gradient(var(--SmartThemeBlurTintColor, #fbfbf9), var(--SmartThemeBlurTintColor, #fbfbf9)), #222; }
+.xg-mark .rib { position: absolute; z-index: 2; left: 50%; top: -30px; width: 15px; height: 46px; margin-left: -7px; background: #d6453f; clip-path: polygon(0 0, 50% 14%, 100% 0, 100% 100%, 0 100%); }
+.xg-mark .top { flex: none; display: flex; align-items: center; gap: 13px; padding: 25px 18px 13px; border-radius: 4px 4px 0 0; background: var(--c); }
+#xg-root .xg-mark .top :is(b, small) { color: #f4efe3; }
+.xg-mark .top > div { flex: 1; min-width: 0; }
+.xg-mark .top b { display: block; font-family: var(--serif); font-size: 19px; line-height: 1.35; }
+.xg-mark .top small { display: block; margin-top: 1px; font-size: 13px; opacity: .8; }
+.xg-mark .in { flex: 1 1 auto; min-height: 0; padding: 13px 18px 4px; }
+.xg-mark dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 14px; line-height: 1.5; }
+.xg-mark dt { opacity: .6; font-weight: 400; }
+.xg-mark dd { margin: 0; font-weight: 600; }
+.xg-mark h5 { margin: 13px 0 4px; font-size: 13px; font-weight: 700; line-height: 1.5; }
+#xg-root .xg-mark h5 { color: inherit; opacity: .8; }
+#xg-root .xg-mark p.qa { margin: 0; font-size: 13.5px; line-height: 1.65; white-space: pre-line; }
+.xg-mark p.qa em { margin-right: 1em; opacity: .58; }
+.xg-mark .g { display: flex; flex-wrap: wrap; gap: 6px; }
+.xg-mark .g span { padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 12.5px; line-height: 1.5; }
+.xg-mark .num { flex: none; display: flex; margin: 10px 18px 0; padding-top: 9px; border-top: 1px solid var(--line); }
+.xg-mark .num div { flex: 1; font-size: 12px; }
+.xg-mark .num b { display: block; font-size: 18px; font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.xg-mark .acts { flex: none; display: flex; gap: 10px; margin: 13px 18px 0; }
+.xg-mark .acts .xg-btn { flex: 1; padding-left: 0; padding-right: 0; text-align: center; justify-content: center; }
 
 /* 阅读 */
 .xg-empty { text-align: center; padding: 46px 10px 10px; }
@@ -417,7 +496,7 @@
 .sw.on { background: var(--pill); }
 .sw.on::after { transform: translateX(17px); }
 .xg-part p.none { opacity: .5; }
-@media (prefers-reduced-motion: reduce) { .xg-dog.nod, .xg-read .txt.live p:last-child::after, .xg-mull.busy .hd > :first-child { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .xg-dog.nod, .xg-read .txt.live p:last-child::after, .xg-mull.busy .hd > :first-child, .xg-say .face img, .xg-say u i, .xg-rack .on .sh { animation: none !important; } .xg-rack .on .fly { animation: none !important; transform: translateY(-10px); } }
 
 /* ===== 像素（薄荷奶油）：g老师定的颜色和小图。别的页先跟着换颜色，首页是整套的 ===== */
 #xg-root[data-look="pixel"] { --bg: #fff9e9; --ink: #47312d; --card: #fffef5; --line: #d7c4a9; --soft: #efe6d2; --pill: #8dcab5; --pill-ink: #47312d; --mint: #c6e7d2; --leaf: #336859; --tan: #7f6152;
@@ -470,10 +549,11 @@
 #xg-root[data-look="pixel"] .xg-pk p b { font-size: 16px; font-weight: 800; }
 .xg-pk .go { flex: none; width: 9px; height: 15px; margin-right: 4px; }
 /* 像素书封：48∶61，不裁、不再包书壳 */
-#xg-root .xg-cv.px { background: none; border-radius: 0; overflow: visible; height: auto; width: 48px; }
+#xg-root .xg-cv.px { background: none; border-radius: 0; overflow: visible; height: auto; width: 57px; }
 #xg-root .xg-cv.px::before { content: none; }
-#xg-root .xg-cv.px.tiny { width: 30px; }
-#xg-root .xg-cv.px img, #xg-root .xg-cv.px i { display: block; width: 100%; height: auto; aspect-ratio: 48 / 61; }
+#xg-root .xg-cv.px.tiny { width: 36px; }
+#xg-root .xg-cv.px img { display: block; width: 100%; height: auto; aspect-ratio: 57 / 66; image-rendering: pixelated; }
+#xg-root .xg-cv.px.tiny img { image-rendering: auto; }
 /* 底下：接着读的那一条压在奶油底上，三格是薄荷的 */
 #xg-root[data-look="pixel"] .xg-dock { padding-bottom: 0; background: var(--bg); }
 #xg-root[data-look="pixel"] .xg-nav { background: var(--mint); border-top: 2px solid var(--ink); padding: 8px 18px max(8px, env(safe-area-inset-bottom, 0px)); }
@@ -491,7 +571,7 @@
 
 /* ----- 像素：别的页 ----- */
 /* 按钮都是像素框：实心的薄荷底，描边的奶油底 */
-#xg-root[data-look="pixel"] :is(.xg-btn, .xg-go, .xg-now, .xg-cv.px.m, .xg-cv.px.xl, .xg-part) { border: 0; border-radius: 0;
+#xg-root[data-look="pixel"] :is(.xg-btn, .xg-go, .xg-now, .xg-cv.px.xl, .xg-part) { border: 0; border-radius: 0;
   background: linear-gradient(var(--ink), var(--ink)) 0 0 / 2px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) 100% 0 / 2px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) 0 100% / 2px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) 100% 100% / 2px 2px no-repeat, linear-gradient(var(--sh), var(--sh)) 0 100% / 100% 4px no-repeat, var(--f);
   box-shadow: -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink); }
 #xg-root[data-look="pixel"] .xg-btn { --f: var(--pill); --sh: #65a790; padding: 6px 16px 10px; font-weight: 800; margin: 2px; }
@@ -531,33 +611,126 @@
 #xg-root[data-look="pixel"] .xg-lns.first { border-top: 0; }
 #xg-root[data-look="pixel"] :is(.xg-rt, .xg-qh u, .xg-link u, .xg-acts u, .xg-pick u, .xg-roll u, .xg-sec u, .xg-tmore) { color: var(--leaf); opacity: 1; font-weight: 700; }
 #xg-root[data-look="pixel"] .xg-link u.warn { color: #c2523f; }
-/* 书封卡片：传送门里两列，随便翻翻是一张大的，书架上一排三本 */
+/* 书封卡片：传送门里两列，随便翻翻是一张大的 */
 #xg-root .xg-cv.px > :is(b, p, small) { position: static; writing-mode: horizontal-tb; text-orientation: mixed; max-height: none; background: none; padding: 0; letter-spacing: 0; color: var(--ink); font-family: inherit; opacity: 1; display: block; }
 #xg-root .xg-cv.px .pic { display: block; margin: 0 auto; }
-#xg-root .xg-cv.px.m { --f: var(--card); --sh: #e6cfae; width: auto; height: auto; margin: 2px 2px 14px; padding: 14px 11px 17px; text-align: center; }
-#xg-root .xg-cv.px.m .pic { width: 60px; }
-#xg-root .xg-cv.px.m > b { margin-top: 9px; font-size: 15.5px; font-weight: 800; line-height: 1.35; }
-#xg-root .xg-cv.px.m > p { margin: 5px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--tan); text-align: left; }
 #xg-root .xg-cv.px.xl { --f: var(--card); --sh: #e6cfae; width: 296px; height: auto; max-height: 100%; padding: 30px 24px 34px; text-align: center; }
-#xg-root .xg-cv.px.xl .pic { width: 132px; }
-#xg-root .xg-cv.px.xl .pic img { image-rendering: pixelated; }
+#xg-root .xg-cv.px.xl .pic { width: 171px; }
 #xg-root .xg-cv.px.xl > b { margin-top: 20px; font-size: 24px; font-weight: 800; line-height: 1.3; }
 #xg-root .xg-cv.px.xl > p { margin: 10px 0 0; font-size: 16px; line-height: 1.75; color: var(--tan); }
-#xg-root .xg-cv.px.desk { width: 100px; margin-bottom: -2px; }
-#xg-root .xg-cv.px.b { width: calc((100% - 28px) / 3); height: auto; text-align: center; padding-bottom: 6px; }
-#xg-root .xg-cv.px.b .pic { width: 64px; }
-#xg-root .xg-cv.px.b > b { margin-top: 6px; font-size: 13.5px; font-weight: 700; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-#xg-root .xg-cv.px.b > small { font-size: 12px; color: var(--tan); }
-#xg-root[data-look="pixel"] .xg-grid > div + div { margin-top: 0; }
-#xg-root[data-look="pixel"] .xg-wide { border-bottom: 2px dashed var(--line); }
-#xg-root[data-look="pixel"] .xg-wide b { font-weight: 800; }
-#xg-root[data-look="pixel"] .xg-wide small { opacity: 1; color: var(--tan); }
+#xg-root .xg-cv.px.desk { width: 114px; margin-bottom: 0; }
+/* 小狗的陈列架：书正面朝外站在搁板上，名字写在搁板的小牌子上 */
+.xg-rack { margin: 0 -18px; border-top: 2px solid var(--ink); }
+.xg-page.racked { padding-top: 0; padding-bottom: 0; }
+/* 架子顶上那根横梁：两条木板，分类的牌子钉在上面，左右能滑 */
+.racked .xg-line.top { margin: 4px 0 14px; }
+.racked .xg-cats { gap: 11px; height: 36px; margin: 0 -18px; padding: 0 18px; align-items: center; border: solid var(--ink); border-width: 2px 0 0; background: var(--wood) 0 0 / 128px 16px; image-rendering: pixelated; }
+#xg-root .racked .xg-cats > span { height: 22px; padding: 0 10px; border: 0; opacity: 1; color: var(--ink); font-size: 12.5px; font-weight: 800; line-height: 20px; background: linear-gradient(#fffef5 0 18px, #e6cfae 18px); box-shadow: -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink); }
+#xg-root .racked .xg-cats > span.on { background: linear-gradient(#8dcab5 0 18px, #66a592 18px); }
+.xg-page.racked .xg-rack:first-child { border-top: 0; }
+/* 陈列架这一页，底下那一条不占地方，直接浮在架子上：小狗的对话框、接着读的那本 */
+#xg-root[data-look="pixel"] .xg-dock.wood { background: none; }
+.xg-dock.wood .xg-minibox { position: absolute; left: 0; right: 0; bottom: 100%; pointer-events: none; }
+.xg-dock.wood .xg-minibox > * { pointer-events: auto; }
+.xg-rack .foot { height: 150px; background: var(--wall) 0 0 / 76px 112px; image-rendering: pixelated; }
+.xg-rack :is(.row, .bd) { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 114px)); justify-content: space-between; padding: 0 14px; image-rendering: pixelated; }
+.xg-rack .row { min-height: 158px; padding-top: 26px; background: linear-gradient(rgba(71, 49, 45, .26) 0 4px, rgba(71, 49, 45, .15) 4px 8px, rgba(71, 49, 45, .07) 8px 14px, transparent 14px) 0 0 / 100% 14px no-repeat, var(--wall) 0 0 / 76px 112px; }
+.xg-rack .bd { height: 24px; border: solid var(--ink); border-width: 2px 0; background: var(--wood) 0 0 / 160px 20px; }
+#xg-root .xg-rack .bd b { justify-self: center; align-self: start; max-width: 100%; height: 21px; margin: -1px 9px 0 0; padding: 0 10px; overflow: hidden; font-size: 12.5px; font-weight: 800; line-height: 19px; white-space: nowrap; background: linear-gradient(#fffef5 0 18px, #e6cfae 18px); box-shadow: -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink); }
+.xg-rack .xg-cell { scroll-margin: 20px 0 176px; margin: 0; border-radius: 0; overflow: visible; transition: none; transform: none; }
+.xg-rack .xg-cell:active { scale: none; }
+.xg-rack .fly { position: relative; }
+/* 被点中的那一本：升起来，在半空里一上一下地浮着。一步两个像素，跟老游戏里的魔法书一样一格一格动 */
+.xg-rack .on .fly { animation: xg-lift .28s steps(1) both, xg-float 1.7s .28s steps(1) infinite; }
+@keyframes xg-lift { 0% { transform: translateY(-2px); } 25% { transform: translateY(-6px); } 50% { transform: translateY(-12px); } 75%, 100% { transform: translateY(-10px); } }
+@keyframes xg-float { 0%, 100% { transform: translateY(-10px); } 14% { transform: translateY(-12px); } 28% { transform: translateY(-14px); } 50% { transform: translateY(-16px); } 66% { transform: translateY(-14px); } 82% { transform: translateY(-12px); } }
+/* 落在搁板上的影子：书升得越高，影子越小 */
+.xg-rack .sh { position: absolute; left: 10px; right: 20px; bottom: 0; height: 4px; opacity: 0; background: linear-gradient(rgba(71, 49, 45, .3), rgba(71, 49, 45, .3)) 50% 0 / calc(100% - 8px) 2px no-repeat, linear-gradient(rgba(71, 49, 45, .3), rgba(71, 49, 45, .3)) 0 2px / 100% 2px no-repeat; }
+.xg-rack .on .sh { opacity: 1; animation: xg-shade 1.7s .28s steps(1) infinite; }
+@keyframes xg-shade { 0%, 100% { left: 14px; right: 24px; } 28% { left: 20px; right: 30px; } 50% { left: 26px; right: 36px; } 66% { left: 20px; right: 30px; } 82% { left: 16px; right: 26px; } }
+/* 边上闪的星、往下掉的小光点 */
+.xg-magic :is(i, b) { position: absolute; opacity: 0; pointer-events: none; }
+.xg-magic i { width: 14px; height: 14px; animation: xg-twinkle 1.7s steps(1) infinite; }
+.xg-magic i svg { display: block; width: 100%; height: 100%; }
+.xg-magic .s0 { left: -7px; top: 14px; }
+.xg-magic .s1 { right: -3px; top: -3px; width: 21px; height: 21px; animation-delay: .42s; }
+.xg-magic .s2 { left: 0; bottom: 20px; width: 21px; height: 21px; animation-delay: .85s; }
+.xg-magic .s3 { right: 0; bottom: 38px; animation-delay: 1.27s; }
+@keyframes xg-twinkle { 0% { opacity: 0; transform: scale(.43); } 10% { opacity: 1; transform: scale(.43); } 22%, 48% { opacity: 1; transform: none; } 60% { opacity: 1; transform: scale(.43); } 70%, 100% { opacity: 0; } }
+.xg-magic b { bottom: 2px; width: 4px; height: 4px; background: #fffffa; box-shadow: 0 0 0 1px rgba(71, 49, 45, .5); animation: xg-dust 1.3s linear infinite; }
+.xg-magic .d0 { left: 24px; }
+.xg-magic .d1 { left: 44px; background: #ffda72; animation-delay: .35s; }
+.xg-magic .d2 { left: 62px; animation-delay: .75s; }
+.xg-magic .d3 { left: 80px; background: #ffda72; animation-delay: 1.05s; }
+@keyframes xg-dust { 0% { opacity: 1; transform: none; animation-timing-function: steps(5); } 70% { opacity: 1; transform: translateY(12px); } 71%, 100% { opacity: 0; transform: translateY(12px); } }
+/* 值班的小狗弹出来念一句 */
+.xg-say { position: relative; margin: 0 14px 16px; min-height: 98px; padding: 13px 14px 33px 90px; background: linear-gradient(to top, #e6cfae 5px, var(--card) 5px); box-shadow: -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink), 0 7px 0 rgba(71, 49, 45, .28); }
+.xg-say .nm { position: absolute; left: 12px; top: -16px; height: 22px; padding: 0 10px; font-size: 12.5px; font-weight: 800; line-height: 20px; white-space: nowrap; background: #8dcab5; box-shadow: -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink); }
+.xg-say .face { position: absolute; left: 13px; top: 15px; width: 64px; height: 64px; overflow: hidden; background: #cde9dc; box-shadow: 0 0 0 2px var(--ink); }
+.xg-say .face img { position: absolute; max-width: none; image-rendering: pixelated; }
+.xg-say .face .west { width: 150px; left: -51px; top: 4px; }
+.xg-say .face .cocker { width: 150px; left: -46px; top: 6px; }
+.xg-say .face .long { width: 186px; left: -10px; top: 5px; }
+.xg-say:not(.done) .face img { animation: xg-talk .32s steps(1) infinite; }
+@keyframes xg-talk { 0%, 100% { transform: none; } 50% { transform: translateY(2px); } }
+#xg-root .xg-say p { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.65; }
+.xg-say .rest { visibility: hidden; }
+.xg-say .cur { display: inline-block; width: 8px; height: 14px; margin: 0 -8px 0 0; background: var(--ink); vertical-align: -2px; }
+.xg-say.done .cur { display: none; }
+.xg-say u { position: absolute; right: 8px; bottom: 7px; display: flex; align-items: center; gap: 7px; padding: 6px; font-size: 13.5px; font-weight: 800; line-height: 1.3; }
+#xg-root .xg-say u { color: var(--leaf); }
+.xg-say u i, .xg-say u svg { display: block; width: 7px; height: 12px; }
+.xg-say.done u i { animation: xg-nudge .9s steps(1) infinite; }
+@keyframes xg-nudge { 0%, 100% { transform: none; } 50% { transform: translateX(2px); } }
 #xg-root[data-look="pixel"] .xg-ln.own { border-bottom: 0; color: var(--leaf); }
 #xg-root[data-look="pixel"] .xg-ln.own b { font-weight: 800; color: inherit; }
-#xg-root[data-look="pixel"] .xg-row { align-items: flex-end; margin-top: 18px; }
 #xg-root[data-look="pixel"] .xg-desk { align-items: flex-end; }
-/* 书架的搁板：一条木板 */
-#xg-root[data-look="pixel"] .xg-board { height: 9px; background: linear-gradient(#e9c98f, #e9c98f) 0 0 / 100% 3px no-repeat, #d3a66a; box-shadow: 0 -2px 0 var(--ink), 0 2px 0 var(--ink); margin-top: 2px; margin-bottom: 2px; }
+/* 书架：一个真的木架子，两边立柱、后头一条条木板、一层一层搁板；每一层钉一块牌子。书脊和木纹是 spine.js 画的 */
+#xg-root[data-look="pixel"] .xg-case { margin: 14px -8px 0; border: 2px solid var(--ink); image-rendering: pixelated; background: linear-gradient(90deg, #f3d9a6 0 2px, #d3a66a 2px 6px, #bd8d52 6px 8px, var(--ink) 8px 10px, transparent 10px calc(100% - 10px), var(--ink) calc(100% - 10px) calc(100% - 8px), #e0b77b calc(100% - 8px) calc(100% - 6px), #c79a5d calc(100% - 6px) calc(100% - 2px), #a97b43 calc(100% - 2px)); }
+#xg-root[data-look="pixel"] .xg-case::before { content: ""; display: block; height: 18px; background: var(--wood) 0 0 / 128px 16px; border-bottom: 2px solid var(--ink); }
+/* 上头那块搁板投下来的影子、靠立柱那一道暗、最底下露出来的搁板面 */
+#xg-root[data-look="pixel"] .xg-lay .bk { gap: 0; min-height: 218px; margin: 0 10px; padding: 14px 12px 0; image-rendering: pixelated;
+  background: linear-gradient(rgba(71, 49, 45, .26) 0 4px, rgba(71, 49, 45, .15) 4px 8px, rgba(71, 49, 45, .07) 8px 14px, transparent 14px) 0 0 / 100% 14px no-repeat, linear-gradient(90deg, rgba(71, 49, 45, .13) 0 4px, transparent 4px calc(100% - 2px), rgba(71, 49, 45, .1) calc(100% - 2px)), linear-gradient(#a97b43 0 2px, #e9cb97 2px 6px, #dcb77d 6px) 0 100% / 100% 10px no-repeat, var(--wall) 0 0 / 76px 112px; background-attachment: scroll; }
+#xg-root[data-look="pixel"] .xg-lay.none .bk { min-height: 150px; }
+#xg-root[data-look="pixel"] .xg-lay .bd { height: 20px; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); background: var(--wood) 0 0 / 128px 16px; }
+#xg-root[data-look="pixel"] .xg-lay:last-child .bd { height: 18px; border-bottom: 0; }
+#xg-root[data-look="pixel"] .xg-lay .plate { left: 24px; right: auto; max-width: calc(100% - 48px); top: -3px; height: 22px; padding: 0 14px; background: linear-gradient(var(--ink), var(--ink)) 5px 50% / 2px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) calc(100% - 5px) 50% / 2px 2px no-repeat, linear-gradient(#fffef5 0 18px, #e6cfae 18px); box-shadow: -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink), 2px 6px 0 rgba(71, 49, 45, .2); font-size: 12.5px; line-height: 20px; }
+#xg-root[data-look="pixel"] .xg-lay .plate b { font-weight: 800; }
+#xg-root[data-look="pixel"] .xg-lay .plate small { font-size: 11.5px; opacity: 1; color: var(--tan); }
+#xg-root[data-look="pixel"] .xg-lay .bd { z-index: 1; }
+#xg-root[data-look="pixel"] .xg-case + .xg-tip { margin-top: 22px; }
+#xg-root[data-look="pixel"] .xg-lay + .xg-lay .bk { padding-top: 14px; }
+#xg-root[data-look="pixel"] .xg-spine { margin-right: -4px; border-radius: 0; background: 0 0 / 100% 100% no-repeat; image-rendering: pixelated; transition: transform .16s steps(4); }
+/* 投在后板上的影子：后面挨着的那本会把它盖住，高出来的一截才看得见 */
+#xg-root[data-look="pixel"] .xg-spine::after { content: ""; position: absolute; left: calc(100% - 2px); top: 20px; bottom: 0; width: 10px; background: linear-gradient(90deg, rgba(71, 49, 45, .24) 0 4px, rgba(71, 49, 45, .13) 4px 8px, rgba(71, 49, 45, .06) 8px); pointer-events: none; }
+#xg-root[data-look="pixel"] .xg-spine b { left: 6px; right: 6px; top: 26px; bottom: 58px; max-width: none; min-width: 0; transform: none; padding: 0; background: none; color: var(--ink); font-weight: 800; }
+#xg-root[data-look="pixel"] .xg-spine.long b span { line-height: 13px; }
+#xg-root[data-look="pixel"] .xg-spine > img { position: absolute; left: 8px; bottom: 8px; image-rendering: pixelated; pointer-events: none; }
+#xg-root[data-look="pixel"] .xg-spine > i.star { bottom: 11px; width: 21px; height: 21px; opacity: 1; }
+#xg-root[data-look="pixel"] .xg-spine > i.seal { bottom: 12px; width: 20px; height: 20px; background: #e2675c; box-shadow: 0 0 0 2px var(--ink); color: #fffef5; font-size: 12.5px; line-height: 20px; font-weight: 800; opacity: 1; }
+#xg-root[data-look="pixel"] .xg-veil { background: rgba(71, 49, 45, .46); }
+#xg-root[data-look="pixel"] .xg-mark { border-radius: 0; background: var(--card); box-shadow: -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink), 6px 6px 0 rgba(71, 49, 45, .35); }
+#xg-root[data-look="pixel"] .xg-mark .rib { top: -47px; width: 27px; height: 63px; margin-left: -13.5px; background: none; clip-path: none; }
+#xg-root[data-look="pixel"] .xg-mark .top { border-radius: 0; border-bottom: 2px solid var(--ink); }
+#xg-root[data-look="pixel"] .xg-mark .top > img { flex: none; image-rendering: pixelated; }
+#xg-root[data-look="pixel"] .xg-mark .top > i { flex: none; width: 42px; height: 42px; }
+#xg-root[data-look="pixel"] .xg-mark .top b { color: var(--ink); font-size: 20px; font-weight: 800; }
+#xg-root[data-look="pixel"] .xg-mark .top small { color: var(--tan); opacity: 1; }
+#xg-root[data-look="pixel"] .xg-mark :is(dt, .num div, p.qa em) { color: var(--tan); opacity: 1; }
+#xg-root[data-look="pixel"] .xg-mark .num b { color: var(--ink); font-weight: 800; }
+#xg-root[data-look="pixel"] .xg-mark h5 { color: var(--leaf); font-weight: 800; opacity: 1; }
+#xg-root[data-look="pixel"] .xg-mark .g span { border: 2px solid #bca58b; border-radius: 0; background: var(--bg); }
+#xg-root[data-look="pixel"] .xg-mark .num { border-top: 2px dashed var(--line); }
+#xg-root[data-look="pixel"] .xg-mark .acts .xg-btn { margin: 0 2px; }
+/* 出场的人 */
+#xg-root[data-look="pixel"] .xg-man { border: 2px solid #bca58b; border-radius: 0; padding: 4px 11px 4px 8px; }
+#xg-root[data-look="pixel"] .xg-man i { border: 2px solid var(--ink); border-radius: 0; }
+#xg-root[data-look="pixel"] .xg-man.on { border-color: var(--ink); background: #e1efd9; font-weight: 700; }
+#xg-root[data-look="pixel"] .xg-man.on i { background: var(--pill); box-shadow: inset 0 0 0 2px var(--card); }
+#xg-root[data-look="pixel"] .xg-cast .edit .xg-man i { border: 0; background: none; }
+#xg-root[data-look="pixel"] .xg-man small { color: var(--tan); opacity: 1; }
+#xg-root[data-look="pixel"] .xg-cast .xg-qt u { color: var(--leaf); opacity: 1; font-weight: 700; }
+#xg-root[data-look="pixel"] .xg-q.fold[data-q="@"] { border-bottom: 2px dashed var(--line); }
 #xg-root[data-look="pixel"] .xg-read h3, #xg-root[data-look="pixel"] .xg-desk b { font-weight: 800; }
 #xg-root[data-look="pixel"] .xg-mull { border: 2px dashed var(--line); border-radius: 0; background: var(--card); }
 #xg-root[data-look="pixel"] .xg-mull .hd b { font-weight: 800; }

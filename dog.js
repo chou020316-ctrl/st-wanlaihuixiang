@@ -1,5 +1,6 @@
 // 小狗的笔：接口怎么连、资料怎么念、指令怎么拼、稿子怎么收、预设怎么认。
 // 这里不碰界面，也不存东西；要什么都由外面递进来，方便单独检查
+import { leads } from './cast.js';
 
 // ---------- 接口 ----------
 export function endpoint(u) {
@@ -389,7 +390,7 @@ function sizeText(min, max) {
   const plan = `这点篇幅只够写${lo === hi ? scenes(hi) : `${scenes(lo)}到${scenes(hi)}`}场戏，动笔前先挑好写哪几场，别的一笔带过，或者干脆不写。`;
   return `篇幅：正文${min ? `写 ${min} 到 ${max} 字` : `不超过 ${max} 字`}，${max} 字是上限，不能超。${plan}${min ? `${full}。` : ''}写到上限以前就把这一章收住，停在一个有分量的地方，不要为了把事情说完一直往下写。`;
 }
-// book：{ worldName, cat, pair, setup: { parts }, mats: { card, persona, lore, chat, mem: [{ name, text }] }, from }
+// book：{ worldName, cat, pair, cast 出场的人（见 cast.js，平常那样就没有）, setup: { parts }, mats: { card, persona, lore, chat, mem: [{ name, text }] }, from }
 // ch：这一章的单子 { kind: first|next|view, want: [], say, view, who, min 不少于多少字, max 不超过多少字 }；prev：前面几章 [{ no, title, text }]；memo：最近一份记录
 // tone：这一章用的文风 { name, text 指令, shift 跟上一章不是同一种 }，没挑就是 null
 // done：前面几章点过的情节；pen：写作预设 { text, tail, think, task: {}, end }（见 sortOut），可以没有；redo：{ times, head, note }；half：已经写好的那截（断在半路的，或者没写够字数的，more 说还差多少）
@@ -406,13 +407,15 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
   const job = (k) => [TASK[k], pen?.task?.[k]].map((t) => String(t || '').trim()).filter(Boolean).join('\n');
   const P = Object.fromEntries(book.setup.parts);
   const { char, user } = book.pair;
+  const lead = leads(book.pair, book.cast);
   const own = book.cat === '原世界番外';
   const first = ch.kind === 'first';
   const m = book.mats || {};
   const out = [];
-  out.push(block('这一本', P.基本准则), block('选定的设定', P.选定的设定));
+  out.push(block('这一本', P.基本准则), block('出场的人', P.出场的人), block('选定的设定', P.选定的设定));
   if (P.交给小狗) out.push(first ? block('交给小狗', P.交给小狗) : block('当初交给小狗的', `${P.交给小狗}\n前情记录里已经定下的，照记录来，不要改口。`));
-  out.push(`【两个人】\n${own ? '这一本就在他们原来的世界里，下面写的都算数。' : '下面是他们在原来世界里的资料，拿来认人：脾气、习惯、说话的样子照它来。这一本的世界、身份、关系以上面的设定为准，原来的经历不算这一本的共同记忆。'}\n\n〔${char}〕\n${m.card || '（没有资料）'}\n\n〔${user}〕\n${m.persona || '（读者没写人设，按故事需要写得自然就好）'}`);
+  const crew = !!P.出场的人; // 不止两个人，或者有人不去：谁出场，上面那一段说了
+  out.push(`【${crew ? '他们的资料' : '两个人'}】\n${own ? '这一本就在他们原来的世界里，下面写的都算数。' : '下面是他们在原来世界里的资料，拿来认人：脾气、习惯、说话的样子照它来。这一本的世界、身份、关系以上面的设定为准，原来的经历不算这一本的共同记忆。'}\n\n〔${char}〕\n${m.card || '（没有资料）'}${book.cast?.me === false ? '' : `\n\n〔${user}〕\n${m.persona || '（读者没写人设，按故事需要写得自然就好）'}`}`);
   if (m.lore) out.push(block(own ? '这个世界的资料' : '原来世界的资料，只供认人', m.lore));
   for (const x of Array.isArray(m.mem) ? m.mem : []) if (x?.text) out.push(block(own ? `${x.name}替这个故事记着的前情` : `${x.name}替原来的故事记着的前情，只供认人`, x.text));
   if (m.chat) out.push(block(own ? '原来的故事最近讲到这儿' : '原来的故事里最近的一段，只供认人', m.chat));
@@ -420,9 +423,9 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
   if (done.length) out.push(block('前面几章点过的情节', `${done.map((x) => `· ${x}`).join('\n')}\n这些已经写进故事了，不要重演；它们自带的设定继续算数。`));
   if (memo) out.push(block('前情记录，已经发生的以它为准', memo));
   if (prev.length) out.push(block(ch.kind === 'view' ? '前面写过的，最后一章就是这次要换个视角再看的' : prev.length > 1 ? '前面几章' : '上一章', prev.map((x) => `第 ${x.no} 章${x.title ? `　${x.title}` : ''}\n${x.text}`).join('\n\n')));
-  const who = ch.kind === 'view' ? ch.who || user : '';
+  const who = ch.kind === 'view' ? ch.who || lead.user : '';
   const task = first ? [job(book.setup.pick?.mode === 'more' ? '留有后续' : '一发完'), book.from ? job('同一设定再开一本') : ''] : ch.kind === 'view' ? [job('换个视角'), `这次从${who}那边写。`] : [job('接着写')];
-  const view = who ? `${who}的视角` : { third: '第三人称', char: `${char}的视角`, user: `${user}的视角` }[ch.view] || (first ? '人称和视角你来定，定了就从头到尾一致' : '人称和视角照前面写过的来');
+  const view = who ? `${who}的视角` : { third: '第三人称', char: `${lead.char}的视角`, user: `${lead.user}的视角` }[ch.view] || (/^@./.test(ch.view || '') ? `${ch.view.slice(1)}的视角` : '') || (first ? '人称和视角你来定，定了就从头到尾一致' : '人称和视角照前面写过的来');
   const now = [`任务：${task.filter(Boolean).join('\n')}`];
   if (first && P.我这次就想看) now.push(`我这次就想看：\n${P.我这次就想看}`);
   const wants = [...(ch.want || []), ch.say].filter((x) => String(x || '').trim());
