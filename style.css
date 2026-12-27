@@ -178,6 +178,7 @@
 .xg-cap > span { position: relative; flex: 1; text-align: center; padding: 7px 2px; font-size: 14.5px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .17s; }
 #xg-root .xg-cap > span { color: color-mix(in srgb, var(--ink) 62%, transparent); }
 #xg-root .xg-cap > span.on { color: var(--pill-ink); font-weight: 600; }
+.xg-cap.many > span { font-size: 13px; padding: 8px 0; }
 .xg-cap > span > i { font-size: 12px; margin-left: 5px; opacity: .7; }
 .xg-cap > span > i:empty { display: none; }
 .xg-roll { display: flex; align-items: center; gap: 11px; padding: 2px 0 2px; }
@@ -391,6 +392,9 @@
 .xg-three small { display: block; margin: 0 0 5px 2px; font-size: 13px; font-weight: 600; }
 .xg-three .xg-find { margin: 0; border-radius: 13px; padding: 9px 8px; text-align: center; }
 .xg-item { border-bottom: 1px solid var(--line); }
+.xg-bolt { margin: 6px 0; }
+.xg-item .bd > .xg-cap { margin: 5px 3px 0; }
+.xg-item .bd > .xg-tip.near { margin-bottom: 10px; }
 .xg-item .hd { display: flex; align-items: center; gap: 12px; }
 .xg-item .hd p { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; min-height: 50px; margin: 0; }
 .xg-item .hd p[role] { cursor: pointer; }

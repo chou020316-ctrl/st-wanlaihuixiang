@@ -99,14 +99,14 @@ const viewRow = (key, p, o, again) => foldRow(key, '谁的视角？', { text: { 
 // 会滑的胶囊：items = [[值, 字]]
 function capsule(items, cur, pick) {
   const i = Math.max(0, items.findIndex(([k]) => k === cur));
-  const box = el('div', { class: 'xg-cap', style: `--n:${items.length};--i:${i}` });
+  const box = el('div', { class: `xg-cap ${items.length > 5 ? 'many' : ''}`, style: `--n:${items.length};--i:${i}` });
   items.forEach(([k, t], j) => box.append(el('span', { class: j === i ? 'on' : '', text: t, onclick: () => { if (k === cur) return; box.style.setProperty('--i', j); [...box.children].forEach((c, x) => c.classList.toggle('on', x === j)); cur = k; setTimeout(() => pick(k), 170); } })));
   return box;
 }
 
 // ---------- 存着的东西 ----------
 // 小东西（选到一半的题、自己加的题、书架目录）放酒馆设置里；每本书的正文单独存成一个文件，设置文件不会被撑大
-const DEF = { v: 2, look: 'pixel', dog: 'west', picks: {}, mine: {}, rules: {}, line: '', shelf: [], recent: '', since: 0, apis: [], api: '', pres: [], pre: '', boot: 'first', tag: 'story-record', radio: '', read: { chat: 'auto', lore: true, pick: {} }, fz: 'm', min: 4000, max: 6000, log: { books: 0, chapters: 0, worlds: {}, cats: {} } };
+const DEF = { v: 2, look: 'pixel', dog: 'west', picks: {}, mine: {}, rules: {}, line: '', shelf: [], recent: '', since: 0, apis: [], api: '', pres: [], pre: '', boot: 'first', tag: 'story-record', lock: { on: true, text: '' }, radio: '', read: { chat: 'auto', lore: true, pick: {} }, fz: 'm', min: 4000, max: 6000, log: { books: 0, chapters: 0, worlds: {}, cats: {} } };
 function conf() {
   const s = ctx().extensionSettings;
   if (!s[NAME] || typeof s[NAME] !== 'object') s[NAME] = {};
@@ -390,7 +390,7 @@ function open() {
   booted = true;
   if (!CARDS.length) loadCards().then(redraw);
   recover();
-  if (!updHot() && Date.now() - Upd.at > 1800000) checkUpd(); // 半小时里看过就不再看
+  if (Date.now() - Upd.at > 120000) checkUpd(); // 每次打开都看一眼有没有新版本，两分钟里看过的不再看
 }
 const shut = { at: 0, key: '' };
 function close() {
@@ -1144,6 +1144,30 @@ const tell = () => { if (!root || root.hidden) return; body.now?.refresh?.(); if
 // 动笔前想的：mull 是照写作预设的思维链写在标签里的，mind 是接口自己另外给的。不算正文字数，也不带给下一章
 const mullN = (v) => Dog.count(v?.mull) + Dog.count(v?.mind);
 const nowSay = (j) => (j.state === 'memo' ? '正文写好了，小狗在记笔记' : j.state === 'write' ? `小狗在写，已经 ${Dog.count(j.text)} 字` : `小狗在想，${mullN(j) ? `想了 ${mullN(j)} 字，` : ''}${Math.max(1, Math.round((Date.now() - j.t0) / 1000))} 秒`);
+const skipTip = () => { // 它没照思维链写：下一步能做什么
+  const a = apiNow();
+  if (conf().lock.on === false) return '到工位的「写作预设」里把思维链锁打开，再换一版试试。';
+  if (a && Dog.canOff(a) && a.effort !== 'off') return '到工位的「接口」里把思考强度换成「关」，再换一版试试。';
+  return '换一版再试试；还是不写，就换个模型。';
+};
+const lockNow = () => { const k = conf().lock; return k.on === false ? '' : String(k.text || '').trim() || Dog.LOCK; };
+// 思考强度选了「关」：哪种关法管用记下来，下回直接用。没关成的说一声，同一个接口同一个模型只说一回
+function shutSay(api, z) {
+  if (!z) return;
+  const old = api.shut?.k === z.k ? api.shut : null;
+  const bad = (x) => (!x.off ? 1 : x.n > 60 ? 2 : 0);
+  api.shut = z; keep();
+  if (bad(z) && (!old || bad(old) !== bad(z))) say('info', shutTip(api));
+}
+function shutTip(api) { // 接口那一页和提示条上说的是同一句
+  const z = api.shut?.k === Dog.offKey(api) ? api.shut : null;
+  const m = String(api.model || '').trim();
+  if (!Dog.canOff(api)) return '这一家的思考关不掉，最低就是 low。';
+  if (z && !z.off) return `「${m}」不让关，已经替你换成最低一档。`;
+  if (z?.n > 60) return `选了「关」，「${m}」还是自己想了 ${z.n} 字：这个接口没理会这个开关，或者这个模型本来就关不掉。`;
+  if (z) return `「${m}」关上了，拿到就直接动笔。`;
+  return /think|reason/i.test(m) ? '模型名里带着 thinking 的，多半是专门开着思考的那一个，关不掉；换成不带 thinking 的那个名字更管用。' : '叫模型别自己先想，直接动笔；写作预设里的思考步骤照写。有的模型不让关，会自动换成最低一档，写完告诉你。';
+}
 // spec：新的一章要写什么；重写、写完断掉的那章，就把那一章递进来，在 opt 里说
 async function write(x, book, spec, opt = {}) {
   const api = apiNow();
@@ -1171,19 +1195,21 @@ async function write(x, book, spec, opt = {}) {
   try {
     book.mats = await material(book);
     const old = again ? ch.vers[ch.on] : null;
+    const pen = await style(book.pair);
     const messages = Dog.compose({
-      pen: await style(book.pair), tone: tone ? { name: tone.name, text: Dog.fill(tone.text, book.pair), shift: !finish && !!was && (was.vers[was.on]?.tone || '') !== tone.id } : null, book, ch, ...past(book, no), done: wished(book, no),
-      tags: conf().tag, redo: old ? { times: ch.vers.length, head: old.text.replace(/\s+/g, '').slice(0, 110), note: note.trim() } : null, half: me.from, more: base && !base.cut ? Math.max(500, ch.min - Dog.count(base.text)) : 0,
+      pen, tone: tone ? { name: tone.name, text: Dog.fill(tone.text, book.pair), shift: !finish && !!was && (was.vers[was.on]?.tone || '') !== tone.id } : null, book, ch, ...past(book, no), done: wished(book, no),
+      tags: conf().tag, redo: old ? { times: ch.vers.length, head: old.text.replace(/\s+/g, '').slice(0, 110), note: note.trim() } : null, half: me.from, more: base && !base.cut ? Math.max(500, ch.min - Dog.count(base.text)) : 0, plan: base?.mull || '', lock: lockNow(),
     });
     const got = await Dog.ask(api, messages, { signal: me.ctrl.signal, headers: csrf, onText: (o) => { me.raw = o.text; me.mind = o.mind; me.fresh = true; tick(); } });
     const sh = Dog.sheet(got.text, true, conf().tag);
+    shutSay(api, got.shut);
     if (!sh.text && got.cut === 'stop') { if (fresh) book.chapters.splice(no, 1); say('info', '停下了，一个字都还没写。'); return; }
     if (!sh.text) throw Object.assign(new Error(/filter|safety|prohibited|blocked/i.test(got.finish) ? '接口那头把这次拦下了，一个字没给。换个说法，或者换个模型再试' : '接口回了话，里面却没有正文。再试一次多半就好'), { raw: got.text.slice(0, 300) });
     if (!/正文/.test(got.text) && Dog.count(sh.text) < 160 && /抱歉|对不起|无法|不能|sorry|can(?:no|')t|unable/i.test(sh.text)) throw Object.assign(new Error('这个模型没接这一单'), { raw: sh.text });
     const add = (k, t) => (t ? { [k]: [finish ? base[k] : '', t].filter(Boolean).join('\n\n＊\n\n') } : {});
     const mulls = { ...add('mull', sh.mull), ...add('mind', got.mind?.trim()) };
     if (finish) Object.assign(base, { title: base.title || sh.title, text: seam(me.from, sh.text), memo: sh.memo || base.memo, cut: got.cut, ...mulls });
-    else { ch.vers.push({ title: sh.title, text: sh.text, memo: sh.memo, at: Date.now(), cut: got.cut, by: api.model, ...mulls, ...(tone ? { tone: tone.id, tn: tone.name } : {}) }); ch.on = ch.vers.length - 1; }
+    else { ch.vers.push({ title: sh.title, text: sh.text, memo: sh.memo, at: Date.now(), cut: got.cut, by: api.model, ...mulls, ...(!sh.mull && Dog.mullTag(pen, conf().tag) ? { skip: 1 } : {}), ...(tone ? { tone: tone.id, tn: tone.name } : {}) }); ch.on = ch.vers.length - 1; }
     if (book.auto && sh.book) { book.title = sh.book; book.auto = false; x.title = sh.book; retitle(x); }
     if (fresh) tally(book);
     x.at = Date.now();
@@ -1297,6 +1323,7 @@ function mullBar(id, p, again) {
   const n = el('small');
   const name = el('b', {}, el('span'));
   const none = el('p', { class: 'xg-tip near', text: '它想的内容，接口没有给出来，等它想完就开始写。' });
+  const skip = el('p', { class: 'xg-tip near' });
   const bd = el('div', { class: 'bd' });
   const parts = [['mull', '照写作预设想的'], ['mind', '接口自己给的思考']].map(([k, t]) => { const tx = el('div', { class: 'tx' }); return { k, tx, box: el('div', { hidden: true }, [el('small', { text: t }), tx]) }; });
   const flip = () => { ui.mull[id] = !ui.mull[id]; draw(); again?.(); };
@@ -1319,18 +1346,21 @@ function mullBar(id, p, again) {
     if (!on) { clearInterval(tm); tm = 0; return; }
     tm ||= setInterval(() => { if (!node.isConnected) return void play(false); if (!document.hidden) roll(radioAt(v.t0 || id, p, true)); }, 3800);
   };
-  bd.append(none, ...parts.map((p) => p.box), el('u', { role: 'button', text: '收起来', onclick: () => { flip(); const sc = node.closest('.xg-scroll'); const d = sc ? node.getBoundingClientRect().top - sc.getBoundingClientRect().top : 0; if (d < 0) sc.scrollTop += d - 8; } }));
+  bd.append(none, skip, ...parts.map((p) => p.box), el('u', { role: 'button', text: '收起来', onclick: () => { flip(); const sc = node.closest('.xg-scroll'); const d = sc ? node.getBoundingClientRect().top - sc.getBoundingClientRect().top : 0; if (d < 0) sc.scrollTop += d - 8; } }));
   let v = {};
   const draw = () => {
     const open = !!ui.mull[id];
     const busy = v.state === 'think'; // 正在想：栏一直在，不管接口给不给看
-    node.hidden = !mullN(v) && !busy;
+    const lazy = !busy && !!v.skip && !String(v.mull || '').trim(); // 写作预设里叫它先想，它没照写
+    node.hidden = !mullN(v) && !busy && !lazy;
     node.classList.toggle('open', open);
     node.classList.toggle('busy', busy);
     play(busy);
-    roll(busy ? radioAt(v.t0 || id, p) : '小狗动笔前想的');
-    n.textContent = busy ? '' : `${mullN(v)} 字`;
-    none.hidden = !!mullN(v);
+    roll(busy ? radioAt(v.t0 || id, p) : lazy ? '这一章没照写作预设先想' : '小狗动笔前想的');
+    n.textContent = busy || !mullN(v) ? '' : `${mullN(v)} 字`;
+    none.hidden = !!mullN(v) || !busy;
+    skip.hidden = !lazy;
+    if (lazy) skip.textContent = `写作预设里的思考步骤，它这一章跳过去了。${skipTip()}`;
     bd.hidden = !open;
     if (!open) return;
     const both = parts.every((p) => String(v[p.k] || '').trim());
@@ -1590,7 +1620,7 @@ function apiPage(b, a) {
   const list = el('div', { class: 'xg-chips' });
   const [mT, mI] = field('模型', 'model', '模型名');
   let all = [];
-  const show1 = () => { const q = mI.value.trim().toLowerCase(); const l = all.filter((m) => m !== mI.value && (!q || all.includes(mI.value) || m.toLowerCase().includes(q))); list.replaceChildren(...l.slice(0, 40).map((m) => chip(m, false, () => { a.model = mI.value = m; keep(); show1(); })), ...(l.length > 40 ? [el('small', { class: 'xg-qtip', text: `还有 ${l.length - 40} 个，在上面打几个字就能筛` })] : [])); };
+  const show1 = () => { const q = mI.value.trim().toLowerCase(); const l = all.filter((m) => m !== mI.value && (!q || all.includes(mI.value) || m.toLowerCase().includes(q))); list.replaceChildren(...l.slice(0, 40).map((m) => chip(m, false, () => { a.model = mI.value = m; keep(); show1(); offTip(); })), ...(l.length > 40 ? [el('small', { class: 'xg-qtip', text: `还有 ${l.length - 40} 个，在上面打几个字就能筛` })] : [])); };
   mI.addEventListener('input', show1);
   mT.append(el('u', { class: 'eye', role: 'button', text: '读取模型列表', onclick: async (e) => {
     const u = e.currentTarget; if (!a.url.trim()) return void say('info', '先填地址。');
@@ -1600,14 +1630,25 @@ function apiPage(b, a) {
   const small = (t, k, placeholder, mode) => el('label', {}, [el('small', { text: t }), el('input', { class: 'xg-find', type: 'text', inputMode: mode, placeholder, value: a[k] ?? '', autocomplete: 'off', oninput: (e) => { a[k] = e.target.value.replace(/[^\d.]/g, ''); keep(); } })]);
   const knob = el('div', { class: 'xg-three' }, [small('温度', 'temp', '听接口的', 'decimal'), small('最大 token', 'max', '听接口的', 'numeric'), small('超时（秒）', 'wait', '480', 'numeric')]);
   const out = el('p', { class: 'xg-tip near' });
+  // 思考强度：关不掉的那几家不摆「关」，省得选了白选
+  const off = el('p', { class: 'xg-tip near' });
+  const deep = el('div', {});
+  let can = null;
+  const offTip = () => {
+    const now = Dog.canOff(a);
+    if (now !== can) { can = now; deep.replaceChildren(capsule(Dog.EFFORT.filter(([k]) => now || k !== 'off'), !now && a.effort === 'off' ? 'low' : a.effort || 'auto', (k) => { a.effort = k; keep(); offTip(); })); }
+    off.hidden = now && a.effort !== 'off'; off.textContent = off.hidden ? '' : shutTip(a);
+  };
+  offTip();
+  mI.addEventListener('input', offTip);
   b.append(...field('地址', 'url', '比如 https://api.deepseek.com/v1', { inputMode: 'url' }), kT, kI, mT, mI, list, ...field('叫什么', 'name', '不起也行，就叫模型名'), knob,
-    el('div', { class: 'xg-qh' }, el('b', { text: '思考强度' })), capsule(Dog.EFFORT.map((k) => [k, k]), a.effort || 'auto', (k) => { a.effort = k; keep(); }),
+    el('div', { class: 'xg-qh' }, el('b', { text: '思考强度' })), deep, off,
     el('p', { class: 'xg-tip near', text: '空着和 auto 都是听接口自己的。最大 token 连它想的那部分也算在内，要填就填大一点。超时说的是多久没有新字过来，一直在出字就不会断。' }),
     el('div', { class: 'xg-go', role: 'button', onclick: async (e) => {
       const u = e.currentTarget; if (u.classList.contains('busy')) return;
       if (!a.url.trim() || !a.model.trim()) return void (out.textContent = '地址和模型都要填。');
       u.classList.add('busy'); out.textContent = '在敲门……';
-      try { const r = await Dog.test(a, csrf); out.textContent = r.text ? `通了，用了 ${r.sec} 秒。` : `通了，用了 ${r.sec} 秒，不过它一个字没回。换个模型更稳当。`; } catch (err) { out.textContent = `${err.message}${err.raw ? `\n接口原话：${err.raw}` : ''}`; }
+      try { const r = await Dog.test(a, csrf); if (r.shut) { a.shut = r.shut; keep(); offTip(); } out.textContent = r.text ? `通了，用了 ${r.sec} 秒。` : `通了，用了 ${r.sec} 秒，不过它一个字没回。换个模型更稳当。`; } catch (err) { out.textContent = `${err.message}${err.raw ? `\n接口原话：${err.raw}` : ''}`; }
       u.classList.remove('busy');
     } }, '试一下通不通'), out,
     el('p', { class: 'xg-link' }, el('u', { class: 'warn', text: '删掉这个接口', role: 'button', onclick: async () => { if (!blank(a) && !(await ask(`删掉「${apiName(a)}」？`, ['只是从这里删掉，那边的账号不受影响。']))) return; s.apis = s.apis.filter((x) => x !== a); if (s.api === a.id) s.api = s.apis[0]?.id || ''; keep(); back(); } })));
@@ -1651,7 +1692,7 @@ async function style(who) { // 这一趟用哪份写作预设；没选就什么�
   try {
     const p = await preBody(s.pre);
     const spell = (t) => (String(t || '').trim() ? Dog.press([{ t, on: true }], who) : '');
-    return { text: Dog.press(p.条目, who), task: Object.fromEntries(Object.entries(p.任务 || {}).map(([k, t]) => [k, spell(t)])), end: spell(p.交稿) };
+    return { ...Dog.sortOut(p.条目, who, conf().tag), task: Object.fromEntries(Object.entries(p.任务 || {}).map(([k, t]) => [k, spell(t)])), end: spell(p.交稿) };
   } catch (e) { say('warning', `你那份预设没读出来（${e.message}），这一章先不带预设。`); return null; }
 }
 // 路上的广播：小狗想的时候滚着播的那些话，一行一句
@@ -1694,9 +1735,20 @@ function presPage(b) {
   ]), file);
   // 思考过程：写作预设里让它包在哪个标签里，这里就填哪个
   const told = el('p', { class: 'xg-tip near' });
-  const look = async () => { const p = await style(pair()); if (!told.isConnected) return; const t = Dog.mullTag(p, s.tag); told.textContent = t ? `正在用的这份预设里写着 <${t}>：每一章先想再写，想的那段折在章名底下。` : '写作预设里让小狗先想再写的，叫它把思考过程包在这个标签里，就会折在章名底下。正在用的这份还没提到它。'; };
+  const look = async () => { const p = await style(pair()); if (!told.isConnected) return; const t = Dog.mullTag(p, s.tag); told.textContent = t ? `正在用的这份预设里写着 <${t}>：每一章先想再写，想的那段折在章名底下。${p.think ? '讲怎么想的条目自动放在最后念，挨着动笔的地方。' : ''}` : '写作预设里让小狗先想再写的，叫它把思考过程包在这个标签里，就会折在章名底下。正在用的这份还没提到它。'; };
   const inp = el('input', { class: 'xg-find', type: 'text', value: s.tag, placeholder: Dog.TAG, spellcheck: false, autocapitalize: 'off', oninput: () => { s.tag = inp.value.trim(); keep(); look(); } });
   b.append(el('div', { class: 'xg-qh' }, el('b', { text: '思考过程包在哪个标签里' })), inp, told);
+  // 思维链锁：预设里提到了标签才放，两头各放一次
+  const lockBox = el('div', { class: 'xg-bolt' });
+  const k = s.lock;
+  const drawLock = () => lockBox.replaceChildren(itemRow('lock', '思维链锁', k.on === false ? '不放' : `开头和动笔前各放一次${String(k.text || '').trim() ? '，改过' : ''}`, drawLock, {
+    sw: { on: k.on !== false, tap: () => { k.on = k.on === false; keep(); } },
+    body: () => penBody('lock', { name: '思维链锁', text: String(k.text || '').trim() || Dog.LOCK, put: (v) => { k.text = v.trim() === Dog.LOCK ? '' : v; keep(); }, lead: [el('p', { class: 'xg-tip near', text: `叫模型别自己先想，要想的都写进标签里。预设里提到了标签才放；里头的 <story-record> 会换成上面填的那个。` })],
+      ...(String(k.text || '').trim() ? { drop: () => { k.text = ''; keep(); }, dropAs: ['换回原来那段', '换回原来那段？', ['你改过的这段就没有了。']] } : {}) }, drawLock),
+  }));
+  ui.item = ''; ui.itemEdit = '';
+  drawLock();
+  b.append(lockBox);
   setTimeout(look, 0);
 }
 const arrived = (items) => { const n = items.filter((x) => x.off).length; say('success', `进来 ${items.length} 条，${items.filter((x) => x.on).length} 条开着。${n ? `有 ${n} 条是管输出格式、状态栏这些的，会跟交稿的样子打架，先替你关了。` : ''}`); };
@@ -1753,9 +1805,9 @@ function itemRow(key, name, note, draw, { sw, lead, body: inside }) {
 // 能改的一条：先是看，点「改一改」才变成框。x = { name, text, put, rename?, drop? }
 function penBody(key, x, draw) {
   const act = (t, tap) => el('u', { text: t, role: 'button', onclick: () => { tap(); draw(); } });
-  if (ui.itemEdit !== key) return [el('p', { class: `xg-full ${x.text.trim() ? '' : 'none'}`, text: x.text.trim() || '还空着' }), el('div', { class: 'xg-acts' }, act('改一改', () => { ui.itemEdit = key; }))];
+  if (ui.itemEdit !== key) return [...(x.lead || []), el('p', { class: `xg-full ${x.text.trim() ? '' : 'none'}`, text: x.text.trim() || '还空着' }), el('div', { class: 'xg-acts' }, act('改一改', () => { ui.itemEdit = key; }))];
   return [x.rename ? el('input', { class: 'xg-find', type: 'text', value: x.name, placeholder: '这一条叫什么', oninput: (e) => x.rename(e.target.value) }) : null, area(x.text, x.hint || '这一条写什么', x.put, 'rule'),
-    el('div', { class: 'xg-acts' }, [x.drop ? el('u', { text: '删掉这条', role: 'button', onclick: async () => { if (await ask(`删掉「${x.name}」这一条？`, ['只删这份预设里的，找不回来。'])) { x.drop(); ui.item = ''; ui.itemEdit = ''; draw(); } } }) : null, act('好了', () => { ui.itemEdit = ''; })])];
+    el('div', { class: 'xg-acts' }, [x.drop ? el('u', { text: x.dropAs?.[0] || '删掉这条', role: 'button', onclick: async () => { if (await ask(...(x.dropAs ? x.dropAs.slice(1) : [`删掉「${x.name}」这一条？`, ['只删这份预设里的，找不回来。']]))) { x.drop(); ui.item = ''; ui.itemEdit = ''; draw(); } } }) : null, act('好了', () => { ui.itemEdit = ''; })])];
 }
 const taskRow = (k) => (k === '交稿' ? '交稿前提醒' : `按了「${k}」时`);
 function prePage(b, id) {
@@ -1766,12 +1818,15 @@ function prePage(b, id) {
     if (!box.isConnected) return;
     const draw = () => {
       const on = p.条目.filter((x) => x.on);
+      const where = new Map(Dog.places(p.条目.map((x) => ({ ...x, on: true, src: x })), pair(), conf().tag).map((r) => [r.x.src, r.at])); // 关着的也先算好，开起来就知道放哪儿
+      const put = (x) => [capsule([['', '自动'], ['head', '开头念'], ['tail', '最后念']], x.at || '', (k) => { if (k) x.at = k; else delete x.at; savePre(id); draw(); }),
+        el('p', { class: 'xg-tip near', text: { think: '讲的是动笔前怎么想，放在最后念，挨着动笔的地方。', tail: '放在最后念，挨着动笔的地方，它记得最牢。', head: x.at ? '跟别的条目一起，念在开头。' : '跟别的条目一起，念在开头。想让它特别听这一条，就放最后。' }[where.get(x) || 'head'] })];
       box.replaceChildren(
         el('input', { class: 'xg-find', type: 'text', value: p.名字, placeholder: '叫什么', oninput: (e) => { p.名字 = e.target.value || '我的预设'; savePre(id); } }),
         el('p', { class: 'xg-tip near', text: [p.作者 ? `作者：${p.作者}` : '', `开着 ${on.length} / ${p.条目.length} 条，${Dog.count(on.map((x) => x.t).join(''))} 字`].filter(Boolean).join('\n') }),
-        ...p.条目.map((x, i) => itemRow(`${id}:${i}`, x.n || '条目', `${Dog.count(x.t)} 字${x.off && !x.on ? '，会打乱交稿，替你关了' : ''}`, draw, {
+        ...p.条目.map((x, i) => itemRow(`${id}:${i}`, x.n || '条目', `${Dog.count(x.t)} 字${x.off && !x.on ? '，会打乱交稿，替你关了' : ['think', 'tail'].includes(where.get(x)) ? '，最后念' : ''}`, draw, {
           sw: { on: x.on, tap: () => { x.on = !x.on; savePre(id); } },
-          body: () => penBody(`${id}:${i}`, { name: x.n || '条目', text: x.t, put: (v) => { x.t = v; savePre(id); }, rename: (v) => { x.n = v; savePre(id); }, drop: () => { p.条目.splice(i, 1); savePre(id); } }, draw),
+          body: () => penBody(`${id}:${i}`, { lead: put(x), name: x.n || '条目', text: x.t, put: (v) => { x.t = v; savePre(id); }, rename: (v) => { x.n = v; savePre(id); }, drop: () => { p.条目.splice(i, 1); savePre(id); } }, draw),
         })),
         el('p', { class: 'xg-link' }, el('u', { text: '＋ 加一条', role: 'button', onclick: () => { p.条目.push({ n: `第 ${p.条目.length + 1} 条`, t: '', on: true }); ui.item = ui.itemEdit = `${id}:${p.条目.length - 1}`; savePre(id); draw(); } })),
         ...[...Object.entries(p.任务 || {}), ...(p.交稿 ? [['交稿', p.交稿]] : [])].map(([k, t]) => itemRow(`${id}:${k}`, taskRow(k), `${Dog.count(t)} 字`, draw, {
@@ -1836,7 +1891,7 @@ function readSetPage(b) {
 // 用的是酒馆自己「管理扩展」里更新按钮背后的接口。平时悄悄看有没有新版本，有就点个红点；点一下就更新，更新完自己刷新酒馆
 const EXT = (() => { try { return decodeURIComponent(new URL(HERE).pathname.split('/').filter(Boolean).pop()); } catch { return 'st-wanlaihuixiang'; } })();
 const REDO = svg('<path d="M19.5 10.5A8 8 0 0 0 5.2 7.4L4 8.9M4 4.4v4.5h4.5M4.500 13.500a8 8 0 0 0 14.300 3.100l1.200-1.500M20 19.600v-4.500h-4.500"/>');
-const Upd = { state: 'idle', at: 0, ver: '', err: '', busy: null };
+const Upd = { state: 'idle', at: 0, ver: '', err: '', busy: null, told: '' };
 const UPD_SAY = { idle: '看看有没有新版本', checking: '正在看有没有新版本', latest: '已经是最新的了', available: '有新版本，点一下更新', updating: '正在更新', reload: '更新过了，点一下刷新酒馆', error: '没查到，点一下再查', nogit: '看看有没有新版本' };
 const updHot = () => Upd.state === 'available' || Upd.state === 'reload';
 const updBtn = () => el('span', { class: `xg-upd ${updHot() ? 'hot' : ''} ${Upd.state === 'checking' || Upd.state === 'updating' ? 'spin' : ''}`, role: 'button', ariaLabel: UPD_SAY[Upd.state], onclick: onUpd }, el('i', { svg: px() ? PX.redo : REDO }));
@@ -1856,14 +1911,17 @@ async function extPost(path) {
 const diskVer = async () => { try { const r = await fetch(`${HERE}manifest.json`, { cache: 'no-cache' }); return r.ok ? String((await r.json()).version || '') : ''; } catch { return ''; } };
 function checkUpd() { // 只看，不更新
   if (Upd.busy) return Upd.busy;
-  Upd.state = 'checking'; drawUpd();
+  if (!updHot()) { Upd.state = 'checking'; drawUpd(); } // 红点已经亮着的，重看的时候让它继续亮
   Upd.busy = (async () => {
+    let disk = '';
     try {
       const d = await extPost('version');
-      const disk = await diskVer();
+      disk = await diskVer();
+      if (Upd.state === 'updating') return Upd.state; // 看着的时候已经点了更新
       Upd.state = !d.currentCommitHash && !d.remoteUrl ? 'nogit' : !d.isUpToDate ? 'available' : disk && Upd.ver && disk !== Upd.ver ? 'reload' : 'latest'; // 在「管理扩展」里更新过、还没刷新的，也算
-    } catch (e) { Upd.state = 'error'; Upd.err = String(e.message || e); console.warn('[万籁回响] 没查到更新', e); }
-    Upd.at = Date.now(); Upd.busy = null; drawUpd();
+    } catch (e) { if (Upd.state !== 'updating') Upd.state = 'error'; Upd.err = String(e.message || e); console.warn('[万籁回响] 没查到更新', e); } finally { Upd.at = Date.now(); Upd.busy = null; }
+    drawUpd();
+    if (Upd.state === 'reload' && root && !root.hidden && Upd.told !== disk) { Upd.told = disk; say('info', `${disk} 已经装好了，这会儿开着的还是 ${Upd.ver}。点右上角的箭头刷新一下酒馆，就换上了。`); } // 在酒馆自己那页更新的，它不会自动刷新
     return Upd.state;
   })();
   return Upd.busy;
