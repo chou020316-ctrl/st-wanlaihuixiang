@@ -56,17 +56,36 @@ function area(value, placeholder, on, cls = '') {
   requestAnimationFrame(() => grow(t));
   return t;
 }
-// 不少于多少字：两头加减五百，中间点开能自己填。填 0 就是不限
-const minNow = () => Math.max(0, Math.min(30000, Math.round(Number(conf().min) || 0)));
+// 一章写多长：不少于、不超过，两头加减五百，中间点开能自己填，填 0 就是不限。两个数不会打架：动了一个，另一个跟着让开
+const MOST = 30000;
+const whole = (n) => Math.max(0, Math.min(MOST, Math.round(Number(n)) || 0));
+const minNow = () => whole(conf().min);
+const maxNow = () => { const v = whole(conf().max); return v && v < minNow() + 500 ? Math.min(MOST, minNow() + 2000) : v; };
+const lenSay = () => [minNow() ? `不少于 ${minNow()} 字` : '', maxNow() ? `不超过 ${maxNow()} 字` : ''].filter(Boolean).join('，');
 function minBox() {
-  const i = el('input', { type: 'text', inputMode: 'numeric', value: String(minNow()), ariaLabel: '不少于多少字' });
-  const tail = el('span', { text: minNow() ? '字' : '字，不限' });
-  const put = (n) => { conf().min = Math.max(0, Math.min(30000, Math.round(n) || 0)); keep(); i.value = String(conf().min); tail.textContent = conf().min ? '字' : '字，不限'; };
-  i.addEventListener('focus', () => i.select());
-  i.addEventListener('input', () => { const n = Number(i.value.replace(/\D/g, '')); conf().min = Math.min(30000, n || 0); keep(); });
-  i.addEventListener('blur', () => put(Number(i.value.replace(/\D/g, ''))));
-  const step = (d, t) => el('u', { role: 'button', ariaLabel: t, text: d < 0 ? '−' : '＋', onclick: () => put(d < 0 ? Math.ceil(minNow() / 500 - 1) * 500 : Math.floor(minNow() / 500 + 1) * 500) });
-  return el('div', { class: 'xg-min' }, [el('b', { text: '不少于' }), step(-1, '少五百字'), i, step(1, '多五百字'), tail]);
+  const rows = {};
+  const show = () => { for (const [k, now] of [['min', minNow()], ['max', maxNow()]]) { rows[k].i.value = String(now); rows[k].tail.textContent = now ? '字' : '字，不限'; } };
+  const put = (k, n) => {
+    const s = conf();
+    s.max = maxNow();
+    s[k] = whole(n);
+    if (s.max && s.max < s.min + 500) { if (k === 'min') s.max = Math.min(MOST, s.min + 1000); else s.min = Math.max(0, s.max - 1000); }
+    keep(); show();
+  };
+  const row = (k, name, now) => {
+    const i = el('input', { type: 'text', inputMode: 'numeric', value: String(now()), ariaLabel: `${name}多少字` });
+    const tail = el('span', { text: now() ? '字' : '字，不限' });
+    let typed = false;
+    const read = () => Number(i.value.replace(/\D/g, ''));
+    i.addEventListener('focus', () => { typed = false; i.select(); });
+    i.addEventListener('input', () => { typed = true; });
+    i.addEventListener('blur', () => { if (typed) put(k, read()); else show(); });
+    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') i.blur(); });
+    const step = (d, t) => el('u', { role: 'button', ariaLabel: t, text: d < 0 ? '−' : '＋', onclick: () => put(k, d < 0 ? Math.ceil(now() / 500 - 1) * 500 : now() ? Math.floor(now() / 500 + 1) * 500 : k === 'max' ? Math.max(1000, Math.ceil(minNow() / 500) * 500 + 1000) : 500) });
+    rows[k] = { i, tail };
+    return el('div', { class: `xg-min ${k}` }, [el('b', { text: name }), step(-1, '少五百字'), i, step(1, '多五百字'), tail]);
+  };
+  return el('div', { class: 'xg-len' }, [row('min', '不少于', minNow), row('max', '不超过', maxNow)]);
 }
 // 一行两截、点开才摊开的小题：谁的视角
 function foldRow(key, title, value, face) {
@@ -87,7 +106,7 @@ function capsule(items, cur, pick) {
 
 // ---------- 存着的东西 ----------
 // 小东西（选到一半的题、自己加的题、书架目录）放酒馆设置里；每本书的正文单独存成一个文件，设置文件不会被撑大
-const DEF = { v: 2, look: 'pixel', dog: 'west', picks: {}, mine: {}, rules: {}, line: '', shelf: [], recent: '', since: 0, apis: [], api: '', pres: [], pre: '', boot: 'first', read: { chat: 'auto', lore: true, pick: {} }, fz: 'm', min: 4000, log: { books: 0, chapters: 0, worlds: {}, cats: {} } };
+const DEF = { v: 2, look: 'pixel', dog: 'west', picks: {}, mine: {}, rules: {}, line: '', shelf: [], recent: '', since: 0, apis: [], api: '', pres: [], pre: '', boot: 'first', read: { chat: 'auto', lore: true, pick: {} }, fz: 'm', min: 4000, max: 6000, log: { books: 0, chapters: 0, worlds: {}, cats: {} } };
 function conf() {
   const s = ctx().extensionSettings;
   if (!s[NAME] || typeof s[NAME] !== 'object') s[NAME] = {};
@@ -197,7 +216,7 @@ function brief(card, P, p = pair()) {
     ['我这次就想看', [...wants.map((t) => `· ${t}`), P.say.trim()].filter(Boolean).join('\n')],
     ['不要写', P.no.trim()],
     ['交给小狗', free.length ? ['这几样读者点名要你来定，定下来就写进故事里：', ...free.map((t) => `· ${t}`)].join('\n') : ''],
-    ['写法', [P.mode === 'more' ? '留有后续：这一章有一件事落地，自然留下下一件值得看的事' : '一发完：能独立读完，点的那场戏要真的写到', VIEW[P.view], minNow() ? `不少于 ${minNow()} 字` : ''].filter(Boolean).join('\n')],
+    ['写法', [P.mode === 'more' ? '留有后续：这一章有一件事落地，自然留下下一件值得看的事' : '一发完：能独立读完，点的那场戏要真的写到', VIEW[P.view], lenSay()].filter(Boolean).join('\n')],
   ].filter(([, t]) => t);
 }
 
@@ -1119,7 +1138,7 @@ async function write(x, book, spec, opt = {}) {
   const fresh = !again && !finish;
   const ch = fresh ? { id: newId(), kind: 'next', want: [], wn: [], say: '', view: '', who: '', ...spec, on: 0, vers: [] } : spec;
   if (fresh) book.chapters.push(ch);
-  ch.min = minNow();
+  ch.min = minNow(); ch.max = maxNow();
   const no = book.chapters.indexOf(ch);
   const base = finish ? ch.vers[ch.on] : null;
   const was = book.chapters[no - 1];
@@ -1253,7 +1272,7 @@ function readPage(b, x) {
       h, wait, text,
       ...(writing ? [] : [
         v?.cut ? el('div', { class: 'xg-cut' }, [el('p', { text: `${CUT[v.cut] || '停在这儿了。'}已经写了 ${Dog.count(v.text)} 字。` }), last && !j ? chip([dog(), '接着把这一章写完'], false, () => write(x, book, ch, { finish: true }), 'dash') : null])
-          : el('div', { class: 'end' }, [el('span', { text: `— 本章完，${Dog.count(v?.text)} 字 —` }), last && !j && ch.min && Dog.count(v?.text) < ch.min * 0.9 ? el('div', {}, [`说好不少于 ${ch.min} 字，没写够。`, el('u', { role: 'button', text: '让小狗接着补', onclick: () => write(x, book, ch, { finish: true }) })]) : null]),
+          : el('div', { class: 'end' }, [el('span', { text: `— 本章完，${Dog.count(v?.text)} 字 —` }), last && !j && ch.min && Dog.count(v?.text) < ch.min * 0.9 ? el('div', {}, [`说好不少于 ${ch.min} 字，没写够。`, el('u', { role: 'button', text: '让小狗接着补', onclick: () => write(x, book, ch, { finish: true }) })]) : last && !j && ch.max && Dog.count(v?.text) > ch.max * 1.15 ? el('div', { text: `说好不超过 ${ch.max} 字，写多了。不合意就换一版。` }) : null]),
         ...(last ? [
           el('div', { class: 'xg-ver' }, [vers ? el('span', { class: 'ver' }, arrows()) : null, j ? null : el('u', { role: 'button', text: ui.redo === ch.id ? '不换了' : '换一版', onclick: () => { ui.redo = ui.redo === ch.id ? '' : ch.id; refresh(); } })]),
           ui.redo === ch.id && !j ? el('div', { class: 'xg-redo' }, [area(ui.note || '', '想怎么换？比如：慢一点，别这么早说破。可以空着', (t) => { ui.note = t; }), el('div', { class: 'xg-rl' }, [toneOf(book.tone) || tonesOf(cardOf(book.world)).length ? el('small', { text: `文风：${toneOf(book.tone)?.name || '小狗自由发挥'}，下面能换` }) : null, el('span', { class: 'xg-btn', role: 'button', onclick: () => { const note = ui.note || ''; ui.redo = ''; ui.note = ''; write(x, book, ch, { again: true, note }); } }, [dog(), '换一版'])])]) : null,

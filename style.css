@@ -326,6 +326,7 @@
 #xg-root .xg-read .end u { margin-left: 5px; padding: 6px 0; text-decoration: underline; text-underline-offset: 4px; }
 .xg-min { display: flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 15.5px; }
 .xg-min b { margin-right: 6px; font-size: 15.5px; }
+.xg-min.max { margin-top: 2px; }
 .xg-min input { width: 74px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-size: 16px; text-align: center; outline: none; -webkit-appearance: none; appearance: none; font-variant-numeric: tabular-nums; }
 .xg-min u { width: 36px; padding: 4px 0; text-align: center; font-size: 19px; line-height: 1.3; opacity: .7; }
 .xg-min span { margin-left: 3px; opacity: .75; font-size: 14.5px; }

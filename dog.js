@@ -326,8 +326,19 @@ const MEMO = `正文里不带记录，记录单独交：写完正文，把这本
 // 文风：读者给这一本挑的一种笔触。只管怎么写，不管写什么；没挑就一个字都不多
 export const TONE_END = '（文风到这儿为止。它只管怎么写：语言的质感、叙述的方式、气氛和技巧。这个世界的基本准则、两个人是什么样的人、读者点的情节、已经写定的事，都不因为它改动，对不上的时候听那几样的。人称、篇幅和交稿的样子照后面说的来。写作预设里讲的笔触跟它不一样时，听文风的。）';
 const block = (t, x) => (String(x || '').trim() ? `【${t}】\n${String(x).trim()}` : '');
+// 写多长。光说字数它数不准，所以折成几场戏：一场戏差不多两千字
+const SCENES = '零一两三四五六七八九';
+const scenes = (n) => SCENES[Math.max(1, Math.min(9, n))];
+function sizeText(min, max) {
+  const full = '字数靠把场景、动作、对话和来回写实写足，不靠重复、排比和空话凑';
+  if (!max) return min ? `篇幅：正文不少于 ${min} 字，这是底线，宁可多写。${full}；快写完了还不到字数，就先别收尾，把最要紧的那场戏再往深里写。` : '篇幅你来定，把这场戏写足。';
+  const hi = Math.max(1, Math.round(max / 2000));
+  const lo = Math.max(1, Math.min(hi, Math.round((min || max / 2) / 2000)));
+  const plan = `这点篇幅只够写${lo === hi ? scenes(hi) : `${scenes(lo)}到${scenes(hi)}`}场戏，动笔前先挑好写哪几场，别的一笔带过，或者干脆不写。`;
+  return `篇幅：正文${min ? `写 ${min} 到 ${max} 字` : `不超过 ${max} 字`}，${max} 字是上限，不能超。${plan}${min ? `${full}。` : ''}写到上限以前就把这一章收住，停在一个有分量的地方，不要为了把事情说完一直往下写。`;
+}
 // book：{ worldName, cat, pair, setup: { parts }, mats: { card, persona, lore, chat, mem: [{ name, text }] }, from }
-// ch：这一章的单子 { kind: first|next|view, want: [], say, view, who, min 不少于多少字 }；prev：前面几章 [{ no, title, text }]；memo：最近一份记录
+// ch：这一章的单子 { kind: first|next|view, want: [], say, view, who, min 不少于多少字, max 不超过多少字 }；prev：前面几章 [{ no, title, text }]；memo：最近一份记录
 // tone：这一章用的文风 { name, text 指令, shift 跟上一章不是同一种 }，没挑就是 null
 // done：前面几章点过的情节；pen：写作预设 { text, task: {}, end }，可以没有；redo：{ times, head, note }；half：已经写好的那截（断在半路的，或者没写够字数的，more 说还差多少）
 export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '', done = [], redo = null, half = '', more = 0 }) {
@@ -360,10 +371,9 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
   if (wants.length) now.push(`${ch.kind === 'view' ? '想看那边的' : '这一章想看'}：\n${wants.map((x) => `· ${x}`).join('\n')}`);
   if (P.不要写) now.push(`不要写：${P.不要写}`);
   now.push(`写法：${view}。${tone?.text ? `笔触照「${tone.name}」来，从头到尾是同一种。${tone.shift ? '前面几章不是这种笔触，从这一章起换过来：事情接着前面的，腔调不用跟着前面走。' : ''}` : ''}`);
-  if (ch.min && !half) now.push(`篇幅：正文不少于 ${ch.min} 字，这是底线，宁可多写。字数靠把场景、动作、对话和来回写实写足，不靠重复、排比和空话凑；快写完了还不到字数，就先别收尾，把最要紧的那场戏再往深里写。`);
-  else if (!half) now.push('篇幅你来定，把这场戏写足。');
+  if (!half) now.push(sizeText(ch.min, ch.max));
   if (redo) now.push(`这一章读者已经看过 ${redo.times} 版，想看一个新的。${redo.head ? `上一版是这样开头的：「${redo.head}……」这次换个地方切入，事情也换个安排，别跟它走一样的路。` : ''}${redo.note ? `\n读者说：${redo.note}` : ''}`);
-  if (half) now.push(`${more ? `这一章写短了，还不到读者要的字数，下面是已经写好的。从它停下的地方接着往下，再写 ${more} 字以上，让这一章厚起来；` : `这一章上回写到一半断了，下面是已经写好的。从断掉的那个字接着往下写，把这一章写完${ch.min ? `，全章合起来不少于 ${ch.min} 字` : ''}；`}已经有的不要重复，也不要重新开头。\n〔已经写好的〕\n${half}`);
+  if (half) now.push(`${more ? `这一章写短了，还不到读者要的字数，下面是已经写好的。从它停下的地方接着往下，再写 ${more} 字以上，让这一章厚起来${ch.max ? `，全章合起来不超过 ${ch.max} 字` : ''}；` : `这一章上回写到一半断了，下面是已经写好的。从断掉的那个字接着往下写，把这一章写完${ch.min || ch.max ? `，全章合起来${[ch.min ? `不少于 ${ch.min} 字` : '', ch.max ? `不超过 ${ch.max} 字` : ''].filter(Boolean).join('、')}` : ''}；`}已经有的不要重复，也不要重新开头。\n〔已经写好的〕\n${half}`);
   out.push(`【这一次】\n${now.join('\n\n')}`);
   const form = [first && !half ? '<书名>八个字以内，不加书名号</书名>' : '', half ? '' : '<章名>六个字以内</章名>', `<正文>\n${half ? '只写接在后面的那部分' : '小说正文'}\n</正文>`, '<记录>\n五栏记录\n</记录>'].filter(Boolean).join('\n');
   out.push(`【交稿】\n${[DONE, pen?.end].map((t) => String(t || '').trim()).filter(Boolean).join('\n')}\n\n${MEMO}\n\n按下面的样子交，尖括号里的标签照抄，标签外面什么都不写：\n${form}`);
