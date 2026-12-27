@@ -106,7 +106,7 @@ function capsule(items, cur, pick) {
 
 // ---------- 存着的东西 ----------
 // 小东西（选到一半的题、自己加的题、书架目录）放酒馆设置里；每本书的正文单独存成一个文件，设置文件不会被撑大
-const DEF = { v: 2, look: 'pixel', dog: 'west', picks: {}, mine: {}, rules: {}, line: '', shelf: [], recent: '', since: 0, apis: [], api: '', pres: [], pre: '', boot: 'first', tag: 'story-record', read: { chat: 'auto', lore: true, pick: {} }, fz: 'm', min: 4000, max: 6000, log: { books: 0, chapters: 0, worlds: {}, cats: {} } };
+const DEF = { v: 2, look: 'pixel', dog: 'west', picks: {}, mine: {}, rules: {}, line: '', shelf: [], recent: '', since: 0, apis: [], api: '', pres: [], pre: '', boot: 'first', tag: 'story-record', radio: '', read: { chat: 'auto', lore: true, pick: {} }, fz: 'm', min: 4000, max: 6000, log: { books: 0, chapters: 0, worlds: {}, cats: {} } };
 function conf() {
   const s = ctx().extensionSettings;
   if (!s[NAME] || typeof s[NAME] !== 'object') s[NAME] = {};
@@ -1244,22 +1244,93 @@ function pour(box, text) { // 往后接着长：前面没变的段落不重画�
   });
   while (box.children.length > ps.length) box.lastChild.remove();
 }
-// 「小狗动笔前想的」：平时折着，点开看；还在想的时候点开，字一行行往外冒。没有思考就不摆
-function mullBar(id, again) {
+// 一路上的广播：小狗还在想的时候，折叠栏上一句一句滚着播。头一句总是出发，后面打乱了轮着来，一圈里不重样。能在工位里改
+const RADIO = `正在进行位面迁跃…
+时空隧道中，小狗紧紧叼住人类的衣袖…
+小狗正在偷吃人类的零食…
+小狗在核对坐标，爪子按错了一位…
+前方有流星，小狗想追，忍住了…
+小狗把耳朵贴在墙上，听那边的回响…
+正在给人类办理临时入境…
+入境处的小猫说，再等一会儿…
+小狗在翻位面手册，口水滴在了第三页…
+小狗替人类系好安全带，系成了蝴蝶结…
+正在跟那边的{{char}}打招呼…
+小狗闻了闻{{char}}的袖口，记住了…
+小狗在数{{char}}看了{{user}}几眼…
+时差有点大，小狗打了个哈欠…
+小狗把人类的鞋叼来了，两只都是左脚…
+隧道里好黑，小狗贴紧了人类（不怕）…
+小狗在削铅笔，削得只剩一小截…
+小狗咬着笔杆，在想第一句话…
+第一句话写好了，被小狗坐皱了…
+小狗在给这个世界的月亮调亮度…
+正在铺路，铺到一半去追蝴蝶了…
+小狗把道具搬错了地方，正在搬回来…
+小狗在给配角们点名，少了一个…
+小狗偷看了结局，赶紧捂住嘴…
+小狗说什么也不肯剧透…
+小狗在考虑今天要不要下雨…
+小狗把门虚掩着，等人类来推…
+灯光就位，小狗就位，人类再坐一会儿…
+小狗在隧道口等人，尾巴摇成了螺旋桨…
+实习观测员写错了日期，正在涂改…
+小狗把回响装进瓶子，贴好了标签…
+小狗替人类尝了一口那边的点心，没事…
+两个{{char}}差点撞上，小狗拉开了一个…
+小狗在劝那边的{{char}}早点出场…
+小狗把{{user}}的名字写在爪心，怕走散…
+信号不太好，小狗举高了爪子…
+小狗在跟时间商量，能不能走慢一点…
+跃迁途中请勿投喂小狗（人类可以）…
+小狗忽然竖起耳朵，它听见了什么…
+快到了快到了，小狗已经看见灯了…`;
+const radioOf = () => { const l = String(conf().radio || '').split(/\n+/).map((t) => t.trim()).filter(Boolean); return l.length ? l : RADIO.split('\n'); };
+const radio = { list: [], at: 0, id: '' };
+function radioAt(id, p, turn) { // 这一趟播到哪句；换一趟从头来
+  if (radio.id !== id || !radio.list.length) { const l = radioOf(); Object.assign(radio, { id, at: 0, list: [l[0], ...pickN(l.slice(1), l.length)] }); }
+  if (turn) { radio.at++; if (radio.at >= radio.list.length) { const last = radio.list.at(-1); radio.at = 0; radio.list = pickN(radio.list, radio.list.length); if (radio.list.length > 1 && radio.list[0] === last) radio.list.push(radio.list.shift()); } }
+  return named(radio.list[radio.at], p);
+}
+// 「小狗动笔前想的」：平时折着，点开看；还在想的时候点开，字一行行往外冒，栏上滚着播一路上的事。写完了没有思考的就不摆
+function mullBar(id, p, again) {
   const n = el('small');
+  const name = el('b', {}, el('span'));
+  const none = el('p', { class: 'xg-tip near', text: '它想的内容，接口没有给出来，等它想完就开始写。' });
   const bd = el('div', { class: 'bd' });
   const parts = [['mull', '照写作预设想的'], ['mind', '接口自己给的思考']].map(([k, t]) => { const tx = el('div', { class: 'tx' }); return { k, tx, box: el('div', { hidden: true }, [el('small', { text: t }), tx]) }; });
   const flip = () => { ui.mull[id] = !ui.mull[id]; draw(); again?.(); };
   const node = el('div', { class: 'xg-mull', hidden: true }, [
-    el('div', { class: 'hd', role: 'button', onclick: flip }, [el('b', { text: '小狗动笔前想的' }), n, el('i', { class: 'arr', svg: DOWN })]), bd,
+    el('div', { class: 'hd', role: 'button', onclick: flip }, [px() ? el('i', { class: 'xg-paw', svg: PX.paw }) : dog(), name, n, el('i', { class: 'arr', svg: DOWN })]), bd,
   ]);
-  bd.append(...parts.map((p) => p.box), el('u', { role: 'button', text: '收起来', onclick: () => { flip(); node.scrollIntoView({ block: 'nearest' }); } }));
+  // 换一句：旧的往上走，新的从底下上来
+  const roll = (t) => {
+    const was = name.lastChild;
+    if (was.textContent === t) return;
+    const now = el('span', { text: t });
+    if (!was.textContent || calm() || !node.isConnected) return void name.replaceChildren(now);
+    name.replaceChildren(was, now);
+    const o = { duration: 320, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'both' };
+    was.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-90%)', opacity: 0 }], o).onfinish = () => was.remove();
+    now.animate([{ transform: 'translateY(90%)', opacity: 0 }, { transform: 'none', opacity: 1 }], o);
+  };
+  let tm = 0;
+  const play = (on) => {
+    if (!on) { clearInterval(tm); tm = 0; return; }
+    tm ||= setInterval(() => { if (!node.isConnected) return void play(false); if (!document.hidden) roll(radioAt(v.t0 || id, p, true)); }, 3800);
+  };
+  bd.append(none, ...parts.map((p) => p.box), el('u', { role: 'button', text: '收起来', onclick: () => { flip(); const sc = node.closest('.xg-scroll'); const d = sc ? node.getBoundingClientRect().top - sc.getBoundingClientRect().top : 0; if (d < 0) sc.scrollTop += d - 8; } }));
   let v = {};
   const draw = () => {
     const open = !!ui.mull[id];
-    node.hidden = !mullN(v);
+    const busy = v.state === 'think'; // 正在想：栏一直在，不管接口给不给看
+    node.hidden = !mullN(v) && !busy;
     node.classList.toggle('open', open);
-    n.textContent = `${mullN(v)} 字`;
+    node.classList.toggle('busy', busy);
+    play(busy);
+    roll(busy ? radioAt(v.t0 || id, p) : '小狗动笔前想的');
+    n.textContent = busy ? '' : `${mullN(v)} 字`;
+    none.hidden = !!mullN(v);
     bd.hidden = !open;
     if (!open) return;
     const both = parts.every((p) => String(v[p.k] || '').trim());
@@ -1287,7 +1358,7 @@ function readPage(b, x) {
       pour(text, seam(j.from, j.text));
       if (j.title && h.textContent !== j.title) h.textContent = j.title;
       mull.put(j);
-      wait.hidden = !!(j.text || j.from || (ui.mull[j.ch.id] && mullN(j)));
+      wait.hidden = !!(j.text || j.from || ui.mull[j.ch.id]);
       text.classList.toggle('done', j.state === 'memo');
     }
     bar.firstChild.lastChild.textContent = nowSay(j);
@@ -1313,9 +1384,9 @@ function readPage(b, x) {
     h = el('h3', { text: (writing && !j.finish ? j.title : v?.title) || '' });
     text = el('div', { class: `txt ${writing ? 'live' : ''}` });
     pour(text, writing ? seam(j.from, j.text) : v?.text);
-    mull = mullBar(ch.id, () => { if (writing) live(); });
+    mull = mullBar(ch.id, book.pair, () => { if (writing) live(); });
     mull.put(writing ? j : v);
-    wait = el('div', { class: 'xg-empty', hidden: !writing || !!(j.text || j.from || (ui.mull[ch.id] && mullN(j))) }, [el('i', { class: 'xg-dog big nod', svg: DOG_BIG }), el('p', { text: '小狗在读资料、想开头。\n可以先去逛别的位面，写着的不会断。' })]);
+    wait = el('div', { class: 'xg-empty', hidden: !writing || !!(j.text || j.from || ui.mull[ch.id]) }, [el('i', { class: 'xg-dog big nod', svg: DOG_BIG }), el('p', { text: '可以先去逛别的位面，写着的不会断。' })]);
     box.replaceChildren(...[
       el('div', { class: 'chn' }, [el('span', { text: `第 ${i + 1} 章${ch.kind === 'view' ? `，${ch.who}那边` : ''}${(writing ? j.tn : v?.tn) ? `，${writing ? j.tn : v.tn}` : ''}` }), vers ? el('span', { class: 'ver' }, arrows()) : null]),
       h, mull.node, wait, text,
@@ -1479,6 +1550,7 @@ function setPage(b) {
     lineTo('接口', apiNow() ? apiName(apiNow()) : '还没填', () => go('接口', apisPage)),
     lineTo('写作预设', preName(), () => go('写作预设', presPage)),
     lineTo('读什么', readSay(), () => go('读什么', readSetPage)),
+    lineTo('路上的广播', `${radioOf().length} 句`, () => go('路上的广播', radioPage)),
   ]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '样子' })), capsule([['pixel', '像素'], ['paper', '纸'], ['night', '夜'], ['tavern', '跟酒馆']], s.look, (k) => { s.look = k; keep(); redraw(); })]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '值班小狗' })), capsule(Object.entries(DOGS), dogNow(), (k) => { s.dog = k; keep(); redraw(); })]));
@@ -1581,6 +1653,15 @@ async function style(who) { // 这一趟用哪份写作预设；没选就什么�
     const spell = (t) => (String(t || '').trim() ? Dog.press([{ t, on: true }], who) : '');
     return { text: Dog.press(p.条目, who), task: Object.fromEntries(Object.entries(p.任务 || {}).map(([k, t]) => [k, spell(t)])), end: spell(p.交稿) };
   } catch (e) { say('warning', `你那份预设没读出来（${e.message}），这一章先不带预设。`); return null; }
+}
+// 路上的广播：小狗想的时候滚着播的那些话，一行一句
+function radioPage(b) {
+  const s = conf();
+  const n = el('p', { class: 'xg-tip near' });
+  const say2 = () => { n.textContent = `一共 ${radioOf().length} 句。头一句总是最先播，后面的打乱了轮着来。{{char}}、{{user}} 会换成名字；一句十八个字以内，栏上放得下。`; };
+  const t = area(s.radio.trim() ? s.radio : RADIO, '一行一句，空着就用原来的', (v) => { s.radio = v.trim() && v.trim() !== RADIO ? v.slice(0, 6000) : ''; radio.id = ''; keep(); say2(); }, 'rule');
+  b.append(el('p', { class: 'xg-tip first', text: '小狗动笔前要想一会儿，这些话就在折叠栏上一句一句滚着播。想加什么写什么。' }), t, n, el('p', { class: 'xg-link' }, el('u', { text: '用回原来的', role: 'button', onclick: async () => { if (s.radio && !(await ask('用回原来的那些？', ['你改过的、加的都会换掉。']))) return; s.radio = ''; radio.id = ''; keep(); redraw(); } })));
+  say2();
 }
 function presPage(b) {
   const s = conf();
