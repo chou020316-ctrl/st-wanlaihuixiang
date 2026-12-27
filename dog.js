@@ -238,52 +238,69 @@ export const plain = (t) => String(t || '').replace(/\r/g, '')
   .replace(/<(style|script|UpdateVariable|StatusBlock|StatusPlaceHolder\w*|details)\b[\s\S]*?<\/\1>/gi, '')
   .replace(/```(?:html|css|js|javascript|xml)[\s\S]*?```/gi, '')
   .replace(/<\/?[a-zA-Z][^<>\n]*>/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-// 写番外用不着的露骨设定不念：整条是写这个的不带，别的条目里夹着的几句也拿掉
+// 露骨的内容怎么发，读者自己选。好多作者把这些跟人设写在同一条里，整条拿掉，人设也就没了，所以平时只遮字
+//  raw 原样发 / tame 露骨的词换成 □（平时）/ cut 去掉那几句 / drop 写着露骨的世界书条目整条不发，别处夹着的那几句去掉
+export const HOT = [['raw', '原样发'], ['tame', '□ 遮掉'], ['cut', '整句去掉'], ['drop', '整条不发']];
 const RAW_WORDS = ['性交', '做爱', '交合', '交媾', '性爱', '性器', '下体', '肏', '屌', '鸡巴', '阴茎', '阳具', '肉棒', '龟头', '阴蒂', '阴唇', '阴道', '小穴', '蜜穴', '花穴', '骚穴', '后穴', '菊穴', '乳头', '乳尖', '奶头', '巨乳', '精液', '射精', '内射', '潮吹', '淫水', '淫荡', '淫乱', '淫靡', '自慰', '手淫', '口交', '肛交', '抽插', '勃起', '春药', '媚药', '强奸', '轮奸', '奸淫', '性奴', '肉便器', '全裸', '色情', 'R18', '18禁'];
 const RAW = new RegExp(`${RAW_WORDS.join('|')}|\\b(?:sex\\w*|fuck\\w*|cock|dick|pussy|cum|nsfw|nude|naked|rape\\w*|orgasm\\w*|penis|vagina|nipples?|erotic\\w*|horny|slut\\w*|whore\\w*|bdsm)\\b`, 'i');
 const RAW_ALL = new RegExp(RAW.source, 'gi');
 const RAW_HEAD = /^[\s【\[（(<#*>\-·•]*(?:nsfw|r-?18|18禁|🔞|性癖|性偏好|性经验|性经历|性习惯|性生活|性爱|性方面|xp|敏感(?:点|带|部位)|床上|床事|床笫|情事|房事|sex\w*|kinks?|fetish\w*)[\s】\]）)>*]*(?:[:：]|$)/i;
 const HEAD_LIKE = /^(?:[【\[#<]|\*\*|[^\s：:，。！？「」]{1,10}[:：])/;
 export const isRaw = (title, text) => /nsfw|r-?18|18禁|🔞|色色|涩涩|情色|性爱|床戏|肉戏/i.test(title) || (String(text).match(RAW_ALL) || []).length >= 3;
-export function decent(text) {
+function cutRaw(text) {
   const out = [];
   let inside = false;
+  let n = 0;
   for (const line of String(text || '').split('\n')) {
     const s = line.trim();
     if (!s) { inside = false; out.push(line); continue; }
-    if (RAW_HEAD.test(s)) { inside = !s.replace(RAW_HEAD, '').trim(); continue; }
-    if (inside) { if (HEAD_LIKE.test(s)) inside = false; else continue; }
+    if (RAW_HEAD.test(s)) { inside = !s.replace(RAW_HEAD, '').trim(); n++; continue; }
+    if (inside) { if (HEAD_LIKE.test(s)) inside = false; else { n++; continue; } }
     if (!RAW.test(line)) { out.push(line); continue; }
-    const kept = (line.match(/[^。！？；!?;…]+[。！？；!?;…」』”]*|[。！？；!?;…」』”]+/g) || [line]).filter((x) => !RAW.test(x)).join('');
-    if (kept.trim()) out.push(kept);
+    const all = line.match(/[^。！？；!?;…]+[。！？；!?;…」』”]*|[。！？；!?;…」』”]+/g) || [line];
+    const kept = all.filter((x) => !RAW.test(x));
+    n += all.length - kept.length;
+    if (kept.join('').trim()) out.push(kept.join(''));
   }
-  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return { text: out.join('\n').replace(/\n{3,}/g, '\n\n').trim(), n };
 }
+// 照选的那种办法收拾一段，n 是遮了几处、去掉几句
+export function wash(text, way = 'tame') {
+  const s = String(text || '').trim();
+  if (way === 'raw') return { text: s, n: 0 };
+  if (way === 'cut' || way === 'drop') return cutRaw(s);
+  let n = 0;
+  return { text: s.replace(RAW_ALL, () => { n++; return '□'; }), n };
+}
+const clean = (t, who, way) => wash(plain(fill(t, who)), way).text;
 // 管格式、变量、状态栏的条目：给别的场合用的，念进来会把交稿的样子带跑
-export const isTool = (title, text) => /状态栏|变量|输出格式|回复格式|格式要求|mvu|init ?var|脚本|前端|美化|小剧场|↓↓|↑↑|={3,}|-{3,}/i.test(title) || /<%|\{\{(?:get|set|add|inc|dec)(?:global)?var|<UpdateVariable|<StatusPlaceHolder|_\.set\(|```(?:html|css|js|javascript|json|ya?ml)/i.test(text);
+// 用 ```yaml、```json 包着的多半是人设（好多作者这么写），里头真在讲格式、变量的才算
+export const isTool = (title, text) => /状态栏|变量|输出格式|回复格式|格式要求|mvu|init ?var|脚本|前端|美化|小剧场|↓↓|↑↑|={3,}|-{3,}/i.test(title) || /<%|\{\{(?:get|set|add|inc|dec)(?:global)?var|<UpdateVariable|<StatusPlaceHolder|_\.set\(|```(?:html|css|js|javascript)\b/i.test(text)
+  || (/```(?:json|ya?ml)/i.test(text) && /输出|格式|变量|状态栏|更新规则|占位/.test(text));
 const clip = (t, n) => (t.length > n ? `${t.slice(0, n)}\n（后面太长，先念到这儿）` : t);
-export function cardText(ch, who) {
+export function cardText(ch, who, way) {
   const d = ch?.data || {};
-  const get = (k) => decent(plain(fill(d[k] || ch?.[k] || '', who)));
+  const get = (k) => clean(d[k] || ch?.[k] || '', who, way);
   const main = get('description');
   const rows = [['', clip(main, 24000)], ['性格', get('personality')], ['处境', get('scenario')], ['说话的样子', clip(get('mes_example').replace(/<START>/gi, ''), 3000)]];
   if (count(main) < 200) rows.push(['开场', clip(get('first_mes'), 2400)]); // 卡里没写几个字的，多半都写在开场白里
   return rows.filter(([, t]) => t).map(([n, t]) => (n ? `${n}：${t}` : t)).join('\n\n');
 }
-export function loreText(entries, who, max = 30000) {
+export function loreText(entries, who, way, max = 30000) {
+  const name = (e) => (way === 'raw' ? String(e.title || '') : String(e.title || '').replace(RAW_ALL, way === 'cut' || way === 'drop' ? '' : '□')).trim() || '条目';
   let left = max;
   const out = [];
   for (const e of entries) {
-    const t = decent(plain(fill(e.content, who)));
+    const t = clean(e.content, who, way);
     if (!t) continue;
-    if (t.length > left) { out.push(`【${e.title || '条目'}】${t.slice(0, left)}`); break; }
+    if (t.length > left) { out.push(`【${name(e)}】${t.slice(0, left)}`); break; }
     left -= t.length;
-    out.push(`【${e.title || '条目'}】${t}`);
+    out.push(`【${name(e)}】${t}`);
   }
   return out.join('\n\n');
 }
-export function chatText(chat, n, who, max = 24000) {
-  const rows = (chat || []).filter((m) => m && !m.is_system && m.mes).slice(-n).map((m) => { const t = decent(plain(fill(m.mes, who))); return t ? `${m.is_user ? who.user : m.name || who.char}：${t}` : ''; }).filter(Boolean);
+export function chatText(chat, n, who, way, max = 24000) {
+  const rows = (chat || []).filter((m) => m && !m.is_system && m.mes).slice(-n).map((m) => { const t = clean(m.mes, who, way); return t ? `${m.is_user ? who.user : m.name || who.char}：${t}` : ''; }).filter(Boolean);
   while (rows.length > 1 && rows.join('\n\n').length > max) rows.shift();
   return rows.join('\n\n');
 }
@@ -330,6 +347,7 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
   if (m.lore) out.push(block(own ? '这个世界的资料' : '原来世界的资料，只供认人', m.lore));
   for (const x of Array.isArray(m.mem) ? m.mem : []) if (x?.text) out.push(block(own ? `${x.name}替这个故事记着的前情` : `${x.name}替原来的故事记着的前情，只供认人`, x.text));
   if (m.chat) out.push(block(own ? '原来的故事最近讲到这儿' : '原来的故事里最近的一段，只供认人', m.chat));
+  if ([m.card, m.persona, m.lore, m.chat, ...(Array.isArray(m.mem) ? m.mem.map((x) => x?.text) : [])].some((t) => String(t || '').includes('□'))) out.push('（上面资料里的 □ 是遮掉的字，按前后文明白意思就好。正文里不要写出 □。）');
   if (done.length) out.push(block('前面几章点过的情节', `${done.map((x) => `· ${x}`).join('\n')}\n这些已经写进故事了，不要重演；它们自带的设定继续算数。`));
   if (memo) out.push(block('前情记录，已经发生的以它为准', memo));
   if (prev.length) out.push(block(ch.kind === 'view' ? '前面写过的，最后一章就是这次要换个视角再看的' : prev.length > 1 ? '前面几章' : '上一章', prev.map((x) => `第 ${x.no} 章${x.title ? `　${x.title}` : ''}\n${x.text}`).join('\n\n')));

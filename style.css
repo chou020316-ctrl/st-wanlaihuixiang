@@ -23,6 +23,14 @@
 .xg-bk { font-size: 28px; line-height: 1; width: 28px; margin: -5px 0 0 -4px; opacity: .7; cursor: pointer; }
 .xg-gear, .xg-x { display: grid; place-items: center; width: 36px; height: 36px; font-size: 18px; opacity: .55; cursor: pointer; }
 .xg-x { font-size: 15px; }
+.xg-upd { position: relative; display: grid; place-items: center; width: 36px; height: 36px; opacity: .55; cursor: pointer; }
+.xg-upd i { width: 18px; height: 18px; }
+.xg-upd.hot { opacity: 1; }
+.xg-upd.hot::after, #xg-entry.hot > div:first-child::after { content: ""; position: absolute; top: 5px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #d6453f; }
+#xg-entry.hot > div:first-child { position: relative; }
+#xg-entry.hot > div:first-child::after { top: -3px; right: -4px; }
+.xg-upd.spin i { animation: xg-turn .9s linear infinite; }
+@keyframes xg-turn { to { transform: rotate(360deg); } }
 .xg-rt { font-size: 13.5px; opacity: .62; padding: 6px 4px; cursor: pointer; white-space: nowrap; }
 .xg-body { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .xg-page, .xg-rim { position: absolute; inset: 0; }
@@ -393,6 +401,10 @@
 #xg-root[data-look="pixel"] .xg-who i.h { width: 17px; height: 15px; }
 #xg-root[data-look="pixel"] .xg-gear, #xg-root[data-look="pixel"] .xg-x { opacity: 1; padding: 9px; }
 #xg-root[data-look="pixel"] .xg-x { padding: 11px; }
+#xg-root[data-look="pixel"] .xg-upd { opacity: 1; }
+#xg-root[data-look="pixel"] .xg-upd i { width: 20px; height: 20px; }
+#xg-root[data-look="pixel"] .xg-upd.hot::after { border-radius: 0; background: #f67f75; box-shadow: 0 0 0 2px var(--ink); top: 3px; right: 0; width: 5px; height: 5px; }
+#xg-root[data-look="pixel"] .xg-upd.spin i { animation-timing-function: steps(8); }
 /* 像素框：四条边各往外伸一格，四个角缺一格再补一颗，底下压一道深一点的色。--f 底色，--sh 底下那道 */
 #xg-root[data-look="pixel"] :is(.xg-askbox, .xg-askbox .xg-btn, .xg-mini) { border: 0; border-radius: 0;
   background: linear-gradient(var(--ink), var(--ink)) 0 0 / 2px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) 100% 0 / 2px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) 0 100% / 2px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) 100% 100% / 2px 2px no-repeat, linear-gradient(var(--sh), var(--sh)) 0 100% / 100% 4px no-repeat, var(--f);

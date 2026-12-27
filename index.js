@@ -283,6 +283,7 @@ function show(kind = '') {
     atTab ? (ui.tab === 'dog' ? (px() && p.char ? el('span', { class: 'xg-who' }, [el('i', { svg: PX.paw }), el('em', { text: p.char }), el('i', { class: 'h', svg: PX.heart }), el('em', { text: p.user })]) : el('span', { class: 'xg-who', text: p.char ? `${p.char} × ${p.user}` : '还没打开角色' })) : null) : el('span', { class: 'xg-bk', text: '‹', role: 'button', ariaLabel: '返回', onclick: back }),
     el('b', { text: top.title }),
     ...[top.right].flat(),
+    atTab ? updBtn() : null,
     atTab ? el('span', { class: 'xg-gear', ...(px() ? { svg: PX.gear } : { text: '⚙' }), role: 'button', ariaLabel: '小狗的工位', onclick: () => go('小狗的工位', setPage) }) : null,
     el('span', { class: 'xg-x', ...(px() ? { svg: PX.x } : { text: '✕' }), role: 'button', ariaLabel: '关上', onclick: close }),
   ].filter(Boolean));
@@ -359,6 +360,7 @@ function open() {
   booted = true;
   if (!CARDS.length) loadCards().then(redraw);
   recover();
+  if (!updHot() && Date.now() - Upd.at > 1800000) checkUpd(); // 半小时里看过就不再看
 }
 const shut = { at: 0, key: '' };
 function close() {
@@ -1007,8 +1009,11 @@ async function loreOf(key) {
   if (!out.length) { const l = neat(ch.data?.character_book?.entries); if (l.length) out.push({ name: '卡里自带的世界书', entries: l }); }
   return out;
 }
-// 念哪几条：自己勾过的照勾的来；没动过的，开着的都念，写露骨内容的、管格式和变量的不念
-const readIt = (key, name, e) => !e.raw && (conf().read.pick[key]?.[name]?.[e.id] ?? (e.on && !e.tool));
+// 露骨的内容怎么发：raw 原样发 / tame 用 □ 遮掉（平时）/ cut 整句去掉 / drop 整条不发
+const hotWay = () => (Dog.HOT.some(([k]) => k === conf().read.hot) ? conf().read.hot : 'tame');
+const heard = (text, who) => Dog.wash(Dog.plain(Dog.fill(text, who)), hotWay()); // 小狗听到的那份 { text, n }
+// 念哪几条：自己勾过的照勾的来；没动过的，开着的都念，管格式和变量的不念。选了「整条不发」，写着露骨的才整条不念
+const readIt = (key, name, e) => !(e.raw && hotWay() === 'drop') && (conf().read.pick[key]?.[name]?.[e.id] ?? (e.on && !e.tool));
 const chatN = (book) => { const n = conf().read.chat; return n === 'auto' ? (book.cat === '原世界番外' ? 30 : 0) : Number(n) || 0; };
 // 记忆插件：柏宝书、千千结。只走它们留给别的插件的只读口子，不碰它们自己存的东西。装了才摆出来
 const MEM = [
@@ -1035,7 +1040,7 @@ async function memText(book, who, n) {
   const out = [];
   for (const m of mems()) {
     if (!memOn(m, book)) continue;
-    try { const t = Dog.decent(Dog.plain(Dog.fill(await m.read(before), who))).slice(0, 16000); if (t) out.push({ name: m.name, text: t }); } catch (e) { console.warn('[万籁回响] 读不到' + m.name, e); }
+    try { const t = heard(await m.read(before), who).text.slice(0, 16000); if (t) out.push({ name: m.name, text: t }); } catch (e) { console.warn('[万籁回响] 读不到' + m.name, e); }
   }
   return out;
 }
@@ -1048,11 +1053,11 @@ async function material(book) {
   const out = { ...old };
   if (c.characters?.some((x) => x.avatar === key)) {
     const lore = await loreOf(key);
-    out.card = Dog.cardText(c.characters.find((x) => x.avatar === key), who) || old.card || '';
-    out.lore = conf().read.lore ? Dog.loreText(lore.flatMap((k) => k.entries.filter((e) => readIt(key, k.name, e))), who) : '';
+    out.card = Dog.cardText(c.characters.find((x) => x.avatar === key), who, hotWay()) || old.card || '';
+    out.lore = conf().read.lore ? Dog.loreText(lore.flatMap((k) => k.entries.filter((e) => readIt(key, k.name, e))), who, hotWay()) : '';
     if (pair().key === key && c.name1 === user) {
-      out.persona = Dog.decent(Dog.plain(Dog.fill(c.powerUserSettings?.persona_description, who))) || old.persona || '';
-      if (old.chat === undefined) out.chat = chatN(book) ? Dog.chatText(c.chat, chatN(book), who) : '';
+      out.persona = heard(c.powerUserSettings?.persona_description, who).text || old.persona || '';
+      if (old.chat === undefined) out.chat = chatN(book) ? Dog.chatText(c.chat, chatN(book), who, hotWay()) : '';
       if (old.mem === undefined) out.mem = await memText(book, who, chatN(book));
     }
   }
@@ -1411,7 +1416,7 @@ function setPage(b) {
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '值班小狗' })), capsule(Object.entries(DOGS), dogNow(), (k) => { s.dog = k; keep(); redraw(); })]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '正文的字' })), capsule([['s', '小'], ['m', '中'], ['l', '大'], ['xl', '特大']], s.fz, (k) => { s.fz = k; keep(); redraw(); }), el('div', { class: 'xg-read xg-try', 'data-fz': s.fz }, el('p', { text: '字这么大，看着舒服就留着。' }))]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, [el('b', { text: '开场' }), el('u', { class: 'eye', role: 'button', text: '放一遍', onclick: boot })]), capsule([['first', '开酒馆头一回'], ['each', '每次进门'], ['off', '不放']], s.boot, (k) => { s.boot = k; keep(); })]));
-  b.append(el('p', { class: 'xg-tip', text: `位面 ${CARDS.length} 个，${new Set(CARDS.map((c) => c.分类)).size} 类；书架上 ${s.shelf.length} 本。世界卡、开场的词和小狗的画像：香菜大王 & g老师。` }));
+  b.append(el('p', { class: 'xg-tip', text: `万籁回响${Upd.ver ? ` ${Upd.ver}` : ''}。位面 ${CARDS.length} 个，${new Set(CARDS.map((c) => c.分类)).size} 类；书架上 ${s.shelf.length} 本。世界卡、开场的词和小狗的画像：香菜大王 & g老师。` }));
 }
 // 接口：能存好几个，点一下就换。地址、密钥、模型只在这台设备的酒馆设置里
 const blank = (a) => !['url', 'key', 'model', 'name'].some((k) => String(a[k] || '').trim());
@@ -1622,10 +1627,24 @@ function prePage(b, id) {
     draw();
   }).catch((e) => { if (box.isConnected) box.replaceChildren(el('p', { class: 'xg-tip', text: `${e.message}` })); });
 }
+// 卡和人设念出来各有多少字：一眼看得出他的设定读到了没有
+async function sizes() {
+  const c = ctx();
+  const p = pair();
+  if (!p.key) return null;
+  const i = c.characters.findIndex((x) => x.avatar === p.key);
+  try { await c.unshallowCharacter?.(i); } catch { /* 读不全就用现有的 */ }
+  return { char: p.char, card: Dog.count(Dog.cardText(c.characters[i], p, hotWay())), persona: Dog.count(heard(c.powerUserSettings?.persona_description, p).text) };
+}
 // 读什么：动笔前念给小狗听的
 function readSetPage(b) {
   const r = conf().read;
-  b.append(el('p', { class: 'xg-tip first', text: '角色卡和你的人设每次都念。写着露骨内容的句子、条目不念，写番外用不上。' }));
+  const way = hotWay();
+  const top = el('p', { class: 'xg-tip first', text: '角色卡和你的人设每次都念。' });
+  b.append(top);
+  sizes().then((z) => { if (z && top.isConnected) top.textContent = `每次都念：${z.char}的卡 ${z.card} 字，你的人设 ${z.persona} 字。${z.card < 80 ? '卡里几乎没写什么，他的人设多半在世界书里，看看下面勾上了没有。' : ''}`; });
+  const HOW = { raw: '写着什么就发什么。接口管得严的，可能会拦下来。', tame: '只把露骨的词换成 □，人设一条都不少。', cut: '带露骨字眼的句子、「性癖」这类小标题底下的去掉，同一条里别的设定留着。', drop: '标着「露骨」的世界书条目整条不发，别处夹着的那几句也去掉。人设要是写在一起，会跟着没掉。' };
+  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, [el('b', { text: '露骨的内容' })]), capsule(Dog.HOT, way, (k) => { r.hot = k; keep(); redraw(); }), el('p', { class: 'xg-tip near', text: HOW[way] })]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, [el('b', { text: '原来的正文' })]), capsule([['auto', '看情况'], ['0', '不读'], ['10', '10 楼'], ['30', '30 楼'], ['60', '60 楼']], String(r.chat), (k) => { r.chat = k; keep(); redraw(); }), el('p', { class: 'xg-tip near', text: r.chat === 'auto' ? '去别的位面不读，开「原世界番外」读最近 30 楼。开书那一刻读一次，往后不跟着正文变。' : Number(r.chat) ? `开书那一刻读最近 ${r.chat} 楼，往后不跟着正文变。` : '小狗不知道你们原来聊到哪儿了。' })]));
   const ms = mems();
   r.mem ||= {};
@@ -1642,17 +1661,70 @@ function readSetPage(b) {
     if (!books.length) return void box.replaceChildren(el('p', { class: 'xg-tip', text: `${p.char}没有绑世界书。` }));
     const draw = () => box.replaceChildren(...books.flatMap((k) => {
       const on = k.entries.filter((e) => readIt(p.key, k.name, e));
-      return [el('div', { class: 'xg-sec' }, [el('b', { text: k.name }), el('small', { text: `念 ${on.length} 条，${Dog.count(on.map((e) => e.content).join(''))} 字` })]), ...k.entries.map((e) => {
+      const ear = new Map(k.entries.map((e) => [e, heard(e.content, p)]));
+      return [el('div', { class: 'xg-sec' }, [el('b', { text: k.name }), el('small', { text: `念 ${on.length} 条，${Dog.count(on.map((e) => ear.get(e).text).join(''))} 字` })]), ...k.entries.map((e) => {
         const yes = on.includes(e);
-        const why = e.raw ? '露骨内容，不念' : [e.tool ? '格式或分隔' : '', e.on ? '' : '酒馆里关着', e.always ? '常驻' : ''].filter(Boolean).join('，');
-        return itemRow(`lore:${k.name}:${e.id}`, e.title, [`${Dog.count(e.content)} 字`, why].filter(Boolean).join('，'), draw, e.raw ? {} : {
+        const { n } = ear.get(e);
+        const shut = e.raw && way === 'drop';
+        const why = shut ? '露骨，整条不发' : [e.raw ? '露骨' : '', n ? (way === 'tame' ? `遮 ${n} 处` : `去掉 ${n} 句`) : '', e.tool ? '格式或分隔' : '', e.on ? '' : '酒馆里关着', e.always ? '常驻' : ''].filter(Boolean).join('，');
+        return itemRow(`lore:${k.name}:${e.id}`, e.title, [`${Dog.count(e.content)} 字`, why].filter(Boolean).join('，'), draw, shut ? {} : {
           sw: { on: yes, tap: () => { ((r.pick[p.key] ||= {})[k.name] ||= {})[e.id] = !yes; keep(); } },
-          body: () => el('p', { class: 'xg-full', text: Dog.decent(Dog.plain(Dog.fill(e.content, p))) || '念出来是空的' }), // 摆的就是小狗听到的那份
+          body: () => el('p', { class: 'xg-full', text: ear.get(e).text || '念出来是空的' }), // 摆的就是小狗听到的那份
         });
       })];
     }), el('p', { class: 'xg-tip', text: '没动过的时候：酒馆里开着的都念，管格式、变量的不念。你勾过的照你勾的来，按角色分开记。' }));
     draw();
   }).catch(() => { if (box.isConnected) box.replaceChildren(el('p', { class: 'xg-tip', text: '世界书没读出来。' })); });
+}
+
+// ---------- 更新：右上角转圈的箭头，跟工作台一样 ----------
+// 用的是酒馆自己「管理扩展」里更新按钮背后的接口。平时悄悄看有没有新版本，有就点个红点；点一下就更新，更新完自己刷新酒馆
+const EXT = (() => { try { return decodeURIComponent(new URL(HERE).pathname.split('/').filter(Boolean).pop()); } catch { return 'st-wanlaihuixiang'; } })();
+const REDO = svg('<path d="M19.5 10.5A8 8 0 0 0 5.2 7.4L4 8.9M4 4.4v4.5h4.5M4.500 13.500a8 8 0 0 0 14.300 3.100l1.200-1.500M20 19.600v-4.500h-4.500"/>');
+const Upd = { state: 'idle', at: 0, ver: '', err: '', busy: null };
+const UPD_SAY = { idle: '看看有没有新版本', checking: '正在看有没有新版本', latest: '已经是最新的了', available: '有新版本，点一下更新', updating: '正在更新', reload: '更新过了，点一下刷新酒馆', error: '没查到，点一下再查', nogit: '看看有没有新版本' };
+const updHot = () => Upd.state === 'available' || Upd.state === 'reload';
+const updBtn = () => el('span', { class: `xg-upd ${updHot() ? 'hot' : ''} ${Upd.state === 'checking' || Upd.state === 'updating' ? 'spin' : ''}`, role: 'button', ariaLabel: UPD_SAY[Upd.state], onclick: onUpd }, el('i', { svg: px() ? PX.redo : REDO }));
+function drawUpd() {
+  head?.querySelector('.xg-upd')?.replaceWith(updBtn());
+  document.getElementById('xg-entry')?.classList.toggle('hot', updHot());
+}
+let extMod;
+async function extPost(path) {
+  extMod ??= import(new URL('scripts/extensions.js', document.baseURI).href).catch(() => null); // 装的时候选的是「给所有人」还是「只给自己」，更新时要照样说
+  const types = (await extMod)?.extensionTypes || {};
+  const id = Object.keys(types).find((k) => k.startsWith('third-party') && k.endsWith(`/${EXT}`));
+  const r = await fetch(`/api/extensions/${path}`, { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ extensionName: EXT, global: types[id] === 'global' }) });
+  if (!r.ok) throw new Error((await r.text().catch(() => '')).slice(0, 160) || `酒馆返回 ${r.status}`);
+  return r.json();
+}
+const diskVer = async () => { try { const r = await fetch(`${HERE}manifest.json`, { cache: 'no-cache' }); return r.ok ? String((await r.json()).version || '') : ''; } catch { return ''; } };
+function checkUpd() { // 只看，不更新
+  if (Upd.busy) return Upd.busy;
+  Upd.state = 'checking'; drawUpd();
+  Upd.busy = (async () => {
+    try {
+      const d = await extPost('version');
+      const disk = await diskVer();
+      Upd.state = !d.currentCommitHash && !d.remoteUrl ? 'nogit' : !d.isUpToDate ? 'available' : disk && Upd.ver && disk !== Upd.ver ? 'reload' : 'latest'; // 在「管理扩展」里更新过、还没刷新的，也算
+    } catch (e) { Upd.state = 'error'; Upd.err = String(e.message || e); console.warn('[万籁回响] 没查到更新', e); }
+    Upd.at = Date.now(); Upd.busy = null; drawUpd();
+    return Upd.state;
+  })();
+  return Upd.busy;
+}
+const reloadSoon = (t) => { say('success', t); setTimeout(() => window.location.reload(), 1200); };
+async function onUpd() {
+  if (Upd.state === 'updating' || Upd.state === 'checking') return;
+  if (!updHot()) await checkUpd();
+  if (Upd.state === 'latest') return void say('success', `已经是最新的了${Upd.ver ? `，${Upd.ver}` : ''}。`);
+  if (Upd.state === 'error') return void say('error', `没查到更新：${Upd.err}`);
+  if (Upd.state === 'nogit') return void say('warning', '这份不是从链接装的，没法在这儿更新。在「安装扩展」里贴一次链接就好。');
+  if (job) return void say('info', '小狗手上还有一章没写完，等它写完再更新。更新要刷新酒馆，会把它打断。');
+  if (Upd.state === 'reload') return reloadSoon('马上刷新酒馆……');
+  if (Upd.state !== 'available') return;
+  Upd.state = 'updating'; drawUpd();
+  try { await extPost('update'); reloadSoon('更新好了，马上刷新酒馆……'); } catch (e) { Upd.state = 'error'; Upd.err = String(e.message || e); drawUpd(); say('error', `没更新成：${Upd.err}`); }
 }
 
 // ---------- 进门的地方 ----------
@@ -1668,5 +1740,7 @@ function start() {
   c.eventSource?.on?.(c.eventTypes?.CHAT_CHANGED || 'chat_id_changed', () => { if (root && !root.hidden && stack.length === 1) show(); });
   window.Wanlai = { open, close };
   loadCards();
+  diskVer().then((v) => { Upd.ver = v; });
+  setTimeout(() => { if (!Upd.at) checkUpd(); }, 26000); // 酒馆打开一会儿以后悄悄看一次
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
