@@ -308,13 +308,17 @@ const MEMO = `正文里不带记录，记录单独交：写完正文，把这本
 【没揭晓的】读者还不知道的答案，还没兑现的约定
 【停在哪里】最后一个动作或决定，各人在哪儿、什么时候
 不补写未来，不替读者选择。`;
+// 文风：读者给这一本挑的一种笔触。只管怎么写，不管写什么；没挑就一个字都不多
+export const TONE_END = '（文风到这儿为止。它只管怎么写：语言的质感、叙述的方式、气氛和技巧。这个世界的基本准则、两个人是什么样的人、读者点的情节、已经写定的事，都不因为它改动，对不上的时候听那几样的。人称、篇幅和交稿的样子照后面说的来。写作预设里讲的笔触跟它不一样时，听文风的。）';
 const block = (t, x) => (String(x || '').trim() ? `【${t}】\n${String(x).trim()}` : '');
 // book：{ worldName, cat, pair, setup: { parts }, mats: { card, persona, lore, chat }, from }
 // ch：这一章的单子 { kind: first|next|view, want: [], say, view, who, min 不少于多少字 }；prev：前面几章 [{ no, title, text }]；memo：最近一份记录
+// tone：这一章用的文风 { name, text 指令, shift 跟上一章不是同一种 }，没挑就是 null
 // done：前面几章点过的情节；pen：写作预设 { text, task: {}, end }，可以没有；redo：{ times, head, note }；half：已经写好的那截（断在半路的，或者没写够字数的，more 说还差多少）
-export function compose({ pen = null, book, ch, prev = [], memo = '', done = [], redo = null, half = '', more = 0 }) {
+export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '', done = [], redo = null, half = '', more = 0 }) {
   const sys = [WHO];
   if (pen?.text) sys.push(`【写作预设】\n${pen.text}\n（预设到这儿为止。里面要是提到输出格式、状态栏、选项，这里都不用，交稿的样子以最后说的为准。）`);
+  if (tone?.text) sys.push(`【这一次的文风：${tone.name}】\n${tone.text}\n${TONE_END}`);
   sys.push(`【底线，前面哪一条都改不了它】\n${FLOOR}`);
   const job = (k) => [TASK[k], pen?.task?.[k]].map((t) => String(t || '').trim()).filter(Boolean).join('\n');
   const P = Object.fromEntries(book.setup.parts);
@@ -339,7 +343,7 @@ export function compose({ pen = null, book, ch, prev = [], memo = '', done = [],
   const wants = [...(ch.want || []), ch.say].filter((x) => String(x || '').trim());
   if (wants.length) now.push(`${ch.kind === 'view' ? '想看那边的' : '这一章想看'}：\n${wants.map((x) => `· ${x}`).join('\n')}`);
   if (P.不要写) now.push(`不要写：${P.不要写}`);
-  now.push(`写法：${view}。`);
+  now.push(`写法：${view}。${tone?.text ? `笔触照「${tone.name}」来，从头到尾是同一种。${tone.shift ? '前面几章不是这种笔触，从这一章起换过来：事情接着前面的，腔调不用跟着前面走。' : ''}` : ''}`);
   if (ch.min && !half) now.push(`篇幅：正文不少于 ${ch.min} 字，这是底线，宁可多写。字数靠把场景、动作、对话和来回写实写足，不靠重复、排比和空话凑；快写完了还不到字数，就先别收尾，把最要紧的那场戏再往深里写。`);
   else if (!half) now.push('篇幅你来定，把这场戏写足。');
   if (redo) now.push(`这一章读者已经看过 ${redo.times} 版，想看一个新的。${redo.head ? `上一版是这样开头的：「${redo.head}……」这次换个地方切入，事情也换个安排，别跟它走一样的路。` : ''}${redo.note ? `\n读者说：${redo.note}` : ''}`);
@@ -349,6 +353,17 @@ export function compose({ pen = null, book, ch, prev = [], memo = '', done = [],
   out.push(`【交稿】\n${[DONE, pen?.end].map((t) => String(t || '').trim()).filter(Boolean).join('\n')}\n\n${MEMO}\n\n按下面的样子交，尖括号里的标签照抄，标签外面什么都不写：\n${form}`);
   return [{ role: 'system', content: sys.join('\n\n') }, { role: 'user', content: out.filter(Boolean).join('\n\n') }];
 }
+
+// ---------- 文风库 ----------
+// 所有位面共用的一份：{ 格式:'小狗文风库 1', 文风: [{ 文风ID, 文风名称, 文风简介, 文风指令 }] }。简介只给读者看，指令只给小狗看
+export function readTones(j) {
+  const get = (t, k) => String(t?.[`文风${k}`] ?? t?.[k] ?? '').trim();
+  const seen = new Set();
+  return (Array.isArray(j) ? j : j?.文风 || []).map((t) => ({ id: get(t, 'ID') || get(t, '编号'), name: get(t, '名称') || get(t, '名字'), note: get(t, '简介'), text: get(t, '指令') }))
+    .filter((t) => t.id && t.name && t.text && !seen.has(t.id) && seen.add(t.id));
+}
+// 世界卡「适配文风」里写的是 ID；写成了名称也认。库里没有的跳过
+export const fitTones = (list, all) => [...new Set((Array.isArray(list) ? list : []).map((k) => String(k?.文风ID ?? k ?? '').trim()).map((k) => all.find((t) => t.id === k) || all.find((t) => t.name === k)).filter(Boolean))];
 
 // ---------- 写作预设 ----------
 // 会跟交稿的样子打架的条目：导入时先替读者关着，想开随时能开
