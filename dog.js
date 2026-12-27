@@ -309,7 +309,7 @@ const MEMO = `正文里不带记录，记录单独交：写完正文，把这本
 // 文风：读者给这一本挑的一种笔触。只管怎么写，不管写什么；没挑就一个字都不多
 export const TONE_END = '（文风到这儿为止。它只管怎么写：语言的质感、叙述的方式、气氛和技巧。这个世界的基本准则、两个人是什么样的人、读者点的情节、已经写定的事，都不因为它改动，对不上的时候听那几样的。人称、篇幅和交稿的样子照后面说的来。写作预设里讲的笔触跟它不一样时，听文风的。）';
 const block = (t, x) => (String(x || '').trim() ? `【${t}】\n${String(x).trim()}` : '');
-// book：{ worldName, cat, pair, setup: { parts }, mats: { card, persona, lore, chat }, from }
+// book：{ worldName, cat, pair, setup: { parts }, mats: { card, persona, lore, chat, mem: [{ name, text }] }, from }
 // ch：这一章的单子 { kind: first|next|view, want: [], say, view, who, min 不少于多少字 }；prev：前面几章 [{ no, title, text }]；memo：最近一份记录
 // tone：这一章用的文风 { name, text 指令, shift 跟上一章不是同一种 }，没挑就是 null
 // done：前面几章点过的情节；pen：写作预设 { text, task: {}, end }，可以没有；redo：{ times, head, note }；half：已经写好的那截（断在半路的，或者没写够字数的，more 说还差多少）
@@ -328,6 +328,7 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
   if (P.交给小狗) out.push(first ? block('交给小狗', P.交给小狗) : block('当初交给小狗的', `${P.交给小狗}\n前情记录里已经定下的，照记录来，不要改口。`));
   out.push(`【两个人】\n${own ? '这一本就在他们原来的世界里，下面写的都算数。' : '下面是他们在原来世界里的资料，拿来认人：脾气、习惯、说话的样子照它来。这一本的世界、身份、关系以上面的设定为准，原来的经历不算这一本的共同记忆。'}\n\n〔${char}〕\n${m.card || '（没有资料）'}\n\n〔${user}〕\n${m.persona || '（读者没写人设，按故事需要写得自然就好）'}`);
   if (m.lore) out.push(block(own ? '这个世界的资料' : '原来世界的资料，只供认人', m.lore));
+  for (const x of Array.isArray(m.mem) ? m.mem : []) if (x?.text) out.push(block(own ? `${x.name}替这个故事记着的前情` : `${x.name}替原来的故事记着的前情，只供认人`, x.text));
   if (m.chat) out.push(block(own ? '原来的故事最近讲到这儿' : '原来的故事里最近的一段，只供认人', m.chat));
   if (done.length) out.push(block('前面几章点过的情节', `${done.map((x) => `· ${x}`).join('\n')}\n这些已经写进故事了，不要重演；它们自带的设定继续算数。`));
   if (memo) out.push(block('前情记录，已经发生的以它为准', memo));

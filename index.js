@@ -36,7 +36,7 @@ const UNLOCK = svg('<rect x="5.5" y="11" width="13" height="9" rx="2.2"/><path d
 const DOWN = svg('<path d="M6 9.5l6 6 6-6"/>');
 const NEXT = svg('<path d="M9.5 6l6 6-6 6"/>');
 const NIB = svg('<g transform="rotate(42 12 12)"><path d="M8.7 2.6h6.6M9.2 2.6L7.4 11.6C8.6 13.9 10.700 17.500 12 21.400C13.300 17.500 15.400 13.900 16.600 11.600L14.800 2.600M12 21V13.300"/><circle cx="12" cy="11.800" r="1.500"/></g>');
-const dog = () => el('i', { class: 'xg-dog', svg: DOG });
+const dog = () => (conf().look === 'pixel' ? el('i', { class: 'xg-dog pxp', svg: PX.paw }) : el('i', { class: 'xg-dog', svg: DOG })); // 像素那一套里，字前头的小狗头换成爪印
 const say = (kind, text) => { try { window.toastr?.[kind]?.(text, '万籁回响'); } catch { /* 没有提示框就算了 */ } };
 const ask = async (title, lines = []) => {
   const P = ctx().Popup;
@@ -235,7 +235,12 @@ const tint = (s, c) => s.replaceAll('#47312d', c);
 const pxBook = (c) => `<svg viewBox="0 0 48 61" shape-rendering="crispEdges"><path fill="#47312d" d="M5 0h38v61h-38zM0 5h48v51h-48z"/><path fill="#bca58b" d="M6 2h36v57h-36zM2 6h44v49h-44z"/><path fill="${c}" d="M6 2h36v54h-36zM2 6h44v46h-44z"/><path fill="#aa927a" d="M6 2h2v54h-2z"/><g transform="translate(14 17) scale(.393)">${inner(PX.star)}</g></svg>`;
 const artOf = (c) => (c?.插画 && /^[\w-]+\.png$/.test(c.插画) ? `${HERE}cards/art/${c.插画}` : '');
 function cover({ cat, title, ask: q, note, size = '', tap, label, art }) {
-  if (px() && (size === 's' || size === 'tiny')) return el('div', { class: `xg-cv px ${size}`, ...(tap ? { role: 'button', ariaLabel: label || title, onclick: tap } : {}) }, art ? el('img', { src: art, alt: '' }) : el('i', { svg: pxBook(PASTEL[cat] || '#fffef5') }));
+  if (px()) { // 小的只摆书封；大的是一张像素卡片：书封、书名、设问（书名不印在封面上，写在旁边）
+    const pic = art ? el('img', { src: art, alt: '' }) : el('i', { svg: pxBook(PASTEL[cat] || '#fffef5') });
+    const hit = tap ? { role: 'button', ariaLabel: label || title, onclick: tap } : {};
+    if (size === 's' || size === 'tiny' || size === 'desk') return el('div', { class: `xg-cv px ${size}`, ...hit }, pic);
+    return el('div', { class: `xg-cv px ${size}`, ...hit }, [el('span', { class: 'pic' }, pic), title ? el('b', { text: title }) : null, q ? el('p', { text: q }) : null, note ? el('small', { text: note }) : null].filter(Boolean));
+  }
   const fs = FS[size]?.[title.length <= 3 ? 0 : title.length === 4 ? 1 : 2];
   return el('div', { class: `xg-cv ${size}`, style: `--c:${clothOf(cat)};${fs ? `--fs:${fs}px` : ''}`, ...(tap ? { role: 'button', ariaLabel: label || title, onclick: tap } : {}) }, [el('b', { text: title }), q ? el('p', { text: q }) : null, note ? el('small', { text: note }) : null]);
 }
@@ -551,7 +556,7 @@ function gatePage(b) {
     const l = hits();
     catRow.replaceChildren(...[['', `全部 ${CARDS.length}`], ...cats.map((c) => [c, c])].map(([k, t]) => el('span', { class: ui.cat === k ? 'on' : '', role: 'button', text: t, onclick: () => { ui.cat = k; fill(); } })));
     catRow.style.display = ui.q.trim() ? 'none' : '';
-    const cv = (c) => cover({ cat: c.分类, title: short(c), ask: named(c.设问, p), size: 'm', tap: () => openWorld(c), label: c.名字 });
+    const cv = (c) => cover({ cat: c.分类, title: short(c), ask: named(c.设问, p), size: 'm', tap: () => openWorld(c), label: c.名字, art: artOf(c) });
     list.replaceChildren(...(l.length ? [0, 1].map((k) => el('div', {}, l.filter((_, i) => i % 2 === k).map(cv))) : [el('p', { class: 'xg-tip', text: `没有搜到「${ui.q.trim()}」。换个词，或者去「自定义」里自己写一个。` })]));
   };
   find.addEventListener('input', () => { ui.q = find.value; fill(); });
@@ -563,7 +568,7 @@ function flipPage(b) {
   const p = pair();
   const l = hits();
   let at = ui.flip ?? Math.floor(Math.random() * l.length); // 点进去又退回来，还停在刚才那张
-  const rail = el('div', { class: 'xg-flip' }, l.map((c) => el('div', {}, cover({ cat: c.分类, title: short(c), ask: named(c.设问, p), size: 'xl' }))));
+  const rail = el('div', { class: 'xg-flip' }, l.map((c) => el('div', {}, cover({ cat: c.分类, title: short(c), ask: named(c.设问, p), size: 'xl', art: artOf(c) }))));
   const no = el('small', { class: 'xg-no' });
   const now = () => { const w = rail.firstChild.offsetWidth; at = Math.max(0, Math.min(l.length - 1, Math.round(rail.scrollLeft / w))); ui.flip = at; no.textContent = `${at + 1} / ${l.length}`; [...rail.children].forEach((x, i) => x.classList.toggle('mid', i === at)); };
   const jump = (i) => { rail.scrollLeft = rail.firstChild.offsetWidth * i; now(); };
@@ -907,9 +912,9 @@ function shelfPage(b) {
   const board = () => el('div', { class: 'xg-board' });
   if (!s.shelf.length) return void b.append(el('div', { class: 'xg-sit' }, el('img', { class: `xg-toon ${dogNow()}`, src: `${HERE}toon/${dogNow()}.png`, alt: '' })), board(), el('p', { class: 'xg-tip mid', text: '书架还空着。点底下的传送门，去开第一本。' }), el('div', { class: 'xg-bare' }), board(), el('div', { class: 'xg-bare' }), board());
   const now = s.shelf.find((x) => x.id === s.recent) || s.shelf[0];
-  b.append(el('div', { class: 'xg-desk' }, [cover({ cat: catOf(now), title: now.title, size: 'desk', tap: () => openBook(now) }), el('div', {}, [el('b', { text: now.title }), el('p', { text: `${now.worldName}，${howFar(now)}` }), el('span', { class: 'xg-btn', role: 'button', text: now.n ? '接着读' : '翻开', onclick: () => openBook(now) })])]), board());
+  b.append(el('div', { class: 'xg-desk' }, [cover({ cat: catOf(now), title: now.title, size: 'desk', tap: () => openBook(now), art: artOf(cardOf(now.world)) }), el('div', {}, [el('b', { text: now.title }), el('p', { text: `${now.worldName}，${howFar(now)}` }), el('span', { class: 'xg-btn', role: 'button', text: now.n ? '接着读' : '翻开', onclick: () => openBook(now) })])]), board());
   const rest = s.shelf.filter((x) => x !== now);
-  for (let i = 0; i < rest.length; i += 3) b.append(el('div', { class: 'xg-row' }, rest.slice(i, i + 3).map((x) => cover({ cat: catOf(x), title: x.title, note: writingOn(x) ? '在写' : x.n ? `${x.n} 章` : '', size: 'b', tap: () => openBook(x) }))), board());
+  for (let i = 0; i < rest.length; i += 3) b.append(el('div', { class: 'xg-row' }, rest.slice(i, i + 3).map((x) => cover({ cat: catOf(x), title: x.title, note: writingOn(x) ? '在写' : x.n ? `${x.n} 章` : '', size: 'b', tap: () => openBook(x), art: artOf(cardOf(x.world)) }))), board());
   for (let i = Math.ceil(rest.length / 3); i < 2; i++) b.append(el('div', { class: 'xg-bare' }), board());
   b.append(el('p', { class: 'xg-tip', text: `一共 ${s.shelf.length} 本。每本只认自己的经历，同一个位面开几本也互相不串。` }));
 }
@@ -1005,7 +1010,36 @@ async function loreOf(key) {
 // 念哪几条：自己勾过的照勾的来；没动过的，开着的都念，写露骨内容的、管格式和变量的不念
 const readIt = (key, name, e) => !e.raw && (conf().read.pick[key]?.[name]?.[e.id] ?? (e.on && !e.tool));
 const chatN = (book) => { const n = conf().read.chat; return n === 'auto' ? (book.cat === '原世界番外' ? 30 : 0) : Number(n) || 0; };
-// 这一对的资料。每次动笔重新念一遍卡和世界书；正文只在开书那次念，往后不跟着原来的聊天变
+// 记忆插件：柏宝书、千千结。只走它们留给别的插件的只读口子，不碰它们自己存的东西。装了才摆出来
+const MEM = [
+  { id: 'bbs', name: '柏宝书', has: () => ['getHistory', 'getInjectedHistory'].some((k) => typeof window.STBaiBaiBook?.[k] === 'function'),
+    read: async (before) => {
+      const b = window.STBaiBaiBook;
+      let h = null;
+      try { h = b.getHistory({ before }); } catch { h = b.getInjectedHistory?.(); } // 只要照原文读的那几楼之前的，不重复
+      let now = '';
+      try { const s = b.getSnapshot?.(); const t = [s?.state?.time, s?.state?.location].filter(Boolean).join('，'); now = t ? `\n现在：${t}` : ''; } catch { /* 没有就算了 */ }
+      const text = String(h?.relativeText || h?.text || '').trim();
+      return text ? text + now : '';
+    } },
+  { id: 'qqj', name: '千千结', has: () => { try { const b = window.qqj_v3_public_bridge_v1; return typeof b?.readMemory === 'function' && b.getStatus?.()?.status !== 'disabled'; } catch { return false; } },
+    read: async () => { const r = await window.qqj_v3_public_bridge_v1.readMemory(); return r?.status === 'ready' ? String(r.text || '').trim() : ''; } },
+];
+const mems = () => MEM.filter((m) => { try { return m.has(); } catch { return false; } });
+const memWay = (m) => { const v = conf().read.mem?.[m.id]; return v === 'on' || v === 'off' ? v : 'auto'; };
+const memOn = (m, book) => (memWay(m) === 'auto' ? book.cat === '原世界番外' : memWay(m) === 'on');
+async function memText(book, who, n) {
+  const c = ctx();
+  const idx = (c.chat || []).map((m, i) => (m && !m.is_system && m.mes ? i : -1)).filter((i) => i >= 0);
+  const before = n ? idx.at(-n) ?? idx[0] ?? 0 : (c.chat || []).length;
+  const out = [];
+  for (const m of mems()) {
+    if (!memOn(m, book)) continue;
+    try { const t = Dog.decent(Dog.plain(Dog.fill(await m.read(before), who))).slice(0, 16000); if (t) out.push({ name: m.name, text: t }); } catch (e) { console.warn('[万籁回响] 读不到' + m.name, e); }
+  }
+  return out;
+}
+// 这一对的资料。每次动笔重新念一遍卡和世界书；正文和记忆插件只在开书那次念，往后不跟着原来的聊天变
 async function material(book) {
   const c = ctx();
   const { key, char, user } = book.pair;
@@ -1019,6 +1053,7 @@ async function material(book) {
     if (pair().key === key && c.name1 === user) {
       out.persona = Dog.decent(Dog.plain(Dog.fill(c.powerUserSettings?.persona_description, who))) || old.persona || '';
       if (old.chat === undefined) out.chat = chatN(book) ? Dog.chatText(c.chat, chatN(book), who) : '';
+      if (old.mem === undefined) out.mem = await memText(book, who, chatN(book));
     }
   }
   return (book.mats = out);
@@ -1314,7 +1349,7 @@ function tocPage(b, x) {
     const draw = () => {
       const l = book.chapters.filter((c) => c.vers.length);
       const words = l.reduce((n, c) => n + Dog.count(c.vers[c.on].text), 0);
-      box.append(el('div', { class: 'xg-desk' }, [cover({ cat: catOf(x), title: x.title, size: 'desk' }), el('div', {}, [el('b', { text: x.title }), el('p', { text: `${book.worldName}，${book.pair.char} × ${book.pair.user}\n${l.length} 章，${words} 字` }), el('u', { class: 'xg-re', role: 'button', text: '改书名', onclick: () => { ui.rename = !ui.rename; again(); } })])]));
+      box.append(el('div', { class: 'xg-desk' }, [cover({ cat: catOf(x), title: x.title, size: 'desk', art: artOf(cardOf(x.world)) }), el('div', {}, [el('b', { text: x.title }), el('p', { text: `${book.worldName}，${book.pair.char} × ${book.pair.user}\n${l.length} 章，${words} 字` }), el('u', { class: 'xg-re', role: 'button', text: '改书名', onclick: () => { ui.rename = !ui.rename; again(); } })])]));
       if (ui.rename) box.append(addLine('新的书名', (t) => { book.title = t.slice(0, 20); book.auto = false; x.title = book.title; ui.rename = false; saveBook(book, x); retitle(x); again(); }));
       box.append(el('div', { class: 'xg-lns' }, l.map((c, i) => lineTo(`第 ${i + 1} 章${c.vers[c.on].title ? `　${c.vers[c.on].title}` : ''}`, `${Dog.count(c.vers[c.on].text)} 字`, () => { x.read = { c: i, y: 0 }; keep(); back(); }, i === (x.read?.c ?? 0) ? 'at' : ''))));
       box.append(el('div', { class: 'xg-lns' }, [
@@ -1364,7 +1399,7 @@ async function another(book) { // 设定照旧摆好，改一两样再出发；�
 }
 
 // ---------- 小狗的工位（设置） ----------
-const readSay = () => { const r = conf().read; return ['卡、人设', r.lore ? '世界书' : '', r.chat === 'auto' ? '' : Number(r.chat) ? `正文 ${r.chat} 楼` : ''].filter(Boolean).join('、'); };
+const readSay = () => { const r = conf().read; return ['卡、人设', r.lore ? '世界书' : '', r.chat === 'auto' ? '' : Number(r.chat) ? `正文 ${r.chat} 楼` : '', ...mems().filter((m) => memWay(m) === 'on').map((m) => m.name)].filter(Boolean).join('、'); };
 function setPage(b) {
   const s = conf();
   b.append(el('div', { class: 'xg-lns first' }, [
@@ -1592,6 +1627,10 @@ function readSetPage(b) {
   const r = conf().read;
   b.append(el('p', { class: 'xg-tip first', text: '角色卡和你的人设每次都念。写着露骨内容的句子、条目不念，写番外用不上。' }));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, [el('b', { text: '原来的正文' })]), capsule([['auto', '看情况'], ['0', '不读'], ['10', '10 楼'], ['30', '30 楼'], ['60', '60 楼']], String(r.chat), (k) => { r.chat = k; keep(); redraw(); }), el('p', { class: 'xg-tip near', text: r.chat === 'auto' ? '去别的位面不读，开「原世界番外」读最近 30 楼。开书那一刻读一次，往后不跟着正文变。' : Number(r.chat) ? `开书那一刻读最近 ${r.chat} 楼，往后不跟着正文变。` : '小狗不知道你们原来聊到哪儿了。' })]));
+  const ms = mems();
+  r.mem ||= {};
+  if (ms.length) b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, [el('b', { text: '记忆插件' })]), ...ms.flatMap((m) => [el('p', { class: 'xg-sub', text: m.name }), capsule([['auto', '看情况'], ['on', '读'], ['off', '不读']], memWay(m), (k) => { r.mem[m.id] = k; keep(); redraw(); })]),
+    el('p', { class: 'xg-tip near', text: '它们替原来的故事记着的前情。「看情况」跟正文一样：去别的位面不读，开「原世界番外」才读。开书那一刻读一次。' })]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, [el('b', { text: '世界书' })]), capsule([[1, '读'], [0, '不读']], r.lore ? 1 : 0, (k) => { r.lore = !!k; keep(); redraw(); })]));
   if (!r.lore) return;
   const p = pair();
