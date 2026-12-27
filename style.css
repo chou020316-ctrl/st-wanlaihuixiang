@@ -1,4 +1,4 @@
-/* 万籁回响。三种样子：纸（默认）、夜、跟酒馆主题 */
+/* 万籁回响。四种样子：像素（默认，薄荷奶油）、纸、夜、跟酒馆主题 */
 #xg-root { position: fixed; inset: 0; z-index: 30000; display: flex; justify-content: center; background: rgba(0, 0, 0, .38);
   --bg: #fbfbf9; --ink: #29292c; --card: #fff; --line: #dbdad4; --soft: #eeedea; --pill: #29292c; --pill-ink: #fff;
   --serif: "Noto Serif CJK SC", "Songti SC", "Source Han Serif SC", serif;
@@ -371,3 +371,69 @@
 .sw.on::after { transform: translateX(17px); }
 .xg-part p.none { opacity: .5; }
 @media (prefers-reduced-motion: reduce) { .xg-dog.nod, .xg-read .txt.live p:last-child::after { animation: none; } }
+
+/* ===== 像素（薄荷奶油）：g老师定的颜色和小图。别的页先跟着换颜色，首页是整套的 ===== */
+#xg-root[data-look="pixel"] { --bg: #fff9e9; --ink: #47312d; --card: #fffef5; --line: #d7c4a9; --soft: #efe6d2; --pill: #8dcab5; --pill-ink: #47312d; --mint: #c6e7d2; --leaf: #336859; --tan: #7f6152;
+  --serif: var(--mainFontFamily, system-ui), "PingFang SC", sans-serif; }
+#xg-root[data-look="pixel"] .xg-sheet { background: linear-gradient(var(--mint), var(--mint)) top / 100% env(safe-area-inset-top, 0px) no-repeat, var(--bg); }
+#xg-root[data-look="pixel"] .xg-body, #xg-root[data-look="pixel"] .xg-page { background: var(--bg); }
+#xg-root[data-look="pixel"] .xg-bar { background: var(--mint); border-bottom: 2px solid var(--ink); height: 48px; }
+#xg-root[data-look="pixel"] .xg-bar > b { font-weight: 800; }
+#xg-root[data-look="pixel"] .xg-who { display: flex; align-items: center; gap: 8px; opacity: 1; font-size: 15px; font-weight: 700; }
+#xg-root[data-look="pixel"] .xg-who i { flex: none; width: 21px; height: 19px; }
+#xg-root[data-look="pixel"] .xg-who i.h { width: 17px; height: 15px; }
+#xg-root[data-look="pixel"] .xg-gear, #xg-root[data-look="pixel"] .xg-x { opacity: 1; padding: 9px; }
+#xg-root[data-look="pixel"] .xg-x { padding: 11px; }
+/* 像素框：四条边各往外伸一格，四个角缺一格再补一颗，底下压一道深一点的色。--f 底色，--sh 底下那道 */
+#xg-root[data-look="pixel"] :is(.xg-askbox, .xg-askbox .xg-btn, .xg-mini) { border: 0; border-radius: 0;
+  background: linear-gradient(var(--ink), var(--ink)) 0 0 / 2px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) 100% 0 / 2px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) 0 100% / 2px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) 100% 100% / 2px 2px no-repeat, linear-gradient(var(--sh), var(--sh)) 0 100% / 100% 4px no-repeat, var(--f);
+  box-shadow: -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink); }
+/* 首页 */
+#xg-root[data-look="pixel"] .xg-hero { padding: 0 0 20px; }
+.xg-scene { position: relative; aspect-ratio: 400 / 153; margin: -4px -18px 0; background: #cce9e4; border-bottom: 2px solid var(--ink); overflow: hidden; }
+.xg-scene > i { position: absolute; display: block; }
+.xg-scene > i svg { height: auto !important; }
+.xg-scene .hill { left: 0; right: 0; top: 62%; height: 21%; }
+.xg-scene .hill svg { height: 100% !important; }
+.xg-scene .land { left: 0; right: 0; top: 82%; bottom: 0; background: #e1efd9; border-top: 3px solid #8fceb0; }
+.xg-scene .dog { position: absolute; left: 50%; bottom: 8%; width: 62%; transform: translateX(-50%); height: auto; }
+.xg-scene .dog.cocker { width: 63%; bottom: 7%; }
+.xg-scene .dog.long { width: 73%; bottom: 7%; }
+#xg-root[data-look="pixel"] .xg-hero h2 { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 20px 0 3px; font-size: 25px; font-weight: 800; letter-spacing: .02em; }
+#xg-root[data-look="pixel"] .xg-hero h2 .st { flex: none; width: 15px; height: 15px; }
+#xg-root[data-look="pixel"] .xg-hero small { font-size: 14px; opacity: 1; color: var(--leaf); }
+#xg-root[data-look="pixel"] .xg-askbox { --f: var(--card); --sh: #e6cfae; margin: 0 2px; display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 10px 14px 16px; }
+#xg-root[data-look="pixel"] .xg-askbox .xg-ta { grid-column: 1 / -1; min-height: 50px; }
+#xg-root[data-look="pixel"] .xg-askbox .xg-btn { --f: var(--pill); --sh: #65a790; margin-right: 2px; padding: 7px 18px 10px 15px; font-weight: 800; gap: 9px; }
+#xg-root[data-look="pixel"] .xg-askbox .xg-btn:active { opacity: 1; transform: translateY(2px); }
+.xg-paw { flex: none; width: 21px; height: 19px; }
+.xg-hearts { display: flex; gap: 7px; padding-left: 2px; }
+.xg-hearts i { width: 17px; height: 15px; }
+#xg-root[data-look="pixel"] .xg-rh { align-items: center; margin-top: 24px; }
+#xg-root[data-look="pixel"] .xg-rh b { font-size: 16.5px; font-weight: 800; }
+#xg-root[data-look="pixel"] .xg-rh u, #xg-root[data-look="pixel"] .xg-mini u { display: flex; align-items: center; gap: 8px; opacity: 1; color: var(--leaf); font-size: 14.5px; font-weight: 800; }
+#xg-root[data-look="pixel"] :is(.xg-rh, .xg-mini) u i { flex: none; width: 9px; height: 15px; }
+#xg-root[data-look="pixel"] .xg-pk { padding: 13px 0; }
+#xg-root[data-look="pixel"] .xg-pk + .xg-pk { border-top: 2px dashed var(--line); }
+#xg-root[data-look="pixel"] .xg-pk p { flex: 1; min-width: 0; color: var(--tan) !important; }
+#xg-root[data-look="pixel"] .xg-pk p b { font-size: 16px; font-weight: 800; }
+.xg-pk .go { flex: none; width: 9px; height: 15px; margin-right: 4px; }
+/* 像素书封：48∶61，不裁、不再包书壳 */
+#xg-root .xg-cv.px { background: none; border-radius: 0; overflow: visible; height: auto; width: 48px; }
+#xg-root .xg-cv.px::before { content: none; }
+#xg-root .xg-cv.px.tiny { width: 30px; }
+#xg-root .xg-cv.px img, #xg-root .xg-cv.px i { display: block; width: 100%; height: auto; aspect-ratio: 48 / 61; }
+/* 底下：接着读的那一条压在奶油底上，三格是薄荷的 */
+#xg-root[data-look="pixel"] .xg-dock { padding-bottom: 0; background: var(--bg); }
+#xg-root[data-look="pixel"] .xg-nav { background: var(--mint); border-top: 2px solid var(--ink); padding: 8px 18px max(8px, env(safe-area-inset-bottom, 0px)); }
+#xg-root[data-look="pixel"] .xg-nav .it { opacity: 1; gap: 4px; }
+#xg-root[data-look="pixel"] .xg-nav .it small { font-weight: 700; opacity: .6; }
+#xg-root[data-look="pixel"] .xg-nav .it.on small, #xg-root[data-look="pixel"] .xg-nav .gate small { opacity: 1; font-weight: 800; }
+#xg-root[data-look="pixel"] .xg-nav .it i { width: 30px; height: 27px; }
+#xg-root[data-look="pixel"] .xg-nav .it[data-k="shelf"] i { width: 33px; }
+#xg-root[data-look="pixel"] .xg-nav .gate i { position: relative; width: 58px; height: 58px; margin-top: -30px; padding: 0; border-radius: 0; background: none; }
+#xg-root[data-look="pixel"] .xg-nav .gate i b { position: absolute; display: block; width: 15px; height: 15px; right: -9px; top: -3px; }
+#xg-root[data-look="pixel"] .xg-nav .gate i b.s2 { width: 11px; height: 11px; right: auto; left: -11px; top: auto; bottom: 7px; }
+#xg-root[data-look="pixel"] .xg-mini { --f: #e1efd9; --sh: #8dcab5; margin: 2px 18px 42px; padding: 9px 14px 13px 12px; }
+#xg-root[data-look="pixel"] .xg-mini p b { font-size: 15px; font-weight: 800; }
+#xg-root[data-look="pixel"] .xg-mini p small { opacity: 1; color: var(--tan); }

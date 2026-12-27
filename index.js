@@ -4,6 +4,7 @@
 // 小狗怎么写字（接口、指令、收稿）在 dog.js，这里只管页面和存东西。
 
 import * as Dog from './dog.js';
+import { PX } from './px.js';
 
 const NAME = 'wanlai';
 const HERE = new URL('.', import.meta.url).href;
@@ -80,10 +81,11 @@ function capsule(items, cur, pick) {
 
 // ---------- 存着的东西 ----------
 // 小东西（选到一半的题、自己加的题、书架目录）放酒馆设置里；每本书的正文单独存成一个文件，设置文件不会被撑大
-const DEF = { v: 1, look: 'paper', picks: {}, mine: {}, rules: {}, line: '', shelf: [], recent: '', since: 0, apis: [], api: '', pres: [], pre: '', boot: 'first', read: { chat: 'auto', lore: true, pick: {} }, fz: 'm', min: 4000, log: { books: 0, chapters: 0, worlds: {}, cats: {} } };
+const DEF = { v: 2, look: 'pixel', dog: 'west', picks: {}, mine: {}, rules: {}, line: '', shelf: [], recent: '', since: 0, apis: [], api: '', pres: [], pre: '', boot: 'first', read: { chat: 'auto', lore: true, pick: {} }, fz: 'm', min: 4000, log: { books: 0, chapters: 0, worlds: {}, cats: {} } };
 function conf() {
   const s = ctx().extensionSettings;
   if (!s[NAME] || typeof s[NAME] !== 'object') s[NAME] = {};
+  if (s[NAME].v === 1) { s[NAME].v = 2; if (s[NAME].look === 'paper') s[NAME].look = 'pixel'; } // 0.6.0 起默认是像素那一套；以前自己挑过夜、跟酒馆主题的不动
   for (const [k, v] of Object.entries(DEF)) if (s[NAME][k] === undefined) s[NAME][k] = structuredClone(v);
   return s[NAME];
 }
@@ -217,7 +219,17 @@ const CLOTH = { 奇幻异闻: '#3f4f49', 身份设定: '#7b4a55', 时空异常: 
 const clothOf = (cat) => CLOTH[cat] || '#6d655f';
 const short = (c) => String(c?.名字 || '').replace(/\s*AU$/, '');
 const FS = { s: [12, 9.5, 8], m: [20, 20, 17], xl: [36, 36, 30], desk: [22, 22, 17], b: [17, 17, 13.5] }; // 题签上的字：三个字以内、四个字、更长
-function cover({ cat, title, ask: q, note, size = '', tap, label }) {
+// 像素那一套：有插画的卡用 g老师画的书封，没有的用同一个书壳配一颗星，按分类换底色
+const px = () => conf().look === 'pixel';
+const DOGS = { west: '西高地', cocker: '美卡', long: '腊肠' };
+const dogNow = () => (DOGS[conf().dog] ? conf().dog : 'west');
+const PASTEL = { 奇幻异闻: '#cdebd8', 身份设定: '#ffcfc7', 时空异常: '#c6dfea', 特殊关系: '#ffdb96', 现代世界: '#d9e3ea', 古代世界: '#f6c9b4', 幻想世界: '#e2d0f2', 原作穿越: '#e7dcbe', 原世界番外: '#fbe7a1', 自定义: '#fffef5' };
+const inner = (s) => s.replace(/^<svg[^>]*>|<\/svg>$/g, '');
+const tint = (s, c) => s.replaceAll('#47312d', c);
+const pxBook = (c) => `<svg viewBox="0 0 48 61" shape-rendering="crispEdges"><path fill="#47312d" d="M5 0h38v61h-38zM0 5h48v51h-48z"/><path fill="#bca58b" d="M6 2h36v57h-36zM2 6h44v49h-44z"/><path fill="${c}" d="M6 2h36v54h-36zM2 6h44v46h-44z"/><path fill="#aa927a" d="M6 2h2v54h-2z"/><g transform="translate(14 17) scale(.393)">${inner(PX.star)}</g></svg>`;
+const artOf = (c) => (c?.插画 && /^[\w-]+\.png$/.test(c.插画) ? `${HERE}cards/art/${c.插画}` : '');
+function cover({ cat, title, ask: q, note, size = '', tap, label, art }) {
+  if (px() && (size === 's' || size === 'tiny')) return el('div', { class: `xg-cv px ${size}`, ...(tap ? { role: 'button', ariaLabel: label || title, onclick: tap } : {}) }, art ? el('img', { src: art, alt: '' }) : el('i', { svg: pxBook(PASTEL[cat] || '#fffef5') }));
   const fs = FS[size]?.[title.length <= 3 ? 0 : title.length === 4 ? 1 : 2];
   return el('div', { class: `xg-cv ${size}`, style: `--c:${clothOf(cat)};${fs ? `--fs:${fs}px` : ''}`, ...(tap ? { role: 'button', ariaLabel: label || title, onclick: tap } : {}) }, [el('b', { text: title }), q ? el('p', { text: q }) : null, note ? el('small', { text: note }) : null]);
 }
@@ -257,11 +269,11 @@ function show(kind = '') {
   const p = pair();
   root.dataset.look = conf().look;
   head.replaceChildren(...[
-    atTab ? (ui.tab === 'dog' ? el('span', { class: 'xg-who', text: p.char ? `${p.char} × ${p.user}` : '还没打开角色' }) : null) : el('span', { class: 'xg-bk', text: '‹', role: 'button', ariaLabel: '返回', onclick: back }),
+    atTab ? (ui.tab === 'dog' ? (px() && p.char ? el('span', { class: 'xg-who' }, [el('i', { svg: PX.paw }), el('em', { text: p.char }), el('i', { class: 'h', svg: PX.heart }), el('em', { text: p.user })]) : el('span', { class: 'xg-who', text: p.char ? `${p.char} × ${p.user}` : '还没打开角色' })) : null) : el('span', { class: 'xg-bk', text: '‹', role: 'button', ariaLabel: '返回', onclick: back }),
     el('b', { text: top.title }),
     ...[top.right].flat(),
-    atTab ? el('span', { class: 'xg-gear', text: '⚙', role: 'button', ariaLabel: '小狗的工位', onclick: () => go('小狗的工位', setPage) }) : null,
-    el('span', { class: 'xg-x', text: '✕', role: 'button', ariaLabel: '关上', onclick: close }),
+    atTab ? el('span', { class: 'xg-gear', ...(px() ? { svg: PX.gear } : { text: '⚙' }), role: 'button', ariaLabel: '小狗的工位', onclick: () => go('小狗的工位', setPage) }) : null,
+    el('span', { class: 'xg-x', ...(px() ? { svg: PX.x } : { text: '✕' }), role: 'button', ariaLabel: '关上', onclick: close }),
   ].filter(Boolean));
   dock.hidden = !atTab;
   if (atTab) drawDock();
@@ -288,7 +300,7 @@ function show(kind = '') {
     const r = body.getBoundingClientRect();
     const at = `${g.left + g.width / 2 - r.left}px ${g.top + g.height / 2 - r.top}px`;
     const far = Math.hypot(r.width, r.height) + 80;
-    const cols = Object.values(CLOTH);
+    const cols = px() ? ['#336859', '#ffda72', '#8dcab5', '#fffffa', '#336859', '#ffda72', '#8dcab5', '#fffffa', '#c6e7d2', '#ffad9a'] : Object.values(CLOTH);
     const rim = el('div', { class: 'xg-rim', style: `background:conic-gradient(from 0deg at ${at},${[...cols, ...cols, ...cols].map((c, i) => `${c} ${i * 12}deg ${(i + 1) * 12}deg`).join(',')})` });
     body.insertBefore(rim, page);
     const grow1 = (n, more) => run(n, { clipPath: `circle(${30 + more}px at ${at})` }, { clipPath: `circle(${far + more}px at ${at})` }, 560, 'cubic-bezier(.5,.05,.35,1)');
@@ -310,15 +322,17 @@ function tabTo(k) { const was = ui.tab === k && stack.length === 1; ui.tab = k; 
 function enterGate() {
   if (ui.tab === 'gate' && stack.length === 1) return void (body.lastElementChild.scrollTop = 0);
   const i = dock.querySelector('.gate i');
-  if (!calm()) { i.querySelector('.swirl').animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-400deg)' }], { duration: 760, easing: 'cubic-bezier(.3,.1,.2,1)' }); i.querySelector('.rim').animate([{ transform: 'rotate(0)' }, { transform: 'rotate(72deg)' }], { duration: 760, easing: 'cubic-bezier(.3,.1,.2,1)' }); }
+  if (!calm() && px()) i.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 640, easing: 'steps(8)' });
+  else if (!calm()) { i.querySelector('.swirl').animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-400deg)' }], { duration: 760, easing: 'cubic-bezier(.3,.1,.2,1)' }); i.querySelector('.rim').animate([{ transform: 'rotate(0)' }, { transform: 'rotate(72deg)' }], { duration: 760, easing: 'cubic-bezier(.3,.1,.2,1)' }); }
   ui.tab = 'gate'; stack = stack.slice(0, 1); show('gate');
 }
 // 底下那一条：小狗正在写的，或者正在读的那本，在小狗和传送门这两页一直停着
 function drawDock() {
   const s = conf();
+  if (dock.look !== px()) { dock.look = px(); const set = (k, v) => { dock.querySelector(`.it[data-k="${k}"] i`).innerHTML = v; }; set('dog', px() ? PX.paw : DOG); set('gate', px() ? `${PX.gate}<b class="s1">${PX.star}</b><b class="s2">${PX.star}</b>` : portal()); set('shelf', px() ? PX.shelf : BOOKS); } // 换了样子，三格的图标跟着换
   dock.querySelectorAll('.it').forEach((x) => x.classList.toggle('on', x.dataset.k === ui.tab));
   const x = job?.x || (ui.tab === 'shelf' ? null : s.shelf.find((b) => b.id === s.recent));
-  dock.querySelector('.xg-minibox').replaceChildren(...(x ? [el('div', { class: 'xg-mini', role: 'button', onclick: () => { if (job?.x === x) x.read = { c: job.no, y: x.read?.c === job.no ? x.read.y : 0 }; openBook(x); } }, [cover({ cat: catOf(x), title: '', size: 'tiny' }), el('p', {}, [el('b', { text: x.title }), el('small', { text: writingOn(x) ? nowSay(job) : howFar(x) })]), el('u', { text: writingOn(x) ? '去看看' : x.n ? '接着读' : '翻开' })])] : []));
+  dock.querySelector('.xg-minibox').replaceChildren(...(x ? [el('div', { class: 'xg-mini', role: 'button', onclick: () => { if (job?.x === x) x.read = { c: job.no, y: x.read?.c === job.no ? x.read.y : 0 }; openBook(x); } }, [cover({ cat: catOf(x), title: '', size: 'tiny', art: artOf(cardOf(x.world)) }), el('p', {}, [el('b', { text: x.title }), el('small', { text: writingOn(x) ? nowSay(job) : howFar(x) })]), el('u', {}, [writingOn(x) ? '去看看' : x.n ? '接着读' : '翻开', px() ? el('i', { svg: tint(PX.arrow, '#336859') }) : null].filter(Boolean))])] : []));
 }
 function dockLive() { const t = !root.hidden && stack.length === 1 && dock.querySelector('.xg-mini small'); if (t && job) t.textContent = nowSay(job); }
 function open() {
@@ -482,13 +496,26 @@ function homePage(b) {
     const P = { a: {}, more: '', want: [], wantOwn: [], say: s.line.trim(), no: '', mode: 'one', view: '', tone: '' };
     setOut(card, P, () => { s.line = ''; });
   };
-  const box = el('div', { class: 'xg-askbox' }, [area(s.line, '写一句就行，剩下的小狗安排', (v) => { s.line = v; keep(); }, 'bare'), el('span', { class: 'xg-btn', role: 'button', onclick: go1 }, [dog(), '带路'])]);
-  b.append(el('div', { class: 'xg-hero' }, [el('i', { class: 'xg-dog big', svg: DOG_BIG }), el('h2', { text: '今天想去哪个位面？' }), !p.char ? el('small', { text: '先在酒馆里点开一个角色的聊天，小狗才好带路' }) : apiNow() ? el('small', { text: '万籁回响实习观测员小狗，当班中' }) : el('small', { class: 'go', role: 'button', text: '小狗还没有笔，点这里给它配一支 ›', onclick: () => go('接口', apisPage) })]), box);
+  const P = px();
+  const box = el('div', { class: 'xg-askbox' }, [area(s.line, P ? '写一句就行，剩下的小狗安排……' : '写一句就行，剩下的小狗安排', (v) => { s.line = v; keep(); }, 'bare'), P ? el('span', { class: 'xg-hearts', ariaHidden: 'true' }, [0, 1, 2].map(() => el('i', { svg: PX.heart }))) : null, el('span', { class: 'xg-btn', role: 'button', onclick: go1 }, [P ? el('i', { class: 'xg-paw', svg: PX.paw }) : dog(), '带路'])].filter(Boolean));
+  // 像素那一套的首页顶上是一小片风景：云、远山、两棵树、几朵花，值班的小狗趴在书上
+  const at = (svg, cls, l, t, w) => el('i', { class: cls, svg, style: `left:${l}%;top:${t}%;width:${w}%` });
+  const white = (f) => f.replaceAll('#ffad9a', '#fffffa');
+  const scene = () => el('div', { class: 'xg-scene', ariaHidden: 'true' }, [
+    at(PX.cloud, 'c', 3, 20, 16), at(PX.cloud, 'c', 17.5, 44, 9), at(PX.cloud, 'c', 65.5, 9, 9.5), at(PX.cloud, 'c', 82, 33, 11),
+    el('i', { class: 'hill', svg: '<svg viewBox="0 0 100 10" preserveAspectRatio="none" shape-rendering="crispEdges"><path fill="#b1dabe" d="M0 4h6v-1h9v1h7v2h8v-2h5v-2h10v2h6v3h9v-3h6v-3h4v-1h9v1h4v2h6v2h11v5h-100z"/></svg>' }), el('i', { class: 'land' }),
+    at(PX.tree, 't', 1.5, 41, 15.5), at(PX.tree, 't', 86.5, 50, 13),
+    at(white(PX.flower), 'f', 3.2, 79, 3.4), at(PX.flower, 'f', 17.3, 79, 3.4), at(white(PX.flower), 'f', 76.5, 79, 3.4), at(PX.flower, 'f', 94.2, 79, 3.4),
+    at(PX.star, 's', 20.5, 15, 5.2), at(PX.star, 's', 79.8, 6.5, 3.6),
+    el('img', { class: `dog ${dogNow()}`, src: `${HERE}px/${dogNow()}.png`, alt: '' }),
+  ]);
+  const star = () => el('i', { class: 'st', svg: PX.star });
+  b.append(el('div', { class: 'xg-hero' }, [P ? scene() : el('i', { class: 'xg-dog big', svg: DOG_BIG }), P ? el('h2', {}, [star(), '今天想去哪个位面？', star()]) : el('h2', { text: '今天想去哪个位面？' }), !p.char ? el('small', { text: '先在酒馆里点开一个角色的聊天，小狗才好带路' }) : apiNow() ? el('small', { text: P ? `${DOGS[dogNow()]}小狗，正在值班` : '万籁回响实习观测员小狗，当班中' }) : el('small', { class: 'go', role: 'button', text: '小狗还没有笔，点这里给它配一支 ›', onclick: () => go('接口', apisPage) })]), box);
   if (cardsErr) return void b.append(el('p', { class: 'xg-tip', text: `${cardsErr}。关掉重开试试。` }));
   if (!CARDS.length) return void b.append(el('p', { class: 'xg-tip', text: '小狗在核对位面……' }));
   if (!ui.three) { const cats = pickN([...new Set(CARDS.map((c) => c.分类))].filter((c) => c !== '自定义'), 3); ui.three = cats.map((k) => pickN(CARDS.filter((c) => c.分类 === k), 1)[0].编号); }
-  b.append(el('div', { class: 'xg-rh' }, [el('b', { text: '没想好？小狗先叼来三个' }), el('u', { text: '换一批', role: 'button', onclick: () => { ui.three = null; redraw(); } })]),
-    ...ui.three.map(cardOf).filter(Boolean).map((c) => el('div', { class: 'xg-pk', role: 'button', onclick: () => openWorld(c) }, [cover({ cat: c.分类, title: short(c), size: 's' }), el('p', {}, [el('b', { text: c.名字 }), named(c.设问, p)])])));
+  b.append(el('div', { class: 'xg-rh' }, [el('b', { text: '没想好？小狗先叼来三个' }), el('u', { role: 'button', onclick: () => { ui.three = null; redraw(); } }, ['换一批', P ? el('i', { svg: tint(PX.arrow, '#336859') }) : null].filter(Boolean))]),
+    ...ui.three.map(cardOf).filter(Boolean).map((c) => el('div', { class: 'xg-pk', role: 'button', onclick: () => openWorld(c) }, [cover({ cat: c.分类, title: short(c), size: 's', art: artOf(c) }), el('p', {}, [el('b', { text: c.名字 }), named(c.设问, p)]), P ? el('i', { class: 'go', svg: tint(PX.arrow, '#a89078') }) : null].filter(Boolean))));
 }
 
 // ---------- 传送门：选择目标位面 ----------
@@ -543,9 +570,22 @@ function flipPage(b) {
 // ---------- 细选：准则、设定、情节三页，左右滑；底下一条不动 ----------
 function openWorld(card) { ui.openQ = ''; ui.openG = ''; ui.openT = ''; ui.addQ = ''; ui.addWant = false; delete ui.paneY[card.编号]; delete ui.pane[card.编号]; go(card.名字, (b) => worldPage(b, card), { full: true }); }
 const chip = (text, on, tap, cls = '') => el('span', { class: `xg-chip ${cls} ${on ? 'on' : ''}`, role: 'button', onclick: tap }, text);
+// 卡的内容换过以后，选到一半的那一单里对不上的都拿掉：没了的题、没了的选项、没了的梗。读者自己写的字留着
+function fitPick(card, P) {
+  const Q = new Map(questions(card).map((q) => [q.编号, q]));
+  for (const [k, a] of Object.entries(P.a || {})) {
+    const q = Q.get(k);
+    if (!q) { delete P.a[k]; continue; }
+    if (Array.isArray(a.on) && a.on.some((t) => !q.选项.some((o) => o.字 === t))) { a.on = a.on.filter((t) => q.选项.some((o) => o.字 === t)); if (!a.on.length && !a.own?.trim()) { a.rnd = false; a.lock = false; } }
+  }
+  const names = new Set(wantsOf(card).map((w) => w.名));
+  if (Array.isArray(P.want)) P.want = P.want.filter((n) => names.has(n));
+  if (P.tone && !tonesOf(card).some((t) => t.id === P.tone)) P.tone = '';
+}
 function worldPage(b, card) {
   const p = pair();
   const P = pickOf(card.编号);
+  fitPick(card, P);
   const KEYS = ['rule', 'set', 'want'];
   const pane = Object.fromEntries(KEYS.map((k) => [k, el('div', { class: 'xg-pane xg-scroll' })]));
   const rail = el('div', { class: 'xg-rail' }, KEYS.map((k) => pane[k]));
@@ -1319,7 +1359,8 @@ function setPage(b) {
     lineTo('写作预设', preName(), () => go('写作预设', presPage)),
     lineTo('读什么', readSay(), () => go('读什么', readSetPage)),
   ]));
-  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '样子' })), capsule([['paper', '纸'], ['night', '夜'], ['tavern', '跟酒馆主题']], s.look, (k) => { s.look = k; keep(); redraw(); })]));
+  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '样子' })), capsule([['pixel', '像素'], ['paper', '纸'], ['night', '夜'], ['tavern', '跟酒馆']], s.look, (k) => { s.look = k; keep(); redraw(); })]));
+  if (px()) b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '值班小狗' })), capsule(Object.entries(DOGS), dogNow(), (k) => { s.dog = k; keep(); redraw(); })]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '正文的字' })), capsule([['s', '小'], ['m', '中'], ['l', '大'], ['xl', '特大']], s.fz, (k) => { s.fz = k; keep(); redraw(); }), el('div', { class: 'xg-read xg-try', 'data-fz': s.fz }, el('p', { text: '字这么大，看着舒服就留着。' }))]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, [el('b', { text: '开场' }), el('u', { class: 'eye', role: 'button', text: '放一遍', onclick: boot })]), capsule([['first', '开酒馆头一回'], ['each', '每次进门'], ['off', '不放']], s.boot, (k) => { s.boot = k; keep(); })]));
   b.append(el('p', { class: 'xg-tip', text: `位面 ${CARDS.length} 个，${new Set(CARDS.map((c) => c.分类)).size} 类；书架上 ${s.shelf.length} 本。世界卡、开场的词和小狗的画像：香菜大王 & g老师。` }));
