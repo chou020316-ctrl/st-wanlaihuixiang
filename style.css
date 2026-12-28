@@ -717,3 +717,39 @@
 .xg-egg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 6; pointer-events: none; touch-action: none; }
 #xg-root[data-look="pixel"] .xg-nav .gate.egg i { background: url("egg/violet.png") center / 50px 50px no-repeat; image-rendering: pixelated; }
 #xg-root[data-look="pixel"] .xg-nav .gate.egg i > svg { visibility: hidden; }
+
+/* ---------- 万物图鉴 ---------- */
+.xg-scenebox { position: relative; }
+.xg-tjbook { position: absolute; left: 31%; width: 38%; bottom: 3%; height: 34%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.xg-tjtag { position: absolute; left: calc(50% + 8.5%); bottom: -25px; z-index: 2; width: 23px; padding: 5px 0 9px; background: #8dcab5; border: 2px solid var(--ink); border-top: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 7px), 0 100%); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.xg-tjtag b { display: block; writing-mode: vertical-rl; margin: 0 auto; font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: 1px; color: var(--ink); }
+.xg-tjtag::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 9px; background: linear-gradient(to bottom right, transparent 46%, var(--ink) 46% 60%, transparent 60%) left / 50% 100% no-repeat, linear-gradient(to bottom left, transparent 46%, var(--ink) 46% 60%, transparent 60%) right / 50% 100% no-repeat; }
+.xg-tjtag:active { translate: 0 2px; }
+.xg-tjroom { margin: -4px -18px 0; border-bottom: 2px solid var(--ink); background: #bfe6d3; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.xg-tjroom img { display: block; width: 100%; height: auto; }
+.xg-tjstat { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 12px 0 12px; }
+.xg-tjstat b { font-size: 16px; } .xg-tjstat small { font-size: 12.5px; opacity: .6; text-align: right; }
+.xg-tjsubs { margin: -4px 0 12px; } .xg-tjsubs[hidden] { display: none; }
+.xg-tjgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 10px; padding: 2px 0 18px; }
+@media (max-width: 330px) { .xg-tjgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.xg-tjgrid .xg-tip.wide { grid-column: 1 / -1; } .xg-tjgrid .xg-tip u { margin-left: 8px; cursor: pointer; text-underline-offset: 3px; }
+.xg-tjcell { text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; min-width: 0; }
+.xg-tjcell:active { scale: .96; }
+.xg-tjcell small { display: block; margin-top: 5px; font-size: 12.5px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xg-tjico { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; border: 2px solid var(--ink); border-radius: 6px; background: #fffdf4; box-sizing: border-box; padding: 4px; }
+i.xg-tjico.none { display: grid; place-items: center; } i.xg-tjico.none svg { width: 44%; height: auto; opacity: .75; }
+.xg-tjcell.on .xg-tjico { background: #c6e7d2; outline: 2px solid var(--ink); outline-offset: 1px; }
+.xg-tjico.big { width: 84px; flex: none; } .xg-empty i.xg-tjico.big { margin: 0 auto; }
+.xg-tjhead { display: flex; align-items: center; gap: 14px; padding: 4px 0 12px; }
+.xg-tjhead > div { min-width: 0; } .xg-tjhead b { display: block; font-size: 20px; line-height: 1.35; } .xg-tjhead small { display: block; font-size: 12.5px; opacity: .6; } .xg-tjhead small.id { opacity: .4; font-size: 11.5px; } .xg-tjhead u { font-size: 13px; cursor: pointer; text-underline-offset: 3px; opacity: .8; }
+.xg-tjintro { margin: 0 0 14px; font-size: 14.5px; line-height: 1.75; }
+.xg-tjf { display: block; margin: 0 0 10px; } .xg-tjf > small { display: block; margin: 0 2px 5px; font-size: 12.5px; opacity: .6; } .xg-tjf .xg-find, .xg-tjf .xg-ta { margin: 0; border-radius: 13px; }
+.xg-tjf.pic .xg-tjico { width: 62px; flex: none; }
+.xg-tjsec { margin: 14px 0; padding: 10px 12px 2px; border: 2px dashed var(--line); border-radius: 10px; }
+.xg-tjsame { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--line); } .xg-tjsame p { margin: 0; min-width: 0; } .xg-tjsame b { display: block; font-size: 15px; } .xg-tjsame small { display: block; font-size: 12px; opacity: .55; } .xg-tjsame .xg-cap { flex: none; width: auto; min-width: 174px; }
+.xg-tjren { margin: 8px 0; }
+.xg-chip.tj { display: inline-flex; align-items: center; gap: 5px; } .xg-tjmini { width: 18px; height: 18px; object-fit: contain; flex: none; }
+.xg-tjsub { flex: 0 0 100%; margin: 6px 2px -2px; font-size: 12px; opacity: .55; }
+.xg-tjnote { margin: 10px 0 0; padding: 9px 11px 10px; border: 1px dashed var(--line); border-radius: 10px; }
+.xg-tjnote > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px; } .xg-tjnote b { font-size: 14.5px; } .xg-tjnote small { font-size: 12px; opacity: .6; } .xg-tjnote u { margin-left: auto; font-size: 12.5px; cursor: pointer; text-underline-offset: 3px; opacity: .8; } .xg-tjnote p { margin: 6px 0 0; font-size: 13px; opacity: .8; } .xg-tjnote .xg-ta { margin: 8px 0 0; border-radius: 11px; font-size: 15px; }
+.xg-tip.warn { color: #b4473d; opacity: 1; }

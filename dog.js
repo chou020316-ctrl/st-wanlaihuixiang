@@ -424,9 +424,9 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
   const people = `〔${char}〕\n${m.card || '（没有资料）'}${book.cast?.me === false ? '' : `\n\n〔${user}〕\n${m.persona || '（读者没写人设，按故事需要写得自然就好）'}`}`;
   const mems = (Array.isArray(m.mem) ? m.mem : []).filter((x) => x?.text);
   const S = {
-    位面准则: put('位面准则', '这一本', P.基本准则),
+    位面准则: [put('位面准则', '这一本', P.基本准则), P['图鉴：这个世界'] ? block('这个世界里有的，图鉴资料', P['图鉴：这个世界']) : ''].filter(Boolean).join('\n\n'),
     出场的人: put('出场的人', '出场的人', P.出场的人),
-    选定的设定: [put('选定的设定', '选定的设定', P.选定的设定), !P.交给小狗 ? '' : first ? block('交给小狗', P.交给小狗) : block('当初交给小狗的', `${P.交给小狗}\n前情记录里已经定下的，照记录来，不要改口。`)].filter(Boolean).join('\n\n'),
+    选定的设定: [put('选定的设定', '选定的设定', P.选定的设定), P['图鉴：这一趟选的'] ? block('选定设定的图鉴资料', P['图鉴：这一趟选的']) : '', !P.交给小狗 ? '' : first ? block('交给小狗', P.交给小狗) : block('当初交给小狗的', `${P.交给小狗}\n前情记录里已经定下的，照记录来，不要改口。`)].filter(Boolean).join('\n\n'),
     角色资料: wrap.has('角色资料') ? people : `【${crew ? '他们的资料' : '两个人'}】\n${own ? '这一本就在他们原来的世界里，下面写的都算数。' : '下面是他们在原来世界里的资料，拿来认人：脾气、习惯、说话的样子照它来。这一本的世界、身份、关系以上面的设定为准，原来的经历不算这一本的共同记忆。'}\n\n${people}`,
     世界书: put('世界书', own ? '这个世界的资料' : '原来世界的资料，只供认人', m.lore),
     记忆插件: mems.map((x) => (wrap.has('记忆插件') ? `〔${x.name}〕\n${String(x.text).trim()}` : block(own ? `${x.name}替这个故事记着的前情` : `${x.name}替原来的故事记着的前情，只供认人`, x.text))).join('\n\n'),
