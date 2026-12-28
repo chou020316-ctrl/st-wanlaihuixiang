@@ -314,6 +314,22 @@ function roll(card, P, p = leadNow()) {
     }
     Object.assign(ansOf(P, q), { on: all.filter((k) => on.includes(k)), dog: false, own: '', rnd: true, lock: false });
   }
+  // 卡里说了哪两样不能凑一起（第一题选了甲，第二题就不能是乙）：自己选的、上了锁的不动，只把这一回抽出来的那一样重抽
+  const mix = card.随机搭配;
+  const [qa, qb] = (mix?.题目 || []).map((id) => qs.find((q) => q.编号 === id));
+  if (qa && qb) {
+    const said = (q) => { const O = optsOf(q, p); return (P.a[q.编号]?.on || []).map((k) => O.find((o) => o.key === k)?.字).filter(Boolean); };
+    const bad = (a, b) => a.some((x) => (mix.排除[x] || []).some((y) => b.includes(y)));
+    const fresh = (q) => go2.includes(q);
+    const redraw = (q, ok) => { // 在不打架的选项里重抽一个；一个都不剩就留着原样
+      const l = optsOf(q, p).filter((o) => ok(o.字) && !o.独占);
+      if (l.length) P.a[q.编号].on = [pickN(l, 1)[0].key];
+    };
+    if (bad(said(qa), said(qb))) {
+      if (fresh(qb)) redraw(qb, (t) => !bad(said(qa), [t]));
+      else if (fresh(qa)) redraw(qa, (t) => !bad([t], said(qb)));
+    }
+  }
   return go2.map((q) => q.编号);
 }
 
