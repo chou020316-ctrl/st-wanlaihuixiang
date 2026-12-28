@@ -8,6 +8,7 @@ import * as Cast from './cast.js';
 import { PX } from './px.js';
 import * as Spine from './spine.js';
 import { FONT } from './pixelfont.js';
+import { shelfEgg } from './egg.js';
 
 const NAME = 'wanlai';
 const HERE = new URL('.', import.meta.url).href;
@@ -305,6 +306,7 @@ function skinOf(x) {
 // ---------- 壳 ----------
 // 底下三格：小狗（首页）、传送门（选择目标位面）、书架。点进去的页面从右边滑进来；传送门从门里圈开
 let root; let head; let body; let dock; let stack = [];
+let Egg = null; // 陈列架上的彩蛋：传送门连按五下（egg.js）
 const ui = { tab: 'dog', q: '', cat: '', more: {}, openQ: '', openG: '', openN: '', openT: '', toneFull: '', item: '', itemEdit: '', addQ: '', addWant: false, three: null, mull: {}, pane: {}, paneY: {}, flip: null };
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const TABS = { dog: ['', homePage], gate: ['选择目标位面', gatePage], shelf: ['书架', shelfPage] };
@@ -319,10 +321,14 @@ function mount() {
     item('shelf', PX.shelf, '书架'),
   ])]);
   root.append(el('div', { class: 'xg-sheet' }, [head, body, dock]));
+  Egg = shelfEgg({ here: HERE, body, dock, dog: dogNow, calm, title: (t) => { const b = head.querySelector('b'); if (b && ui.tab === 'gate' && stack.length === 1) b.textContent = t; } });
+  window.addEventListener('resize', () => Egg.stop());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) Egg.flat(); });
   document.body.append(root);
 }
 function show(kind = '') {
   closeMark(true); // 换页了，抽出来的书签先放回去
+  Egg?.stop(); // 彩蛋演到一半换页：书、名牌、滚动都放回原样
   const top = stack.at(-1);
   const atTab = stack.length === 1;
   if (atTab) [top.title, top.draw] = TABS[ui.tab];
@@ -381,10 +387,15 @@ function go(title, draw, { right, full } = {}) { stack.push({ title, draw, right
 function back() { if (stack.length > 1) { stack.pop(); show('pop'); } }
 function tabTo(k) { const was = ui.tab === k && stack.length === 1; ui.tab = k; stack = stack.slice(0, 1); show(was ? '' : 'fade'); }
 function enterGate() {
-  if (ui.tab === 'gate' && stack.length === 1) return void (body.lastElementChild.scrollTop = 0);
   const i = dock.querySelector('.gate i');
-  if (!calm()) i.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 640, easing: 'steps(8)' });
+  const spin = () => { if (!calm()) i.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 640, easing: 'steps(8)' }); };
+  if (ui.tab === 'gate' && stack.length === 1) { // 已经在这一页：慢慢按一下是回到最上头；一下接一下地按，第五下书会掉下来
+    if (Egg.tap(true)) spin();
+    return;
+  }
+  spin();
   ui.tab = 'gate'; stack = stack.slice(0, 1); show('gate');
+  Egg.tap(); // 进来的这一下也算一下
 }
 // 底下那一条：小狗正在写的，或者正在读的那本，在小狗和传送门这两页一直停着
 function drawDock() {
@@ -413,6 +424,7 @@ function open() {
 }
 const shut = { at: 0, key: '' };
 function close() {
+  Egg?.stop();
   if (!root || root.hidden) return;
   const p = body.now;
   if (p) (p.of.y ||= {})[p.tab] = p.scrollTop;

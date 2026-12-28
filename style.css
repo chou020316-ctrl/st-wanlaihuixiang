@@ -713,3 +713,7 @@
 #xg-root[data-look="pixel"] .xg-mull .hd b { font-weight: 800; }
 #xg-root[data-look="pixel"] .xg-mull .hd small { opacity: 1; color: var(--tan); }
 #xg-root[data-look="pixel"] .xg-mull .bd > u { opacity: 1; color: var(--leaf); font-weight: 700; }
+/* 陈列架彩蛋（egg.js）：盖在这一页上的一层画；书堆着的时候底下的传送门变紫 */
+.xg-egg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 6; pointer-events: none; touch-action: none; }
+#xg-root[data-look="pixel"] .xg-nav .gate.egg i { background: url("egg/violet.png") center / 50px 50px no-repeat; image-rendering: pixelated; }
+#xg-root[data-look="pixel"] .xg-nav .gate.egg i > svg { visibility: hidden; }
