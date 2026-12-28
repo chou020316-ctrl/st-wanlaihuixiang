@@ -721,10 +721,11 @@
 /* ---------- 万物图鉴 ---------- */
 .xg-scenebox { position: relative; }
 .xg-tjbook { position: absolute; left: 31%; width: 38%; bottom: 3%; height: 34%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.xg-tjtag { position: absolute; left: calc(50% + 8.5%); bottom: -25px; z-index: 2; width: 23px; padding: 5px 0 9px; background: #8dcab5; border: 2px solid var(--ink); border-top: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 7px), 0 100%); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.xg-tjtag b { display: block; writing-mode: vertical-rl; margin: 0 auto; font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: 1px; color: var(--ink); }
-.xg-tjtag::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 9px; background: linear-gradient(to bottom right, transparent 46%, var(--ink) 46% 60%, transparent 60%) left / 50% 100% no-repeat, linear-gradient(to bottom left, transparent 46%, var(--ink) 46% 60%, transparent 60%) right / 50% 100% no-repeat; }
+.xg-tjtag { position: absolute; right: 7%; top: -2px; z-index: 2; width: 28px; padding: 8px 0 13px; background: #8dcab5; border: 2px solid var(--ink); border-top: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 9px), 0 100%); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.xg-tjtag b { display: block; writing-mode: vertical-rl; margin: 0 auto; font-size: 13px; font-weight: 700; line-height: 1; letter-spacing: 2px; color: var(--ink); }
+.xg-tjtag::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 11px; background: linear-gradient(to bottom right, transparent 44%, var(--ink) 44% 58%, transparent 58%) left / 50% 100% no-repeat, linear-gradient(to bottom left, transparent 44%, var(--ink) 44% 58%, transparent 58%) right / 50% 100% no-repeat; }
 .xg-tjtag:active { translate: 0 2px; }
+.xg-tjtag::before { content: ''; position: absolute; inset: -6px -10px -8px; } /* 手指好点一些 */
 .xg-tjroom { margin: -4px -18px 0; border-bottom: 2px solid var(--ink); background: #bfe6d3; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .xg-tjroom img { display: block; width: 100%; height: auto; }
 .xg-tjstat { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 12px 0 12px; }

@@ -628,7 +628,7 @@ function homePage(b) {
     el('i', { class: 'hill', svg: '<svg viewBox="0 0 100 10" preserveAspectRatio="none" shape-rendering="crispEdges"><path fill="#b1dabe" d="M0 4h6v-1h9v1h7v2h8v-2h5v-2h10v2h6v3h9v-3h6v-3h4v-1h9v1h4v2h6v2h11v5h-100z"/></svg>' }), el('i', { class: 'land' }),
     at(PX.tree, 't', 1.5, 41, 15.5), at(PX.tree, 't', 86.5, 50, 13),
     at(white(PX.flower), 'f', 3.2, 79, 3.4), at(PX.flower, 'f', 17.3, 79, 3.4), at(white(PX.flower), 'f', 76.5, 79, 3.4), at(PX.flower, 'f', 94.2, 79, 3.4),
-    at(PX.star, 's', 20.5, 15, 5.2), at(PX.star, 's', 79.8, 6.5, 3.6),
+    at(PX.star, 's', 20.5, 15, 5.2), at(PX.star, 's', 71.5, 6.5, 3.6),
     el('img', { class: `dog ${dogNow()}`, src: `${HERE}px/${dogNow()}.png`, alt: '' }),
     el('span', { class: `xg-tjbook ${dogNow()}`, role: 'button', ariaLabel: '万物图鉴', onclick: openCodex }),
   ]);
