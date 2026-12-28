@@ -2389,7 +2389,7 @@ async function keepLib(before) { // 存一回；没人用了的图片文件顺�
 const tjIcon = (e, cls = '') => { const src = Codex.picOf(LIB, e); return src ? el('img', { class: `xg-tjico ${cls}`, src, alt: '', loading: 'lazy', onerror: (ev) => { ev.target.replaceWith(el('i', { class: `xg-tjico none ${cls}`, svg: TJ_MARK })); } }) : el('i', { class: `xg-tjico none ${cls}`, svg: TJ_MARK }); };
 const tjHits = () => {
   const q = tjUi.q.trim().toLowerCase();
-  return LIB.条目.filter((e) => (!tjUi.cat || e.分类 === tjUi.cat) && (!tjUi.sub || e.子类 === tjUi.sub) && (!q || [e.名字, e.编号, e.简介, e.分类, e.子类, ...e.小节.map((x) => x.名)].some((t) => String(t || '').toLowerCase().includes(q))));
+  return LIB.条目.filter((e) => (!tjUi.cat || e.分类 === tjUi.cat) && (!tjUi.sub || e.子类 === tjUi.sub) && (!q || [e.名字, e.编号, e.简介, e.分类, e.子类, ...e.小节.flatMap((x) => [x.名, x.文])].some((t) => String(t || '').toLowerCase().includes(q))));
 };
 function openCodex() { loadLib(); go('万物图鉴', (b) => codexPage(b), { right: el('span', { class: 'xg-gear', svg: PX.gear, role: 'button', ariaLabel: '管理图鉴', onclick: () => go('管理图鉴', managePage) }) }); }
 // tap：点一条干什么。不给就是翻开看；开书页「再加一条」的时候是挑中它
@@ -2407,7 +2407,7 @@ function codexPage(b, tap) {
     tap ? null : el('div', { class: 'xg-acts' }, [el('span', { class: 'xg-btn', role: 'button', text: '导入一包', onclick: () => pickPack() }), el('span', { class: 'xg-btn line', role: 'button', text: '新写一条', onclick: () => editEntry('') })]));
   const cats = Codex.catsOf(LIB);
   if (tjUi.cat && !cats.some((c) => c.名 === tjUi.cat)) { tjUi.cat = ''; tjUi.sub = ''; }
-  const find = el('input', { class: 'xg-find', type: 'search', placeholder: '搜名字、简介、小节', value: tjUi.q, enterKeyHint: 'search' });
+  const find = el('input', { class: 'xg-find', type: 'search', placeholder: '搜名字、简介、小节里的字', value: tjUi.q, enterKeyHint: 'search' });
   const catRow = el('div', { class: 'xg-cats' });
   const subRow = el('div', { class: 'xg-chips xg-tjsubs' });
   const grid = el('div', { class: 'xg-tjgrid' });
