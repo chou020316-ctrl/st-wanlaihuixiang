@@ -29,16 +29,14 @@ function el(tag, props = {}, kids = []) {
   for (const c of [kids].flat(9)) if (c != null && c !== false) n.append(c);
   return n;
 }
-const DOG = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="1.36" d="M5.24 7.65C4.8 9.4 4.05 12.45 2.36 12.45C.35 12.45.55 9.85 1.85 7.66C3.04 5.65 4.53 4 5.83 4.84C7.96 2.89 12.14 2.9 14.1 4.73C15.61 3.7 17.34 6 18.28 7.78C20.35 11.9 18.1 13.53 16.2 11.85C15.38 11.1 14.98 9.02 14.76 7.65M3.74 11.87C3.13 15.43 5.73 16.63 10 16.63C14.27 16.63 16.87 15.43 16.2 11.85"/><path stroke-width="1.65" d="M7 10.36V10.92M13 10.36V10.92"/><path fill="currentColor" stroke="none" d="M8.85 11.49C8.85 10.64 11.15 10.64 11.15 11.49C11.15 12 10.43 12.54 10 12.54S8.85 12 8.85 11.49Z"/><path stroke-width=".93" d="M8.47 13.04Q9.32 13.83 10 12.15Q10.68 13.83 11.53 13.04"/></svg>';
 const DOG_BIG = '<svg viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="3.1"><path d="M33 31C29 40 22 55 13 55C3 55 1 45 7 36C13 27 28 14 34 20C46 8 71 7 84 19C90 13 104 23 112 34C122 49 109 61 98 51C92 46 89 38 87 30"/><path d="M22 50C18 65 35 70 59 70C83 70 103 65 98 51"/></g><g stroke="none" fill="currentColor"><ellipse cx="44" cy="46" rx="2.55" ry="3.7"/><ellipse cx="75" cy="46" rx="2.55" ry="3.7"/><path d="M55.7 48C55.7 45.6 63.3 45.6 63.3 48C63.3 49.6 60.8 51.6 59.5 51.6S55.7 49.6 55.7 48Z"/></g><path stroke-width="2.25" d="M59.5 50.5C59.5 55.2 53.5 57 51.5 53M59.5 50.5C59.5 55.2 65.5 57 67.5 53"/><path stroke-width="1.65" d="M32 52L34.5 49.6M36 52.5L38.3 50.3M80.7 52.5L83 50.3M84.5 52L87 49.6"/></svg>';
 const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-const BOOKS = svg('<path d="M4.5 5h3.8v14H4.5zM10 5h3.8v14H10zM15.3 6.1l3.5-.9 3.1 12.9-3.5.9z"/>');
 const LOCK = svg('<rect x="5.5" y="11" width="13" height="9" rx="2.2" fill="currentColor"/><path d="M8.4 11V8a3.6 3.6 0 0 1 7.2 0v3"/>');
 const UNLOCK = svg('<rect x="5.5" y="11" width="13" height="9" rx="2.2"/><path d="M8.4 11V7.6a3.6 3.6 0 0 1 7-1.2"/>');
 const DOWN = svg('<path d="M6 9.5l6 6 6-6"/>');
 const NEXT = svg('<path d="M9.5 6l6 6-6 6"/>');
 const NIB = svg('<g transform="rotate(42 12 12)"><path d="M8.7 2.6h6.6M9.2 2.6L7.4 11.6C8.6 13.9 10.700 17.500 12 21.400C13.300 17.500 15.400 13.900 16.600 11.600L14.800 2.600M12 21V13.300"/><circle cx="12" cy="11.800" r="1.500"/></g>');
-const dog = () => (conf().look === 'pixel' ? el('i', { class: 'xg-dog pxp', svg: PX.paw }) : el('i', { class: 'xg-dog', svg: DOG })); // 像素那一套里，字前头的小狗头换成爪印
+const dog = () => el('i', { class: 'xg-dog pxp', svg: PX.paw }); // 像素那一套里，字前头的小狗头换成爪印
 const say = (kind, text) => { try { window.toastr?.[kind]?.(text, '万籁回响'); } catch { /* 没有提示框就算了 */ } };
 const ask = async (title, lines = []) => {
   const P = ctx().Popup;
@@ -46,9 +44,10 @@ const ask = async (title, lines = []) => {
   return window.confirm([title, ...lines].join('\n'));
 };
 // 跟着字长高。量高度时框会先缩一下，页面靠底的时候会被带着跳，所以量完把位置放回去
+// 框有边的，边也算进高度里，不然最底下一两格字被压住。
 // 字多了不再一直长：最高到看得见的地方的一小半（键盘弹起来会更矮），再多就在框里上下滑
 const tallest = () => Math.max(150, Math.round((window.visualViewport?.height || window.innerHeight) * 0.46));
-const grow = (t) => { const s = t.closest('.xg-scroll'); const y = s?.scrollTop; const at = t.scrollTop; t.style.height = 'auto'; const need = t.scrollHeight + 2; const cap = tallest(); t.style.height = `${Math.max(42, Math.min(need, cap))}px`; t.style.overflowY = need > cap ? 'auto' : 'hidden'; t.scrollTop = at; if (s && s.scrollTop !== y) s.scrollTop = y; };
+const grow = (t) => { const s = t.closest('.xg-scroll'); const y = s?.scrollTop; const at = t.scrollTop; t.style.height = 'auto'; const need = t.scrollHeight + Math.max(2, t.offsetHeight - t.clientHeight); const cap = tallest(); t.style.height = `${Math.max(42, Math.min(need, cap))}px`; t.style.overflowY = need > cap ? 'auto' : 'hidden'; t.scrollTop = at; if (s && s.scrollTop !== y) s.scrollTop = y; };
 window.visualViewport?.addEventListener('resize', () => { const t = document.activeElement; if (t?.classList?.contains('xg-ta')) grow(t); });
 function area(value, placeholder, on, cls = '') {
   const t = el('textarea', { class: `xg-ta ${cls}`, rows: 1, placeholder, value: value || '' });
@@ -114,11 +113,12 @@ function capsule(items, cur, pick) {
 
 // ---------- 存着的东西 ----------
 // 小东西（选到一半的题、自己加的题、书架目录）放酒馆设置里；每本书的正文单独存成一个文件，设置文件不会被撑大
-const DEF = { v: 2, look: 'pixel', dog: 'west', picks: {}, mine: {}, rules: {}, line: '', casts: {}, by: 'char', shelf: [], recent: '', since: 0, apis: [], api: '', pres: [], pre: '', boot: 'first', tag: 'story-record', lock: { on: true, text: '' }, radio: '', read: { chat: 'auto', lore: true, pick: {} }, fz: 'm', min: 4000, max: 6000, log: { books: 0, chapters: 0, worlds: {}, cats: {} } };
+const DEF = { v: 2, dog: 'west', picks: {}, mine: {}, rules: {}, line: '', casts: {}, by: 'char', shelf: [], recent: '', since: 0, apis: [], api: '', pres: [], pre: '', boot: 'first', tag: 'story-record', lock: { on: true, text: '' }, radio: '', read: { chat: 'auto', lore: true, pick: {} }, fz: 'm', min: 4000, max: 6000, log: { books: 0, chapters: 0, worlds: {}, cats: {} } };
 function conf() {
   const s = ctx().extensionSettings;
   if (!s[NAME] || typeof s[NAME] !== 'object') s[NAME] = {};
-  if (s[NAME].v === 1) { s[NAME].v = 2; if (s[NAME].look === 'paper') s[NAME].look = 'pixel'; } // 0.6.0 起默认是像素那一套；以前自己挑过夜、跟酒馆主题的不动
+  if (s[NAME].v === 1) s[NAME].v = 2;
+  delete s[NAME].look; // 0.10.0 起只有像素这一套，以前挑的纸、夜、跟酒馆不留了
   for (const [k, v] of Object.entries(DEF)) if (s[NAME][k] === undefined) s[NAME][k] = structuredClone(v);
   return s[NAME];
 }
@@ -146,14 +146,11 @@ async function loadTones() { try { const r = await fetch(`${HERE}cards/styles.js
 const toneOf = (id) => (id ? TONES.find((t) => t.id === id) : null) || null;
 const tonesOf = (card) => Dog.fitTones(card?.适配文风, TONES);
 const okCard = (c) => c && c.格式 === '小狗世界卡 1' && c.编号 && c.名字 && Array.isArray(c.问题);
-const BIG = new Map(); // 有大封面的：像素书封 → 大封面在哪儿（build_paper.py 转的，.paper.webp 是原大小，.small.webp 是小图）
 async function loadCards() {
   try {
     const [r] = await Promise.all([fetch(`${HERE}cards/set1.json`), loadTones()]);
     if (!r.ok) throw new Error(String(r.status));
     CARDS = ((await r.json()).卡 || []).filter(okCard);
-    BIG.clear();
-    CARDS.forEach((c) => { if (c.大封面 && artOf(c)) BIG.set(artOf(c), `${HERE}cards/art/${c.编号}`); });
     cardsErr = CARDS.length ? '' : '世界卡是空的';
   } catch (e) { cardsErr = `世界卡没读到（${e.message}）`; }
 }
@@ -277,12 +274,9 @@ function roll(card, P, p = leadNow()) {
 // ---------- 布面书 ----------
 // 一类位面一个布色；左上贴一张竖排的题签
 const CLOTH = { 奇幻异闻: '#3f4f49', 身份设定: '#7b4a55', 时空异常: '#3f5470', 特殊关系: '#83603a', 现代世界: '#5e6874', 古代世界: '#87382f', 幻想世界: '#54497a', 原作穿越: '#5c6e45', 原世界番外: '#a3803c', 自定义: '#6d655f' };
-const clothOf = (cat) => CLOTH[cat] || '#6d655f';
 const short = (c) => String(c?.名字 || '').replace(/\s*AU$/, '');
-const FS = { s: [12, 9.5, 8], m: [20, 20, 17], xl: [36, 36, 30], desk: [22, 22, 17] }; // 题签上的字：三个字以内、四个字、更长
-// 像素那一套：有插画的卡用 g老师画的书封，没有的用同一个书壳配一颗星，按分类换底色。摆出来的是加了质感的那一份
-const px = () => conf().look === 'pixel';
-const DOGS = { west: '西高地', cocker: '美卡', long: '腊肠' };
+// 有插画的卡用 g老师画的书封，没有的用同一个书壳配一颗星，按分类换底色。摆出来的是加了质感的那一份
+const DOGS = { west: '西高地', cocker: '美卡' }; // 腊肠 0.10.0 起不值班了，以前挑它的换回西高地
 const dogNow = () => (DOGS[conf().dog] ? conf().dog : 'west');
 const PASTEL = { 奇幻异闻: '#cdebd8', 身份设定: '#ffcfc7', 时空异常: '#c6dfea', 特殊关系: '#ffdb96', 现代世界: '#d9e3ea', 古代世界: '#f6c9b4', 幻想世界: '#e2d0f2', 原作穿越: '#e7dcbe', 原世界番外: '#fbe7a1', 自定义: '#fffef5' };
 const tint = (s, c) => s.replaceAll('#47312d', c);
@@ -296,27 +290,16 @@ const bookArt = (x) => artOf(cardOf(x.world) || { 插画: OLDART[x.world] });
 function cover({ cat, title, ask: q, note, size = '', tap, label, art }) {
   const hit = tap ? { role: 'button', ariaLabel: label || title, onclick: tap } : {};
   const under = () => [q ? el('p', { text: q }) : null, note ? el('small', { text: note }) : null].filter(Boolean);
-  if (px()) { // 只摆书封，书名不印在封面上，写在旁边；随便翻翻那一页的大张是一张像素卡片：书封、书名、设问
-    const pic = el('img', { src: art ? thick(art) : pxBook(cat), alt: '', onerror: () => { if (art && pic.src !== art) pic.src = art; } });
-    if (size !== 'xl') return el('div', { class: `xg-cv px ${size}`, ...hit }, pic);
-    return el('div', { class: `xg-cv px ${size}`, ...hit }, [el('span', { class: 'pic' }, pic), title ? el('b', { text: title }) : null, ...under()].filter(Boolean));
-  }
-  const cloth = () => {
-    const fs = FS[size]?.[title.length <= 3 ? 0 : title.length === 4 ? 1 : 2];
-    return el('div', { class: `xg-cv ${size}`, style: `--c:${clothOf(cat)};${fs ? `--fs:${fs}px` : ''}`, ...hit }, [el('b', { text: title }), ...under()]);
-  };
-  // g老师给纸主题画的大封面：整张摆，书名画里就有，设问写在底下，不叠在画上。没有的位面还是布面
-  const big = art && BIG.get(art);
-  if (!big) return cloth();
-  const node = el('div', { class: `xg-cv art ${size}`, ...hit });
-  node.append(el('img', { src: `${big}.${size === 'm' || size === 'xl' ? 'paper' : 'small'}.webp`, alt: '', onerror: () => node.replaceWith(cloth()) }), ...under());
-  return node;
+  // 只摆书封，书名不印在封面上，写在旁边；随便翻翻那一页的大张是一张像素卡片：书封、书名、设问
+  const pic = el('img', { src: art ? thick(art) : pxBook(cat), alt: '', onerror: () => { if (art && pic.src !== art) pic.src = art; } });
+  if (size !== 'xl') return el('div', { class: `xg-cv px ${size}`, ...hit }, pic);
+  return el('div', { class: `xg-cv px ${size}`, ...hit }, [el('span', { class: 'pic' }, pic), title ? el('b', { text: title }) : null, ...under()].filter(Boolean));
 }
 // 这本书、这个位面自己的颜色：像素书皮、箍、布面。卡里带着（build_cards.py 照书封取的），没有的照分类来
 function skinOf(x) {
   const own = cardOf(x.world)?.色 || [];
   const cat = catOf(x);
-  return { pastel: own[0] || PASTEL[cat] || '#fffef5', band: own[1] || BAND[cat] || '#d7c4a9', cloth: own[2] || clothOf(cat) };
+  return { pastel: own[0] || PASTEL[cat] || '#fffef5', band: own[1] || BAND[cat] || '#d7c4a9' };
 }
 
 // ---------- 壳 ----------
@@ -325,24 +308,15 @@ let root; let head; let body; let dock; let stack = [];
 const ui = { tab: 'dog', q: '', cat: '', more: {}, openQ: '', openG: '', openN: '', openT: '', toneFull: '', item: '', itemEdit: '', addQ: '', addWant: false, three: null, mull: {}, pane: {}, paneY: {}, flip: null };
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const TABS = { dog: ['', homePage], gate: ['选择目标位面', gatePage], shelf: ['书架', shelfPage] };
-// 传送门：门框是十类位面的十种布色，里面一个漩涡
-function portal() {
-  const at = (r, a) => `${(36 + r * Math.cos(a)).toFixed(2)} ${(36 + r * Math.sin(a)).toFixed(2)}`;
-  const cols = Object.values(CLOTH);
-  const step = (Math.PI * 2) / cols.length;
-  const rim = cols.map((c, i) => `<path stroke="${c}" d="M${at(33, i * step + 0.05)}A33 33 0 0 1 ${at(33, (i + 1) * step - 0.05)}"/>`).join('');
-  const arm = (o) => `<path d="${Array.from({ length: 25 }, (_, k) => `${k ? 'L' : 'M'}${at(3.5 + 19 * (k / 24), o + (k / 24) * 3.7)}`).join('')}"/>`;
-  return `<svg viewBox="0 0 72 72" fill="none"><g class="rim" stroke-width="5">${rim}</g><circle cx="36" cy="36" r="27.5" fill="var(--pill)"/><g class="swirl" stroke="var(--pill-ink)" stroke-width="2.1" stroke-linecap="round">${[0, 1, 2].map((i) => arm((i * Math.PI * 2) / 3)).join('')}</g></svg>`;
-}
 function mount() {
   root = el('div', { id: 'xg-root', hidden: true });
   head = el('div', { class: 'xg-bar' });
   body = el('div', { class: 'xg-body' });
   const item = (k, icon, text) => el('span', { class: 'it', role: 'button', 'data-k': k, onclick: () => tabTo(k) }, [el('i', { svg: icon }), el('small', { text })]);
   dock = el('div', { class: 'xg-dock' }, [el('div', { class: 'xg-minibox' }), el('div', { class: 'xg-nav' }, [
-    item('dog', DOG, '小狗'),
-    el('span', { class: 'it gate', role: 'button', 'data-k': 'gate', ariaLabel: '选择目标位面', onclick: enterGate }, [el('i', { svg: portal() }), el('small', { text: '选择目标位面' })]),
-    item('shelf', BOOKS, '书架'),
+    item('dog', PX.paw, '小狗'),
+    el('span', { class: 'it gate', role: 'button', 'data-k': 'gate', ariaLabel: '选择目标位面', onclick: enterGate }, [el('i', { svg: `${PX.gate}<b class="s1">${PX.star}</b><b class="s2">${PX.star}</b>` }), el('small', { text: '选择目标位面' })]),
+    item('shelf', PX.shelf, '书架'),
   ])]);
   root.append(el('div', { class: 'xg-sheet' }, [head, body, dock]));
   document.body.append(root);
@@ -353,14 +327,14 @@ function show(kind = '') {
   const atTab = stack.length === 1;
   if (atTab) [top.title, top.draw] = TABS[ui.tab];
   const p = pair();
-  root.dataset.look = conf().look;
+  root.dataset.look = 'pixel';
   head.replaceChildren(...[
-    atTab ? (ui.tab === 'dog' ? (px() && p.char ? el('span', { class: 'xg-who' }, [el('i', { svg: PX.paw }), el('em', { text: p.char }), el('i', { class: 'h', svg: PX.heart }), el('em', { text: p.user })]) : el('span', { class: 'xg-who', text: p.char ? `${p.char} × ${p.user}` : '还没打开角色' })) : null) : el('span', { class: 'xg-bk', text: '‹', role: 'button', ariaLabel: '返回', onclick: back }),
+    atTab ? (ui.tab === 'dog' ? (p.char ? el('span', { class: 'xg-who' }, [el('i', { svg: PX.paw }), el('em', { text: p.char }), el('i', { class: 'h', svg: PX.heart }), el('em', { text: p.user })]) : el('span', { class: 'xg-who', text: p.char ? `${p.char} × ${p.user}` : '还没打开角色' })) : null) : el('span', { class: 'xg-bk', text: '‹', role: 'button', ariaLabel: '返回', onclick: back }),
     el('b', { text: top.title }),
     ...[top.right].flat(),
     atTab ? updBtn() : null,
-    atTab ? el('span', { class: 'xg-gear', ...(px() ? { svg: PX.gear } : { text: '⚙' }), role: 'button', ariaLabel: '小狗的工位', onclick: () => go('小狗的工位', setPage) }) : null,
-    el('span', { class: 'xg-x', ...(px() ? { svg: PX.x } : { text: '✕' }), role: 'button', ariaLabel: '关上', onclick: close }),
+    atTab ? el('span', { class: 'xg-gear', svg: PX.gear, role: 'button', ariaLabel: '小狗的工位', onclick: () => go('小狗的工位', setPage) }) : null,
+    el('span', { class: 'xg-x', svg: PX.x, role: 'button', ariaLabel: '关上', onclick: close }),
   ].filter(Boolean));
   dock.hidden = !atTab;
   if (atTab) drawDock();
@@ -387,7 +361,7 @@ function show(kind = '') {
     const r = body.getBoundingClientRect();
     const at = `${g.left + g.width / 2 - r.left}px ${g.top + g.height / 2 - r.top}px`;
     const far = Math.hypot(r.width, r.height) + 80;
-    const cols = px() ? ['#336859', '#ffda72', '#8dcab5', '#fffffa', '#336859', '#ffda72', '#8dcab5', '#fffffa', '#c6e7d2', '#ffad9a'] : Object.values(CLOTH);
+    const cols = ['#336859', '#ffda72', '#8dcab5', '#fffffa', '#336859', '#ffda72', '#8dcab5', '#fffffa', '#c6e7d2', '#ffad9a'];
     const rim = el('div', { class: 'xg-rim', style: `background:conic-gradient(from 0deg at ${at},${[...cols, ...cols, ...cols].map((c, i) => `${c} ${i * 12}deg ${(i + 1) * 12}deg`).join(',')})` });
     body.insertBefore(rim, page);
     const grow1 = (n, more) => run(n, { clipPath: `circle(${30 + more}px at ${at})` }, { clipPath: `circle(${far + more}px at ${at})` }, 560, 'cubic-bezier(.5,.05,.35,1)');
@@ -409,19 +383,17 @@ function tabTo(k) { const was = ui.tab === k && stack.length === 1; ui.tab = k; 
 function enterGate() {
   if (ui.tab === 'gate' && stack.length === 1) return void (body.lastElementChild.scrollTop = 0);
   const i = dock.querySelector('.gate i');
-  if (!calm() && px()) i.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 640, easing: 'steps(8)' });
-  else if (!calm()) { i.querySelector('.swirl').animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-400deg)' }], { duration: 760, easing: 'cubic-bezier(.3,.1,.2,1)' }); i.querySelector('.rim').animate([{ transform: 'rotate(0)' }, { transform: 'rotate(72deg)' }], { duration: 760, easing: 'cubic-bezier(.3,.1,.2,1)' }); }
+  if (!calm()) i.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 640, easing: 'steps(8)' });
   ui.tab = 'gate'; stack = stack.slice(0, 1); show('gate');
 }
 // 底下那一条：小狗正在写的，或者正在读的那本，在小狗和传送门这两页一直停着
 function drawDock() {
   const s = conf();
-  if (dock.look !== px()) { dock.look = px(); const set = (k, v) => { dock.querySelector(`.it[data-k="${k}"] i`).innerHTML = v; }; set('dog', px() ? PX.paw : DOG); set('gate', px() ? `${PX.gate}<b class="s1">${PX.star}</b><b class="s2">${PX.star}</b>` : portal()); set('shelf', px() ? PX.shelf : BOOKS); } // 换了样子，三格的图标跟着换
   dock.querySelectorAll('.it').forEach((x) => x.classList.toggle('on', x.dataset.k === ui.tab));
-  if (px() && !root.style.getPropertyValue('--wood')) { root.style.setProperty('--wood', `url(${Spine.wood('board')})`); root.style.setProperty('--wall', `url(${Spine.wood('wall')})`); }
-  dock.classList.toggle('wood', px() && ui.tab === 'gate'); // 陈列架那一页：底下那一条浮在架子上
+  if (!root.style.getPropertyValue('--wood')) { root.style.setProperty('--wood', `url(${Spine.wood('board')})`); root.style.setProperty('--wall', `url(${Spine.wood('wall')})`); }
+  dock.classList.toggle('wood', ui.tab === 'gate'); // 陈列架那一页：底下那一条浮在架子上
   const x = job?.x || (ui.tab === 'shelf' ? null : s.shelf.find((b) => b.id === s.recent));
-  dock.querySelector('.xg-minibox').replaceChildren(...(x ? [el('div', { class: 'xg-mini', role: 'button', onclick: () => { if (job?.x === x) x.read = { c: job.no, y: x.read?.c === job.no ? x.read.y : 0 }; openBook(x); } }, [cover({ cat: catOf(x), title: '', size: 'tiny', art: bookArt(x) }), el('p', {}, [el('b', { text: x.title }), el('small', { text: writingOn(x) ? nowSay(job) : howFar(x) })]), el('u', {}, [writingOn(x) ? '去看看' : x.n ? '接着读' : '翻开', px() ? el('i', { svg: tint(PX.arrow, '#336859') }) : null].filter(Boolean))])] : []));
+  dock.querySelector('.xg-minibox').replaceChildren(...(x ? [el('div', { class: 'xg-mini', role: 'button', onclick: () => { if (job?.x === x) x.read = { c: job.no, y: x.read?.c === job.no ? x.read.y : 0 }; openBook(x); } }, [cover({ cat: catOf(x), title: '', size: 'tiny', art: bookArt(x) }), el('p', {}, [el('b', { text: x.title }), el('small', { text: writingOn(x) ? nowSay(job) : howFar(x) })]), el('u', {}, [writingOn(x) ? '去看看' : x.n ? '接着读' : '翻开', el('i', { svg: tint(PX.arrow, '#336859') })])])] : []));
 }
 function dockLive() { const t = !root.hidden && stack.length === 1 && dock.querySelector('.xg-mini small'); if (t && job) t.textContent = nowSay(job); }
 function open() {
@@ -590,9 +562,8 @@ function homePage(b) {
     const P = { a: {}, more: '', want: [], wantOwn: [], say: s.line.trim(), no: '', mode: 'one', view: '', tone: '' };
     setOut(card, P, () => { s.line = ''; });
   };
-  const P = px();
-  const box = el('div', { class: 'xg-askbox' }, [area(s.line, P ? '写一句就行，剩下的小狗安排……' : '写一句就行，剩下的小狗安排', (v) => { s.line = v; keep(); }, 'bare'), P ? el('span', { class: 'xg-hearts', ariaHidden: 'true' }, [0, 1, 2].map(() => el('i', { svg: PX.heart }))) : null, el('span', { class: 'xg-btn', role: 'button', onclick: go1 }, [P ? el('i', { class: 'xg-paw', svg: PX.paw }) : dog(), '带路'])].filter(Boolean));
-  // 像素那一套的首页顶上是一小片风景：云、远山、两棵树、几朵花，值班的小狗趴在书上
+  const box = el('div', { class: 'xg-askbox' }, [area(s.line, '写一句就行，剩下的小狗安排……', (v) => { s.line = v; keep(); }, 'bare'), el('span', { class: 'xg-hearts', ariaHidden: 'true' }, [0, 1, 2].map(() => el('i', { svg: PX.heart }))), el('span', { class: 'xg-btn', role: 'button', onclick: go1 }, [el('i', { class: 'xg-paw', svg: PX.paw }), '带路'])]);
+  // 首页顶上是一小片风景：云、远山、两棵树、几朵花，值班的小狗趴在书上
   const at = (svg, cls, l, t, w) => el('i', { class: cls, svg, style: `left:${l}%;top:${t}%;width:${w}%` });
   const white = (f) => f.replaceAll('#ffad9a', '#fffffa');
   const scene = () => el('div', { class: 'xg-scene', ariaHidden: 'true' }, [
@@ -604,14 +575,14 @@ function homePage(b) {
     el('img', { class: `dog ${dogNow()}`, src: `${HERE}px/${dogNow()}.png`, alt: '' }),
   ]);
   const star = () => el('i', { class: 'st', svg: PX.star });
-  b.append(el('div', { class: 'xg-hero' }, [P ? scene() : el('img', { class: `xg-toon ${dogNow()}`, src: `${HERE}toon/${dogNow()}.png`, alt: '' }), P ? el('h2', {}, [star(), '今天想去哪个位面？', star()]) : el('h2', { text: '今天想去哪个位面？' }), !p.char ? el('small', { text: '先在酒馆里点开一个角色的聊天，小狗才好带路' }) : apiNow() ? el('small', { text: `${DOGS[dogNow()]}小狗，正在值班` }) : el('small', { class: 'go', role: 'button', text: '小狗还没有笔，点这里给它配一支 ›', onclick: () => go('接口', apisPage) })]), box);
+  b.append(el('div', { class: 'xg-hero' }, [scene(), el('h2', {}, [star(), '今天想去哪个位面？', star()]), !p.char ? el('small', { text: '先在酒馆里点开一个角色的聊天，小狗才好带路' }) : apiNow() ? el('small', { text: `${DOGS[dogNow()]}小狗，正在值班` }) : el('small', { class: 'go', role: 'button', text: '小狗还没有笔，点这里给它配一支 ›', onclick: () => go('接口', apisPage) })]), box);
   if (cardsErr) return void b.append(el('p', { class: 'xg-tip', text: `${cardsErr}。关掉重开试试。` }));
   if (!CARDS.length) return void b.append(el('p', { class: 'xg-tip', text: '小狗在核对位面……' }));
   const few = worlds().length <= 3; // 位面还没几个的时候全摆出来，不用抽
   if (few || !ui.three) ui.three = few ? worlds().map((c) => c.编号) : three();
   if (!ui.three.length) return;
-  b.append(el('div', { class: 'xg-rh' }, [el('b', { text: few ? '现在能去的位面' : '没想好？小狗先叼来三个' }), few ? null : el('u', { role: 'button', onclick: () => { ui.three = null; redraw(); } }, ['换一批', P ? el('i', { svg: tint(PX.arrow, '#336859') }) : null].filter(Boolean))].filter(Boolean)),
-    ...ui.three.map(cardOf).filter(Boolean).map((c) => el('div', { class: 'xg-pk', role: 'button', onclick: () => openWorld(c) }, [cover({ cat: c.分类, title: short(c), size: 's', art: artOf(c) }), el('p', {}, [el('b', { text: c.名字 }), named(c.设问, p)]), P ? el('i', { class: 'go', svg: tint(PX.arrow, '#a89078') }) : null].filter(Boolean))));
+  b.append(el('div', { class: 'xg-rh' }, [el('b', { text: few ? '现在能去的位面' : '没想好？小狗先叼来三个' }), few ? null : el('u', { role: 'button', onclick: () => { ui.three = null; redraw(); } }, ['换一批', el('i', { svg: tint(PX.arrow, '#336859') })])].filter(Boolean)),
+    ...ui.three.map(cardOf).filter(Boolean).map((c) => el('div', { class: 'xg-pk', role: 'button', onclick: () => openWorld(c) }, [cover({ cat: c.分类, title: short(c), size: 's', art: artOf(c) }), el('p', {}, [el('b', { text: c.名字 }), named(c.设问, p)]), el('i', { class: 'go', svg: tint(PX.arrow, '#a89078') })])));
 }
 
 // ---------- 传送门：选择目标位面 ----------
@@ -649,34 +620,7 @@ function press(node, tap, long) {
   node.addEventListener('contextmenu', (e) => e.preventDefault());
   node.addEventListener('click', () => { if (done) done = false; else tap(); });
 }
-// 纸、夜、跟酒馆的位面墙，跟工作台的角色卡一个摆法：两列错开的大封面。点一下，那句设问从底下浮上来；长按进去，浮着的时候再点一下也进去
-function wall(l, p) {
-  let up = null; // 正浮着的那一格：{ node, fog }
-  const fold = () => {
-    if (!up) return;
-    const { node, fog } = up;
-    up = null; node.classList.remove('on');
-    if (calm()) return void fog.remove();
-    fog.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16%)' }], { duration: 180, easing: 'ease-in', fill: 'both' }).onfinish = () => fog.remove();
-  };
-  const cell = (c) => {
-    const node = el('div', { class: 'xg-cell', role: 'button', ariaLabel: `${c.名字}。${named(c.设问, p)}` }, cover({ cat: c.分类, title: short(c), size: 'm', art: artOf(c) }));
-    press(node, () => {
-      if (up?.node === node) return void openWorld(c);
-      fold();
-      const fog = el('div', { class: 'xg-fog' }, [el('p', { text: named(c.设问, p) }), el('i', { text: '进去 ›' })]);
-      node.append(fog); node.classList.add('on');
-      up = { node, fog };
-      if (calm()) return;
-      fog.animate([{ opacity: 0, transform: 'translateY(38%)' }, { opacity: 1, offset: 0.45 }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.85,.3,1)' });
-    }, () => openWorld(c));
-    return node;
-  };
-  const box = el('div', { class: 'xg-wall' }, [el('div', { class: 'num' }, [el('b', { text: l.length }), el('small', { text: '个位面，长按进去' })]), ...l.map(cell)]);
-  box.addEventListener('click', (e) => { if (!e.target.closest('.xg-cell')) fold(); });
-  return box;
-}
-// 像素的传送门：小狗的陈列架。书正面朝外站在搁板上，一排三本，宽的屏幕四本。
+// 传送门：小狗的陈列架。书正面朝外站在搁板上，一排三本，宽的屏幕四本。
 // 点一本，它升起来，在半空里一上一下地浮着，边上闪几颗星；底下弹出值班的小狗，把那句设问念给你听。再点一下、点「就去这儿」、长按，都是进去
 function rack(l, p, own) {
   const n = body.clientWidth >= 500 ? 4 : 3;
@@ -724,12 +668,10 @@ function speak(who, line, go1) {
 function gatePage(b) {
   const p = leadNow();
   if (cardsErr || !CARDS.length) return void b.append(el('p', { class: 'xg-tip', text: cardsErr ? `${cardsErr}。关掉重开试试。` : '小狗在核对位面……' }));
-  const own = cardOf(BLANK) ? el('div', { class: 'xg-ln own', role: 'button', onclick: () => openWorld(cardOf(BLANK)) }, [el('b', { text: '想去的地方这儿没有？自己写一个' }), el('i', { svg: NEXT })]) : null;
-  if (px()) b.classList.add('racked');
+  b.classList.add('racked');
   if (worlds().length < 7) { // 位面还少：搜索、分类、随便翻都先收着，多起来自己会出来
     ui.q = ''; ui.cat = '';
-    if (px()) return void b.append(rack(worlds(), p, cardOf(BLANK)));
-    return void b.append(...[wall(worlds(), p), own].filter(Boolean));
+    return void b.append(rack(worlds(), p, cardOf(BLANK)));
   }
   const find = el('input', { class: 'xg-find', type: 'search', placeholder: '搜位面，搜梗', value: ui.q, enterKeyHint: 'search' });
   const cats = [...new Set(worlds().map((c) => c.分类))];
@@ -738,13 +680,12 @@ function gatePage(b) {
   const fill = () => {
     const l = hits();
     catRow.replaceChildren(...[['', `全部 ${worlds().length}`], ...cats.map((c) => [c, c])].map(([k, t]) => el('span', { class: ui.cat === k ? 'on' : '', role: 'button', text: t, onclick: () => { ui.cat = k; fill(); } })));
-    if (px()) { if (ui.q.trim()) catRow.replaceChildren(el('span', { class: 'on', text: `搜到 ${l.length} 个` })); } // 分类的牌子钉在架子顶上那根横梁上；搜的时候换成一块
-    else catRow.style.display = ui.q.trim() ? 'none' : '';
-    if (px()) drawDock(); // 小狗正念着的那一本可能不在这一批里了
-    list.replaceChildren(l.length ? (px() ? rack(l, p, ui.q.trim() ? null : cardOf(BLANK)) : wall(l, p)) : el('p', { class: 'xg-tip', text: `没有搜到「${ui.q.trim()}」。换个词，或者点下面自己写一个。` }));
+    if (ui.q.trim()) catRow.replaceChildren(el('span', { class: 'on', text: `搜到 ${l.length} 个` })); // 分类的牌子钉在架子顶上那根横梁上；搜的时候换成一块
+    drawDock(); // 小狗正念着的那一本可能不在这一批里了
+    list.replaceChildren(l.length ? rack(l, p, ui.q.trim() ? null : cardOf(BLANK)) : el('p', { class: 'xg-tip', text: `没有搜到「${ui.q.trim()}」。换个词，或者点下面自己写一个。` }));
   };
   find.addEventListener('input', () => { ui.q = find.value; fill(); });
-  b.append(el('div', { class: 'xg-line top' }, [find, el('span', { class: 'xg-btn line', role: 'button', text: '随便翻一张', onclick: () => { if (!hits().length) return; ui.flip = null; go('随便翻翻', flipPage, { full: true }); } })]), catRow, list, px() ? '' : own || '');
+  b.append(el('div', { class: 'xg-line top' }, [find, el('span', { class: 'xg-btn line', role: 'button', text: '随便翻一张', onclick: () => { if (!hits().length) return; ui.flip = null; go('随便翻翻', flipPage, { full: true }); } })]), catRow, list);
   fill();
 }
 // 一张张翻：左右滑，设问放大了看
@@ -822,14 +763,6 @@ function worldPage(b, card) {
   KEYS.forEach((k) => pane[k].addEventListener('scroll', () => { if (pane[k].isConnected) Y[k] = pane[k].scrollTop; }, { passive: true }));
   b.ready = () => { rail.scrollLeft = rail.clientWidth * (ui.pane[card.编号] ?? 1); follow(); KEYS.forEach((k) => { pane[k].scrollTop = Y[k] || 0; }); };
 }
-// 大封面铺满了看，再点一下收回去
-function viewArt(src, alt) {
-  const v = el('div', { class: 'xg-veil art', role: 'button', ariaLabel: '收起来', onclick: () => { if (calm()) return void v.remove(); v.style.pointerEvents = 'none'; v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'both' }).onfinish = () => v.remove(); } }, el('img', { src, alt }));
-  root.querySelector('.xg-sheet').append(v);
-  if (calm()) return;
-  v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
-  v.firstChild.animate([{ transform: 'scale(.94)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.85,.3,1)' });
-}
 // 准则那一页：简介、准则，能改、能一键还原、还原了能拿回来
 function rulePane(b, card, p, again) {
   const kE = `edit:${card.编号}`;
@@ -837,8 +770,6 @@ function rulePane(b, card, p, again) {
   const act = (text, tap) => el('u', { text, role: 'button', onclick: () => { tap(); again(); } });
   const back0 = () => act('还原', () => { editOf(card).on = false; ui.more[kE] = false; say('success', '换回原版了。你改的那份还留着。'); });
   const mark = el('small', { text: e?.on ? '你改过' : '不管怎么选都成立' });
-  const big = !px() && BIG.get(artOf(card));
-  if (big) b.append(el('img', { class: 'xg-show', src: `${big}.paper.webp`, alt: card.名字, role: 'button', onclick: (e) => viewArt(e.target.src, card.名字), onerror: (e) => e.target.remove() }));
   b.append(el('p', { class: 'xg-intro', text: named(card.简介, p) }), el('div', { class: 'xg-sec' }, [el('b', { text: '基本准则' }), mark]));
   if (ui.more[kE]) {
     const slot = el('span', { class: 'slot' }, e?.on ? back0() : null);
@@ -1218,13 +1149,7 @@ function spine(x, by) {
   const node = el('div', { class: `xg-spine ${two ? 'two' : cols[0].length > 6 ? 'long' : ''}`, role: 'button', ariaLabel: `${x.title}，${x.worldName}${writingOn(x) ? '，小狗正在写' : ''}`, onclick: () => openMark(x, node) }, el('b', {}, cols.map((c) => el('span', { text: c.join('\n') }))));
   const seal = by === 'world' ? el('i', { class: 'seal', text: [...((x.who || [])[0] || x.char || '他')][0] }) : null;
   const skin = skinOf(x);
-  if (!px()) {
-    node.style.cssText = `--w:${w}px;--h:${h}px;--c:${skin.cloth}`;
-    node.append(seal || el('i', { class: 'word', text: [...short({ 名字: x.world === BLANK ? '自' : x.worldName })][0] || '' }));
-    if (writingOn(x)) node.append(el('u', { title: '小狗正在写' }));
-    return node;
-  }
-  // 像素那一套：书脊整根是画出来的（spine.js），书名和底下那枚小图案贴上去。箍往两边各鼓出一格，所以比书身宽两格
+  // 书脊整根是画出来的（spine.js），书名和底下那枚小图案贴上去。箍往两边各鼓出一格，所以比书身宽两格
   const C = Spine.CELL;
   h = Math.max(h + 8, 2 * Math.ceil((Math.max(...cols.map((l) => l.length)) * (two ? 12.5 : 13) + (Spine.HEAD + Spine.FOOT) * C + 4) / 2)); // 书名长的，书跟着长高
   node.style.cssText = `--w:${w + C * 2}px;--h:${h}px;background-image:url(${Spine.spineArt({ w: w / C, h: h / C, c: skin.pastel, d: skin.band, seed, rib: writingOn(x) })})`;
@@ -1242,7 +1167,7 @@ function shelfPage(b) {
   const by = s.by === 'world' ? 'world' : 'char';
   const board = (name, more, n) => el('div', { class: 'bd' }, name ? el('div', { class: 'plate' }, [el('b', { text: name }), el('small', { text: `${more ? `${more}，` : ''}${n} 本` })]) : null);
   const rack = (l) => el('div', { class: 'xg-case' }, [...l.map((g) => el('div', { class: 'xg-lay' }, [el('div', { class: 'bk' }, g.books.map((x) => spine(x, by))), board(g.name, g.more, g.books.length)])), ...Array.from({ length: Math.max(0, 3 - l.length) }, () => el('div', { class: 'xg-lay none' }, [el('div', { class: 'bk' }), board()]))]);
-  if (!s.shelf.length) return void b.append(el('div', { class: 'xg-sit' }, el('img', { class: `xg-toon ${dogNow()}`, src: `${HERE}toon/${dogNow()}.png`, alt: '' })), el('p', { class: 'xg-tip mid', text: '书架还空着。点底下的传送门，去开第一本。' }), rack([]));
+  if (!s.shelf.length) return void b.append(el('div', { class: 'xg-sit' }, el('img', { class: `xg-toon ${dogNow()}`, src: `${HERE}px/${dogNow()}.png`, alt: '' })), el('p', { class: 'xg-tip mid', text: '书架还空着。点底下的传送门，去开第一本。' }), rack([]));
   const now = s.shelf.find((x) => x.id === s.recent) || s.shelf[0];
   b.append(el('div', { class: 'xg-desk' }, [cover({ cat: catOf(now), title: now.title, size: 'desk', tap: () => openBook(now), art: bookArt(now) }), el('div', {}, [el('b', { text: now.title }), el('p', { text: `${now.worldName}，${howFar(now)}` }), el('span', { class: 'xg-btn', role: 'button', text: now.n ? '接着读' : '翻开', onclick: () => openBook(now) })])]),
     el('div', { class: 'xg-by' }, capsule([['char', '按角色'], ['world', '按位面']], by, (k) => { s.by = k; keep(); redraw(); })), rack(layers(s.shelf, by)),
@@ -1279,9 +1204,8 @@ async function openMark(x, node) {
   let book = null; let err = '';
   try { book = await bookOf(x); } catch (e) { err = e.message; }
   if (mark !== me || !node.isConnected) { node.classList.remove('out'); if (mark === me) mark = null; return; }
-  const P = px();
   const art = bookArt(x);
-  const pic = P ? (art ? el('img', { src: markOf(art), alt: '', onload: () => { pic.width = pic.naturalWidth * 3; }, onerror: () => pic.remove() }) : el('i', { svg: PX.star })) : null;
+  const pic = art ? el('img', { src: markOf(art), alt: '', onload: () => { pic.width = pic.naturalWidth * 3; }, onerror: () => pic.remove() }) : el('i', { svg: PX.star });
   const top = el('div', { class: 'top' }, [pic, el('div', {}, [el('b', { text: x.title }), el('small', { text: x.worldName })])]);
   let inside;
   if (!book) inside = [el('p', { class: 'xg-tip', text: `${err}。这本书的文件可能被挪走或删掉了。` }), dropBtn(x)];
@@ -1304,8 +1228,8 @@ async function openMark(x, node) {
   }
   const n = book ? book.chapters.length : x.n;
   const words = book ? wordsOf(book) : x.words;
-  me.veil = el('div', { class: 'xg-veil', onclick: (e) => { if (e.target === me.veil) closeMark(); } }, el('div', { class: 'xg-mark', role: 'dialog', ariaLabel: `《${x.title}》的书签`, style: `--c:${P ? skinOf(x).pastel : skinOf(x).cloth}` }, [
-    el('i', { class: 'rib', ...(P ? { svg: PX.ribbon } : {}) }), top, el('div', { class: 'in xg-scroll' }, inside),
+  me.veil = el('div', { class: 'xg-veil', onclick: (e) => { if (e.target === me.veil) closeMark(); } }, el('div', { class: 'xg-mark', role: 'dialog', ariaLabel: `《${x.title}》的书签`, style: `--c:${skinOf(x).pastel}` }, [
+    el('i', { class: 'rib', svg: PX.ribbon }), top, el('div', { class: 'in xg-scroll' }, inside),
     el('div', { class: 'num' }, [el('div', {}, ['总章节', el('b', { text: `${n} 章` })]), book || words ? el('div', {}, ['总字数', el('b', { text: (words || 0).toLocaleString('en-US') })]) : null]),
     el('div', { class: 'acts' }, [book ? el('span', { class: 'xg-btn', role: 'button', text: '翻开', onclick: () => { closeMark(true); openBook(x); } }) : el('span', { class: 'xg-btn', role: 'button', text: '再读一次', onclick: () => { closeMark(true); openMark(x, node); } }), el('span', { class: 'xg-btn line', role: 'button', text: '放回去', onclick: () => closeMark() })]),
   ]));
@@ -1688,7 +1612,7 @@ function mullBar(id, p, again) {
   const parts = [['mull', '照写作预设想的'], ['mind', '接口自己给的思考']].map(([k, t]) => { const tx = el('div', { class: 'tx' }); return { k, tx, box: el('div', { hidden: true }, [el('small', { text: t }), tx]) }; });
   const flip = () => { ui.mull[id] = !ui.mull[id]; draw(); again?.(); };
   const node = el('div', { class: 'xg-mull', hidden: true }, [
-    el('div', { class: 'hd', role: 'button', onclick: flip }, [px() ? el('i', { class: 'xg-paw', svg: PX.paw }) : dog(), name, n, el('i', { class: 'arr', svg: DOWN })]), bd,
+    el('div', { class: 'hd', role: 'button', onclick: flip }, [el('i', { class: 'xg-paw', svg: PX.paw }), name, n, el('i', { class: 'arr', svg: DOWN })]), bd,
   ]);
   // 换一句：旧的往上走，新的从底下上来
   const roll = (t) => {
@@ -1952,7 +1876,6 @@ function setPage(b) {
     lineTo('读什么', readSay(), () => go('读什么', readSetPage)),
     lineTo('路上的广播', `${radioOf().length} 句`, () => go('路上的广播', radioPage)),
   ]));
-  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '样子' })), capsule([['pixel', '像素'], ['paper', '纸'], ['night', '夜'], ['tavern', '跟酒馆']], s.look, (k) => { s.look = k; keep(); redraw(); })]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '值班小狗' })), capsule(Object.entries(DOGS), dogNow(), (k) => { s.dog = k; keep(); redraw(); })]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '正文的字' })), capsule([['s', '小'], ['m', '中'], ['l', '大'], ['xl', '特大']], s.fz, (k) => { s.fz = k; keep(); redraw(); }), el('div', { class: 'xg-read xg-try', 'data-fz': s.fz }, el('p', { text: '字这么大，看着舒服就留着。' }))]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, [el('b', { text: '开场' }), el('u', { class: 'eye', role: 'button', text: '放一遍', onclick: boot })]), capsule([['first', '开酒馆头一回'], ['each', '每次进门'], ['off', '不放']], s.boot, (k) => { s.boot = k; keep(); })]));
@@ -2278,11 +2201,10 @@ function readSetPage(b) {
 // ---------- 更新：右上角转圈的箭头，跟工作台一样 ----------
 // 用的是酒馆自己「管理扩展」里更新按钮背后的接口。平时悄悄看有没有新版本，有就点个红点；点一下就更新，更新完自己刷新酒馆
 const EXT = (() => { try { return decodeURIComponent(new URL(HERE).pathname.split('/').filter(Boolean).pop()); } catch { return 'st-wanlaihuixiang'; } })();
-const REDO = svg('<path d="M19.5 10.5A8 8 0 0 0 5.2 7.4L4 8.9M4 4.4v4.5h4.5M4.500 13.500a8 8 0 0 0 14.300 3.100l1.200-1.500M20 19.600v-4.500h-4.500"/>');
 const Upd = { state: 'idle', at: 0, ver: '', err: '', busy: null, told: '' };
 const UPD_SAY = { idle: '看看有没有新版本', checking: '正在看有没有新版本', latest: '已经是最新的了', available: '有新版本，点一下更新', updating: '正在更新', reload: '更新过了，点一下刷新酒馆', error: '没查到，点一下再查', nogit: '看看有没有新版本' };
 const updHot = () => Upd.state === 'available' || Upd.state === 'reload';
-const updBtn = () => el('span', { class: `xg-upd ${updHot() ? 'hot' : ''} ${Upd.state === 'checking' || Upd.state === 'updating' ? 'spin' : ''}`, role: 'button', ariaLabel: UPD_SAY[Upd.state], onclick: onUpd }, el('i', { svg: px() ? PX.redo : REDO }));
+const updBtn = () => el('span', { class: `xg-upd ${updHot() ? 'hot' : ''} ${Upd.state === 'checking' || Upd.state === 'updating' ? 'spin' : ''}`, role: 'button', ariaLabel: UPD_SAY[Upd.state], onclick: onUpd }, el('i', { svg: PX.redo }));
 function drawUpd() {
   head?.querySelector('.xg-upd')?.replaceWith(updBtn());
   document.getElementById('xg-entry')?.classList.toggle('hot', updHot());
