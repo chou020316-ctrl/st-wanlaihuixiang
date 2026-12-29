@@ -1,15 +1,14 @@
 // 枕边梦：读者睡着以后，小狗从架上抽一本书，把另一个世界里的事塞进枕头。这里只管「抽」，不碰页面、不发请求
 // 每一楼新写好的正文配一场梦：抽一本书 → 抽设定（卡里的随机规则，外面做）→ 抽梗还是即兴 → 交给笔去写
-export const DEF = { on: false, api: '', mem: true, echo: true, lib: 70, clean: 80, tone: 'free', avoid: 3, grown: {} };
+export const DEF = { on: false, api: '', mem: true, echo: true, lib: 70, clean: 80, tone: 'free', avoid: 3 };
 export const SAY = { draw: '小狗正在翻箱倒柜……', write: '小狗正在偷偷往你的梦里塞点什么……', done: '昨晚，好像做了一个美梦。', fail: '糟糕，小狗把梦弄丢了……' };
 export const MARK = { draw: '📦', write: '✨', done: '💤', fail: '↻' }; // 首版的占位符号
 // 四种状态的素材放哪儿：先空着。香菜大王和 g老师的三段美卡像素动画做好以后，把路径填在这儿（相对扩展目录），原位换掉符号；
 // 文件没有、读不出来，照旧显示符号和文案
 export const ART = { draw: '', write: '', done: '', fail: '' };
 const pct = (v, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : d; };
-export const fix = (d) => ({ ...DEF, ...(d || {}), lib: pct(d?.lib, DEF.lib), clean: pct(d?.clean, DEF.clean), tone: d?.tone === 'fit' ? 'fit' : 'free', avoid: [2, 3].includes(d?.avoid) ? d.avoid : DEF.avoid, mem: d?.mem !== false, echo: d?.echo !== false, on: d?.on === true, grown: d?.grown && typeof d.grown === 'object' ? d.grown : {} });
-// 成人向只在读者确认过「这一对都是成年人」以后才算数：没确认，怎么拉都是全篇清水
-export const cleanOf = (d, key) => (d.grown?.[key] === true ? pct(d.clean, DEF.clean) : 100);
+export const fix = ({ grown, ...d } = {}) => ({ ...DEF, ...d, lib: pct(d.lib, DEF.lib), clean: pct(d.clean, DEF.clean), tone: d.tone === 'fit' ? 'fit' : 'free', avoid: [2, 3].includes(d?.avoid) ? d.avoid : DEF.avoid, mem: d?.mem !== false, echo: d?.echo !== false, on: d?.on === true });
+export const cleanOf = (d) => pct(d.clean, DEF.clean); // 这一场清水占百分之几：滑条现在在哪儿就是哪儿
 const any = (l, rnd) => l[Math.min(l.length - 1, Math.floor(rnd() * l.length))];
 // 抽哪一本：先避开最近 avoid 次成功抽中的；卡少，就从最早的那一次开始放开，直到有得抽。
 // 一本：只能是它。两本：轮着来。三本、四本：固定轮转。recent 是成功过的世界，旧的在前
