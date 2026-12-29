@@ -2114,16 +2114,17 @@ async function style(who, own) { // 这一趟用哪份写作预设；没选就�
 function radioPage(b) {
   const s = conf();
   const n = el('p', { class: 'xg-tip near' });
-  const say2 = () => { n.textContent = `一共 ${radioOf().length} 句。头一句总是最先播，后面的打乱了轮着来。{{char}}、{{user}} 会换成名字；一句十八个字以内，栏上放得下。`; };
+  const say2 = () => { n.textContent = `一共 ${radioOf().length} 句`; };
   const t = area(s.radio.trim() ? s.radio : RADIO, '一行一句，空着就用原来的', (v) => { s.radio = v.trim() && v.trim() !== RADIO ? v.slice(0, 6000) : ''; radio.id = ''; keep(); say2(); }, 'rule');
-  b.append(el('p', { class: 'xg-tip first', text: '小狗动笔前要想一会儿，这些话就在折叠栏上一句一句滚着播。想加什么写什么。' }), t, n, el('p', { class: 'xg-link' }, el('u', { text: '用回原来的', role: 'button', onclick: async () => { if (s.radio && !(await ask('用回原来的那些？', ['你改过的、加的都会换掉。']))) return; s.radio = ''; radio.id = ''; keep(); redraw(); } })));
+  t.classList.add('first');
+  b.append(t, n, el('p', { class: 'xg-link' }, el('u', { text: '用回原来的', role: 'button', onclick: async () => { if (s.radio && !(await ask('用回原来的那些？', ['你改过的、加的都会换掉。']))) return; s.radio = ''; radio.id = ''; keep(); redraw(); } })));
   say2();
 }
 function presPage(b) {
   const s = conf();
-  const pick = (id, name, note, act, tap) => el('div', { class: `xg-pick ${(s.pre || '') === id ? 'on' : ''}`, role: 'button', onclick: () => { s.pre = id; keep(); redraw(); } }, [el('i', { class: 'dot' }), el('p', {}, [el('b', { text: name }), el('small', { text: note })]), el('u', { text: act, role: 'button', onclick: (e) => { e.stopPropagation(); tap(); } })]);
-  b.append(...[el('p', { class: 'xg-tip first', text: s.pres.length ? '小狗照选中的那份写。换了预设，从下一章开始算，写好的不动。' : '传一份写作预设，小狗就照它写。传过的都存在这儿，点一下就换。' }),
-    pick('', '不用预设', '只告诉小狗要干什么，怎么写由它自己来', '看看', () => go('不用预设', penPage)),
+  const pick = (id, name, note, act, tap) => el('div', { class: `xg-pick ${(s.pre || '') === id ? 'on' : ''}`, role: 'button', onclick: () => { s.pre = id; keep(); redraw(); } }, [el('i', { class: 'dot' }), el('p', {}, [el('b', { text: name }), note ? el('small', { text: note }) : null]), el('u', { text: act, role: 'button', onclick: (e) => { e.stopPropagation(); tap(); } })]);
+  b.append(...[
+    pick('', '不用预设', '', '看看', () => go('不用预设', penPage)),
     ...s.pres.map((x) => pick(x.id, x.name, `${x.n} 条开着`, '改', () => go('改预设', (bb) => prePage(bb, x.id))))].filter(Boolean));
   const file = el('input', { type: 'file', multiple: true, accept: '.json,.txt,.md,application/json,text/plain,text/markdown', hidden: true, onchange: async () => {
     const fs = [...(file.files || [])];
@@ -2150,15 +2151,15 @@ function presPage(b) {
   ]), file);
   // 思考过程：写作预设里让它包在哪个标签里，这里就填哪个
   const told = el('p', { class: 'xg-tip near' });
-  const look = async () => { const p = await style(pair()); if (!told.isConnected) return; const t = Dog.mullTag(p, s.tag); told.textContent = t ? `正在用的这份预设里写着 <${t}>：每一章先想再写，想的那段折在章名底下。${p.think ? '讲怎么想的条目自动放在最后念，挨着动笔的地方。' : ''}` : '写作预设里让小狗先想再写的，叫它把思考过程包在这个标签里，就会折在章名底下。正在用的这份还没提到它。'; };
+  const look = async () => { const p = await style(pair()); if (!told.isConnected) return; const t = Dog.mullTag(p, s.tag); told.textContent = t ? '' : '正在用的预设里没提到这个标签'; told.hidden = !!t; };
   const inp = el('input', { class: 'xg-find', type: 'text', value: s.tag, placeholder: Dog.TAG, spellcheck: false, autocapitalize: 'off', oninput: () => { s.tag = inp.value.trim(); keep(); look(); } });
   b.append(el('div', { class: 'xg-qh' }, el('b', { text: '思考过程包在哪个标签里' })), inp, told);
   // 思维链锁：预设里提到了标签才放，两头各放一次
   const lockBox = el('div', { class: 'xg-bolt' });
   const k = s.lock;
-  const drawLock = () => lockBox.replaceChildren(itemRow('lock', '思维链锁', k.on === false ? '不放' : `开头和动笔前各放一次${String(k.text || '').trim() ? '，改过' : ''}`, drawLock, {
+  const drawLock = () => lockBox.replaceChildren(itemRow('lock', '思维链锁', k.on === false ? '不放' : `开着${String(k.text || '').trim() ? '，改过' : ''}`, drawLock, {
     sw: { on: k.on !== false, tap: () => { k.on = k.on === false; keep(); } },
-    body: () => penBody('lock', { name: '思维链锁', text: String(k.text || '').trim() || Dog.LOCK, put: (v) => { k.text = v.trim() === Dog.LOCK ? '' : v; keep(); }, lead: [el('p', { class: 'xg-tip near', text: `叫模型别自己先想，要想的都写进标签里。预设里提到了标签才放；里头的 <story-record> 会换成上面填的那个。` })],
+    body: () => penBody('lock', { name: '思维链锁', text: String(k.text || '').trim() || Dog.LOCK, put: (v) => { k.text = v.trim() === Dog.LOCK ? '' : v; keep(); }, lead: [],
       ...(String(k.text || '').trim() ? { drop: () => { k.text = ''; keep(); }, dropAs: ['换回原来那段', '换回原来那段？', ['你改过的这段就没有了。']] } : {}) }, drawLock),
   }));
   ui.item = ''; ui.itemEdit = '';
@@ -2958,7 +2959,7 @@ function dreamSayPage(b) {
 function dreamApiPage(b) {
   const s = conf(); const d = dconf();
   const list = s.apis.filter((a) => a.url?.trim() && a.model?.trim());
-  b.append(el('p', { class: 'xg-tip first', text: list.length ? '梦用哪个接口写，在这儿单独挑。可以跟平时写书的是同一个，但得你自己点一下，小狗不会替你挑。' : '还没有存着的接口。先去 设置 › 接口 里加一个，再回来挑。' }));
+  if (!list.length) b.append(el('p', { class: 'xg-tip first', text: '还没有存着的接口。' }));
   b.append(...list.map((a) => el('div', { class: `xg-pick ${a.id === d.api ? 'on' : ''}`, role: 'button', onclick: () => { d.api = a.id === d.api ? '' : a.id; keep(); redraw(); } }, [el('i', { class: 'dot' }), el('p', {}, [el('b', { text: apiName(a) }), el('small', { text: [hostOf(a.url), a.name?.trim() ? a.model : ''].filter(Boolean).join('，') })])])));
   b.append(el('div', { class: 'xg-two-l' }, [el('span', { class: 'xg-btn line', role: 'button', text: '去接口那一页', onclick: () => go('接口', apisPage) })]));
 }
