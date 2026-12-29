@@ -803,7 +803,7 @@ html[data-xfs] #chat .xg-dream { margin-right: 0; }
 
 /* 彩蛋收藏册：首页小狗身旁的爪印蛋，和册页 */
 .xg-eggin { position: absolute; z-index: 2; left: 78%; bottom: 2%; width: 12.5%; min-width: 44px; min-height: 44px; display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.xg-eggin.west { left: 73%; }
+.xg-eggin.west { left: 69.5%; }
 .xg-eggin img { display: block; width: 92%; height: auto; transform-origin: 50% 86%; animation: xg-eggsway 4.8s steps(2) infinite; }
 .xg-eggin:active img { translate: 0 2px; }
 @keyframes xg-eggsway { 0%, 80%, 100% { transform: rotate(0); } 85%, 95% { transform: rotate(8deg); } 90% { transform: rotate(-8deg); } }
