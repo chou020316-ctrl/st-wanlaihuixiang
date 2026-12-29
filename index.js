@@ -2709,7 +2709,13 @@ const busyIn = (tag) => { if (!eggBusy.has(tag)) eggBusy.set(tag, new Set()); re
 // 自己填的、交给小狗定的，小狗不知道是什么，不算
 function sidesOf(card, P) {
   const p = leadNow();
-  const out = { user: [], char: [] };
+  const out = { user: [], char: [], picked: {}, unknown: [] };
+  for (const q of questions(card)) { // 每道题勾了什么字；交给小狗定的、只自己填了字的，算不知道
+    const a = P.a?.[q.编号];
+    if (!a) continue;
+    if (a.dog || (!a.on?.length && a.own?.trim())) out.unknown.push(q.编号);
+    else if (a.on?.length) out.picked[q.编号] = optsOf(q, p).filter((x) => a.on.includes(x.key)).map((x) => x.字);
+  }
   for (const q of card.问题 || []) {
     const r = Codex.cleanRef(q.图鉴);
     const a = P.a?.[q.编号];
@@ -2770,7 +2776,7 @@ function albumPage(b) {
       ])]),
       known ? el('div', { class: 'xg-eggtpl' }, [
         el('p', {}, [el('b', { text: 'AU' }), card?.名字 || `${egg.卡}（这张世界卡还没上架）`]),
-        ...Album.need(egg).map(([n, t]) => el('p', {}, [el('b', { text: n }), t])),
+        ...Album.need(egg, (id) => { const q = card && questions(card).find((x) => x.编号 === id); return q ? named(q.问).replace(/[？?]\s*$/, '') : id; }).map(([n, t]) => el('p', {}, [el('b', { text: n }), t])),
         el('p', { class: 'xg-link' }, el('u', { role: 'button', text: ui.eggSee ? '收起隐藏说明' : '查看给小狗的隐藏说明', onclick: () => { ui.eggSee = !ui.eggSee; paint(); } })),
         ui.eggSee ? el('p', { class: 'say', text: named(egg.给小狗) }) : null,
       ]) : null,
@@ -2805,13 +2811,14 @@ async function eggTemplate(egg, card) {
       const yes = O.filter((o) => spec.是.some((n) => names(o).includes(n)));
       const other = O.filter((o) => !spec.不是.some((n) => names(o).includes(n)) && !lone.some((n) => names(o).includes(n)));
       const one = spec.是.length ? yes[0] : spec.不是.length && other.length ? pickN(other, 1)[0] : null;
-      if (one) { P.a[q.编号] = { on: [one.key], dog: false, own: '' }; return true; }
+      if (one) { P.a[q.编号] = { on: [one.key], dog: false, own: '' }; break; }
     }
-    return false;
+    for (const n of spec.都是) for (const q of sideQ(who)) { const o = optsOf(q, p).find((x) => [x.codex, x.字].includes(n)); if (!o) continue; const a = P.a[q.编号]; P.a[q.编号] = { on: q.多选 && a?.on?.length ? [...new Set([...a.on, o.key])] : [o.key], dog: false, own: '' }; break; }
   };
   const c = egg.条件;
   put(c.一方, '{{char}}', []); put(c.另一方, '{{user}}', c.一方.是);
-  roll(card, P, p);
+  for (const k of c.设定 || []) { const q = questions(card).find((x) => x.编号 === k.题); const o = q && optsOf(q, p).find((x) => k.选.includes(x.字)); if (o) P.a[q.编号] = { on: [o.key], dog: false, own: '' }; }
+  for (let i = 0; i < 30; i++) { roll(card, P, p); if (eggDraw(card, P, '', egg.编号)) break; } // 剩下的题随机；抽到跟这枚蛋打架的就再抽
   keep();
   if (!eggDraw(card, P, '', egg.编号)) say('info', '这张卡的题目里凑不出这枚蛋要的设定，先照普通的开，设定可以自己改。');
   stack = stack.slice(0, 1); ui.tab = 'dog';
