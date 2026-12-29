@@ -12,6 +12,7 @@ import { shelfEgg } from './egg.js';
 import * as Codex from './codex.js';
 import { zip, unzip, crc32 } from './zip.js';
 import * as Dream from './dream.js';
+import * as Album from './album.js';
 
 const NAME = 'wanlai';
 const HERE = new URL('.', import.meta.url).href;
@@ -652,6 +653,7 @@ function homePage(b) {
     at(PX.star, 's', 20.5, 15, 5.2), at(PX.star, 's', 71.5, 6.5, 3.6),
     el('img', { class: `dog ${dogNow()}`, src: `${HERE}px/${dogNow()}.png`, alt: '' }),
     el('span', { class: `xg-tjbook ${dogNow()}`, role: 'button', ariaLabel: '万物图鉴', onclick: openCodex }),
+    el('span', { class: `xg-eggin ${dogNow()}`, role: 'button', tabIndex: 0, ariaLabel: '翻开彩蛋收藏册', onclick: openAlbum }, el('img', { src: `${HERE}egg/entry.png`, alt: '' })),
   ]);
   const star = () => el('i', { class: 'st', svg: PX.star });
   b.append(el('div', { class: 'xg-hero' }, [el('div', { class: 'xg-scenebox' }, [scene(), el('span', { class: `xg-tjtag ${dogNow()}`, role: 'button', ariaLabel: '万物图鉴', onclick: openCodex }, el('b', { text: '图鉴' }))]), el('h2', {}, [star(), '今天想去哪个位面？', star()]), !p.char ? el('small', { text: '先在酒馆里点开一个角色的聊天，小狗才好带路' }) : apiNow() ? el('small', { text: `${DOGS[dogNow()]}小狗，正在值班` }) : el('small', { class: 'go', role: 'button', text: '小狗还没有笔，点这里给它配一支 ›', onclick: () => go('接口', apisPage) })]), box);
@@ -2676,6 +2678,21 @@ function addPage(b, card, P) {
       (P.codex ||= []).push({ 编号: [A.id], 归属: A.who, 小节: A.secs, 说明: A.note.trim() });
       tjUi.add = null; keep(); back();
     } }, [dog(), '加进这一本']));
+}
+
+// ---------- 彩蛋收藏册 ----------
+// 首页小狗身旁那枚爪印蛋点进来。这一轮只有册页：一排排锁着的蛋，点哪枚看哪枚的谜面。不发请求，不记东西
+const openAlbum = () => go('彩蛋收藏册', albumPage);
+function albumPage(b) {
+  const flat = Album.GROUPS.flatMap((g) => g.蛋);
+  const now = flat[ui.eggAt] ? ui.eggAt : 0;
+  const egg = flat[now];
+  b.append(el('div', { class: 'xg-egghint' }, [el('img', { src: `${HERE}egg/riddle.png`, alt: '', style: `filter:hue-rotate(${Album.HUES[now % Album.HUES.length]}deg)` }), el('div', {}, [el('small', { text: egg.试排 ? '占位谜面 · 仅供试排' : '蛋壳上的小提示' }), el('p', { ariaLive: 'polite', text: egg.谜面.join('\n') })])]));
+  let i = 0;
+  for (const g of Album.GROUPS) {
+    b.append(el('div', { class: 'xg-eggsec' }, [el('b', { text: g.AU }), el('small', { text: g.蛋.includes(egg) ? (egg.试排 ? '试排用蛋' : '本聊天 · 未发现') : '' })]));
+    b.append(el('div', { class: 'xg-egggrid' }, g.蛋.map(() => { const k = i++; return el('span', { class: 'xg-eggtile', role: 'button', tabIndex: 0, ariaPressed: String(k === now), ariaLabel: `第 ${k + 1} 枚，未发现`, onclick: () => { ui.eggAt = k; redraw(); } }, [el('img', { src: `${HERE}egg/riddle.png`, alt: '', style: `filter:hue-rotate(${Album.HUES[k % Album.HUES.length]}deg)` }), el('i', { svg: Album.LOCK }), el('b', { text: '？？？' })]); })));
+  }
 }
 
 // ---------- 枕边梦 ----------

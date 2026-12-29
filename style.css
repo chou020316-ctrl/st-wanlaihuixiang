@@ -800,3 +800,24 @@ html[data-xfs] #chat .xg-dream { margin-right: 0; }
 .xg-dream[data-st=draw] .xg-dream-mark, .xg-dream[data-st=write] .xg-dream-mark { animation: xg-dream-wait 1.1s steps(2, jump-none) infinite; }
 @keyframes xg-dream-wait { from { opacity: 1; } to { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .xg-dream [class] { animation: none !important; } }
+
+/* 彩蛋收藏册：首页小狗身旁的爪印蛋，和册页 */
+.xg-eggin { position: absolute; z-index: 2; left: 78%; bottom: 2%; width: 12.5%; min-width: 44px; min-height: 44px; display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.xg-eggin.west { left: 73%; }
+.xg-eggin img { display: block; width: 92%; height: auto; transform-origin: 50% 86%; animation: xg-eggsway 4.8s steps(2) infinite; }
+.xg-eggin:active img { translate: 0 2px; }
+@keyframes xg-eggsway { 0%, 80%, 100% { transform: rotate(0); } 85%, 95% { transform: rotate(8deg); } 90% { transform: rotate(-8deg); } }
+@media (prefers-reduced-motion: reduce) { .xg-eggin img { animation: none; } }
+.xg-egghint { display: flex; align-items: center; gap: 12px; min-height: 108px; margin: 6px 0 0; padding: 12px; background: #ffefc9; border: 2px solid var(--ink); box-shadow: inset 0 0 0 3px #fff8e8; }
+.xg-egghint img { flex: none; width: 20%; max-width: 64px; height: auto; }
+.xg-egghint small { display: block; font-size: 13px; font-weight: 700; color: #8b5630 !important; }
+.xg-egghint p { margin: 2px 0 0; white-space: pre-line; font-size: clamp(14px, 4vw, 16px); line-height: 1.65; }
+.xg-eggsec { display: flex; align-items: center; justify-content: space-between; margin: 16px 2px 10px; font-size: 15px; }
+.xg-eggsec small { font-size: 13px; opacity: .7; }
+.xg-egggrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; padding-bottom: 17px; }
+.xg-eggtile { position: relative; display: block; padding: 8px 0 4px; text-align: center; background: #fffdf6; border: 2px solid #b59a77; box-shadow: 0 3px #ddccab; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.xg-eggtile[aria-pressed=true] { background: #ddf5e6; border-color: #356653; box-shadow: 0 3px #7da78c; }
+.xg-eggtile:active { translate: 0 2px; }
+.xg-eggtile img { display: block; width: 72%; height: auto; margin: 0 auto; }
+.xg-eggtile i { position: absolute; right: 10%; bottom: 29px; width: 19px; height: 19px; }
+.xg-eggtile b { display: block; font-size: 14px; letter-spacing: 2px; }
