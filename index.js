@@ -2752,7 +2752,7 @@ function dreamDraw(box, p) {
   const fit = (card.适配文风 || []).filter((id) => toneOf(id));
   const tone = d.tone === 'fit' && fit.length ? pickN(fit, 1)[0] : '';
   const picks = questions(card).map((q) => { const a = P.a[q.编号]; const O = optsOf(q, p); const on = O.filter((o) => a?.on?.includes(o.key)).map((o) => o.show); return on.length ? `${named(q.问, p).replace(/[？?]\s*$/, '')}：${on.join('、')}` : ''; }).filter(Boolean);
-  return { world: card.编号, worldName: card.名字, cat: card.分类, parts: brief(card, P, p).filter(([k]) => k !== '写法'), picks, trope, round, tone, tn: toneOf(tone)?.name || '', clean: Dream.cleanOf(d), size: dlenNow(d), mem: d.mem ? MEM.filter((m) => d.mems[m.id] !== false).map((m) => m.id) : [], echo: d.echo, cast: castCopy(castNow(pair())) };
+  return { world: card.编号, worldName: card.名字, cat: card.分类, parts: brief(card, P, p).filter(([k]) => k !== '写法'), picks, trope, round, tone, tn: toneOf(tone)?.name || '', clean: Dream.cleanOf(d), say: Dog.taste(Dream.cleanOf(d), d.taste ?? Dog.TASTE), size: dlenNow(d), mem: d.mem ? MEM.filter((m) => d.mems[m.id] !== false).map((m) => m.id) : [], echo: d.echo, cast: castCopy(castNow(pair())) };
 }
 async function dreamMem(who, before, ids) {
   const out = [];
@@ -2788,7 +2788,7 @@ async function dreamWrite(box, key, rec) {
     const lead = leadOf(book);
     const pen = await style(lead, false);
     const [min, max] = w.size || (DLEN[w.len] || DLEN.m).slice(1);
-    const messages = Dog.compose({ pen, tone: tone ? { name: tone.name, text: Dog.fill(tone.text, lead), shift: false } : null, book, ch: { kind: 'first', min, max, want: [], say: '', view: '' }, tags: conf().tag, lock: lockNow(), dream: { echo: w.echo ? rec.echo || '' : '', clean: w.clean } });
+    const messages = Dog.compose({ pen, tone: tone ? { name: tone.name, text: Dog.fill(tone.text, lead), shift: false } : null, book, ch: { kind: 'first', min, max, want: [], say: '', view: '' }, tags: conf().tag, lock: lockNow(), dream: { echo: w.echo ? rec.echo || '' : '', clean: w.clean, say: w.say } });
     const got = await Dog.ask(api, messages, { signal: me.ctrl.signal, headers: csrf });
     const sh = Dog.sheet(got.text, true, conf().tag);
     if (!sh.text) throw new Error(/filter|safety|prohibited|blocked/i.test(got.finish) ? '接口那头把这次拦下了' : '接口回了话，里面没有正文');
@@ -2943,10 +2943,17 @@ function dreamPage(b) {
     d.mem ? el('div', { class: 'xg-chips xg-dmem' }, MEM.map((m) => chip(has.includes(m.id) ? m.name : [m.name, el('small', { text: '没装' })], d.mems[m.id] !== false, () => { d.mems[m.id] = d.mems[m.id] === false; keep(); redraw(); }, 'opt'))) : null]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '参考本楼最新正文' })), capsule([[1, '参考'], [0, '不参考']], d.echo ? 1 : 0, (k) => { d.echo = !!k; keep(); })]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '剧情来源' })), slide('精选梗库', '即兴创作', d.lib, (n) => { d.lib = n; keep(); })]));
-  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '内容偏好' })), slide('清水', '18+', d.clean, (n) => { d.clean = n; keep(); })]));
+  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '内容偏好' })), slide('清水', '18+', d.clean, (n) => { d.clean = n; keep(); }),
+    el('div', { class: 'xg-lns slim' }, [lineTo('发给模型的那句话', d.taste === null ? '默认' : d.taste.trim() ? '自己写的' : '不发', () => go('发给模型的那句话', dreamSayPage))])]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '文风' })), capsule([['free', '自由发挥'], ['fit', '从本卡适配文风随机']], d.tone, (k) => { d.tone = k; keep(); })]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '篇幅' })), capsule([...Object.entries(DLEN).map(([k, [n]]) => [k, n]), ['x', '自己调']], d.len, (k) => { d.len = k; keep(); redraw(); }),
     d.len === 'x' ? lenBox(dconf, 100, 200) : el('p', { class: 'xg-tip near', text: `${DLEN[d.len][1]}–${DLEN[d.len][2]} 字` })]));
+}
+function dreamSayPage(b) {
+  const d = dconf();
+  const t = area(d.taste ?? Dog.TASTE, '空着就不发这句话', (v) => { d.taste = v; keep(); });
+  b.append(el('div', { class: 'xg-q first' }, [el('div', { class: 'xg-qh' }, [el('b', { text: '发给模型的那句话' }), el('u', { class: 'eye', role: 'button', text: '还原', onclick: () => { d.taste = null; keep(); redraw(); } })]), t,
+    el('div', { class: 'xg-chips' }, ['{清水}', '{成人}'].map((k) => chip(k, false, () => { const at = t.selectionStart ?? t.value.length; t.setRangeText(k, at, t.selectionEnd ?? at, 'end'); t.dispatchEvent(new Event('input')); t.focus(); }, 'dash')))]));
 }
 function dreamApiPage(b) {
   const s = conf(); const d = dconf();
