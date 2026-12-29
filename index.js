@@ -2740,45 +2740,52 @@ function eggSettle(id, tag, asked = false) { // asked：读者照模板点名要
   keep();
 }
 const eggHint = (egg) => el('div', { class: 'xg-egghit', text: egg.提示 || `🐾 小狗从书页里抖出了一枚彩蛋。你遇见了隐藏剧情《${egg.名}》。` });
-const openAlbum = () => { loadLib(); go('彩蛋收藏册', albumPage); };
+const openAlbum = () => { loadLib(); go('彩蛋收藏册', albumPage, { full: true }); };
+// 上面一栏钉着不动：选中那枚蛋的谜面、状态、能做的事（打破、解封、照着写）和它要的设定；下面一排排的蛋自己滚
 function albumPage(b) {
-  const gs = Album.groups(EGGS);
-  const flat = gs.flatMap((g) => g.蛋);
-  if (!flat.length) return void b.append(el('p', { class: 'xg-tip', text: '收藏册还是空的。' }));
-  const now = flat[ui.eggAt] ? ui.eggAt : 0;
-  const egg = flat[now];
-  const book = eggBook();
-  const tag = chatTag();
-  const at = Album.look(egg, book.found, sealedIn(tag));
+  const top = el('div', { class: 'xg-eggtop' });
+  const list = el('div', { class: 'xg-scroll xg-egglist' });
+  b.append(top, list);
   const hue = (k) => `filter:hue-rotate(${Album.HUES[k % Album.HUES.length]}deg)`;
-  const known = at.st === 'met' || at.st === 'broken';
-  b.append(el('div', { class: 'xg-egghint' }, [el('img', { src: `${HERE}egg/riddle.png`, alt: '', style: hue(now) }), el('div', {}, [el('small', { text: egg.试排 ? '占位谜面 · 仅供试排' : known ? `《${egg.名}》` : '蛋壳上的小提示' }), el('p', { ariaLive: 'polite', text: egg.谜面.join('\n') })])]));
-  let i = 0;
-  for (const g of gs) {
-    const mine = g.蛋.includes(egg);
-    b.append(el('div', { class: 'xg-eggsec' }, [el('b', { text: g.AU }), el('small', { text: !mine ? '' : { demo: '试排用蛋', lock: '未发现', broken: '打破的', met: at.sealed ? '已收藏 · 本聊天封存中' : '已收藏' }[at.st] })]));
-    b.append(el('div', { class: 'xg-egggrid' }, g.蛋.map((e) => {
+  const paint = () => {
+    const gs = Album.groups(EGGS);
+    const flat = gs.flatMap((g) => g.蛋);
+    if (!flat.length) return void top.replaceChildren(el('p', { class: 'xg-tip', text: '收藏册还是空的。' }));
+    const y = list.scrollTop;
+    const now = flat[ui.eggAt] ? ui.eggAt : 0;
+    const egg = flat[now];
+    const book = eggBook();
+    const tag = chatTag();
+    const at = Album.look(egg, book.found, sealedIn(tag));
+    const known = at.st === 'met' || at.st === 'broken';
+    const card = egg.试排 ? null : CARDS.find((c) => Album.forCard(egg, c));
+    const btn = (text, tap, cls = 'line') => el('span', { class: `xg-btn sm ${cls}`, role: 'button', onclick: tap }, text);
+    const acts = egg.试排 ? [] : !known ? [btn('打破', async () => { if (!(await ask('打破这枚蛋？', ['会直接看到它的名字和触发条件，以后在哪个聊天里都是打开的。']))) return; book.found[egg.编号] = { how: 'broken', at: Date.now() }; keep(); paint(); })]
+      : [card ? btn([el('i', { class: 'xg-paw', svg: PX.paw }), '照这枚写一篇'], () => eggTemplate(egg, card), '') : null, at.sealed ? btn('解封', () => { delete book.sealed[tag][egg.编号]; keep(); paint(); }) : null];
+    top.replaceChildren(el('div', { class: 'xg-egghint' }, [
+      el('div', { class: 'xg-eggrow' }, [el('img', { src: `${HERE}egg/riddle.png`, alt: '', style: hue(now) }), el('div', {}, [
+        el('div', { class: 'xg-egghd' }, [el('small', { text: egg.试排 ? '占位谜面 · 仅供试排' : known ? `《${egg.名}》` : '蛋壳上的小提示' }), el('span', { class: 'acts' }, acts)]),
+        el('p', { ariaLive: 'polite', text: egg.谜面.join('\n') }),
+        el('em', { class: 'st', text: { demo: '试排用蛋', lock: '未发现', broken: at.sealed ? '打破的 · 本聊天封存中' : '打破的', met: at.sealed ? '已收藏 · 本聊天封存中' : '已收藏' }[at.st] }),
+      ])]),
+      known ? el('div', { class: 'xg-eggtpl' }, [
+        el('p', {}, [el('b', { text: 'AU' }), card?.名字 || `${egg.卡}（这张世界卡还没上架）`]),
+        ...Album.need(egg).map(([n, t]) => el('p', {}, [el('b', { text: n }), t])),
+        el('p', { class: 'xg-link' }, el('u', { role: 'button', text: ui.eggSee ? '收起隐藏说明' : '查看给小狗的隐藏说明', onclick: () => { ui.eggSee = !ui.eggSee; paint(); } })),
+        ui.eggSee ? el('p', { class: 'say', text: named(egg.给小狗) }) : null,
+      ]) : null,
+    ]));
+    let i = 0;
+    list.replaceChildren(...gs.flatMap((g) => [el('div', { class: 'xg-eggsec' }, el('b', { text: g.AU })), el('div', { class: 'xg-egggrid' }, g.蛋.map((e) => {
       const k = i++;
       const a = Album.look(e, book.found, sealedIn(tag));
       const open = a.st === 'met' || a.st === 'broken';
-      return el('span', { class: `xg-eggtile ${a.st} ${a.sealed ? 'sealed' : ''}`, role: 'button', tabIndex: 0, ariaPressed: String(k === now), ariaLabel: `第 ${k + 1} 枚，${open ? e.名 : '未发现'}`, onclick: () => { ui.eggAt = k; ui.eggSee = false; redraw(); } },
+      return el('span', { class: `xg-eggtile ${a.st} ${a.sealed ? 'sealed' : ''}`, role: 'button', tabIndex: 0, ariaPressed: String(k === now), ariaLabel: `第 ${k + 1} 枚，${open ? e.名 : '未发现'}`, onclick: () => { ui.eggAt = k; ui.eggSee = false; paint(); } },
         [el('img', { src: `${HERE}egg/riddle.png`, alt: '', style: hue(k) }), open ? (a.st === 'broken' ? el('i', { class: 'crack', svg: Album.CRACK }) : el('i', { class: 'star', svg: PX.star })) : el('i', { svg: Album.LOCK }), el('b', { text: open ? e.名 : '？？？' })]);
-    })));
-  }
-  if (egg.试排) return;
-  if (!known) return void b.append(el('div', { class: 'xg-eggact' }, el('span', { class: 'xg-btn line', role: 'button', text: '打破这枚蛋', onclick: async () => { if (!(await ask('打破这枚蛋？', ['会直接看到它的名字和触发条件，以后在哪个聊天里都是打开的。']))) return; book.found[egg.编号] = { how: 'broken', at: Date.now() }; keep(); redraw(); } })));
-  // 模板：要什么设定；给小狗的那段折着，点开才看
-  const card = CARDS.find((c) => Album.forCard(egg, c));
-  b.append(el('div', { class: 'xg-eggtpl' }, [
-    el('p', {}, [el('b', { text: 'AU' }), card?.名字 || egg.卡]),
-    ...Album.need(egg).map(([n, t]) => el('p', {}, [el('b', { text: n }), t])),
-    el('p', { class: 'xg-link' }, el('u', { role: 'button', text: ui.eggSee ? '收起隐藏说明' : '查看给小狗的隐藏说明', onclick: () => { ui.eggSee = !ui.eggSee; redraw(); } })),
-    ui.eggSee ? el('p', { class: 'say', text: named(egg.给小狗) }) : null,
-  ]));
-  b.append(el('div', { class: 'xg-eggact' }, [
-    card ? el('span', { class: 'xg-btn', role: 'button', onclick: () => eggTemplate(egg, card) }, [el('i', { class: 'xg-paw', svg: PX.paw }), '照这枚写一篇']) : el('span', { class: 'xg-btn line off', text: '这张世界卡还没上架' }),
-    at.sealed ? el('span', { class: 'xg-btn line', role: 'button', text: '解封', onclick: () => { delete book.sealed[tag][egg.编号]; keep(); redraw(); } }) : null,
-  ]));
+    }))]));
+    list.scrollTop = y;
+  };
+  paint();
 }
 // 照模板写：把这枚蛋要的设定先替读者勾好，别的题照小狗随机，然后停在出发前那一页，想改还能回去改
 async function eggTemplate(egg, card) {
