@@ -1,0 +1,53 @@
+// 枕边梦：读者睡着以后，小狗从架上抽一本书，把另一个世界里的事塞进枕头。这里只管「抽」，不碰页面、不发请求
+// 每一楼新写好的正文配一场梦：抽一本书 → 抽设定（卡里的随机规则，外面做）→ 抽梗还是即兴 → 交给笔去写
+export const DEF = { on: false, api: '', mem: true, echo: true, lib: 70, clean: 80, tone: 'free', avoid: 3, grown: {} };
+export const SAY = { draw: '小狗正在翻箱倒柜……', write: '小狗正在偷偷往你的梦里塞点什么……', done: '昨晚，好像做了一个美梦。', fail: '糟糕，小狗把梦弄丢了……' };
+export const MARK = { draw: '📦', write: '✨', done: '💤', fail: '↻' }; // 首版的占位符号
+// 四种状态的素材放哪儿：先空着。香菜大王和 g老师的三段美卡像素动画做好以后，把路径填在这儿（相对扩展目录），原位换掉符号；
+// 文件没有、读不出来，照旧显示符号和文案
+export const ART = { draw: '', write: '', done: '', fail: '' };
+const pct = (v, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : d; };
+export const fix = (d) => ({ ...DEF, ...(d || {}), lib: pct(d?.lib, DEF.lib), clean: pct(d?.clean, DEF.clean), tone: d?.tone === 'fit' ? 'fit' : 'free', avoid: [2, 3].includes(d?.avoid) ? d.avoid : DEF.avoid, mem: d?.mem !== false, echo: d?.echo !== false, on: d?.on === true, grown: d?.grown && typeof d.grown === 'object' ? d.grown : {} });
+// 成人向只在读者确认过「这一对都是成年人」以后才算数：没确认，怎么拉都是全篇清水
+export const cleanOf = (d, key) => (d.grown?.[key] === true ? pct(d.clean, DEF.clean) : 100);
+const any = (l, rnd) => l[Math.min(l.length - 1, Math.floor(rnd() * l.length))];
+// 抽哪一本：先避开最近 avoid 次成功抽中的；卡少，就从最早的那一次开始放开，直到有得抽。
+// 一本：只能是它。两本：轮着来。三本、四本：固定轮转。recent 是成功过的世界，旧的在前
+export function pickWorld(cards, recent = [], avoid = 3, rnd = Math.random) {
+  if (!cards.length) return null;
+  let ban = recent.slice(-avoid);
+  for (;;) {
+    const pool = cards.filter((c) => !ban.includes(c.编号));
+    if (pool.length) return any(pool, rnd);
+    if (!ban.length) return null;
+    ban = ban.slice(1);
+  }
+}
+// 这一场的情节哪儿来：照滑块在本地掷一次。lib 是「精选梗库」占百分之几
+export const source = (lib, rnd = Math.random) => (rnd() * 100 < pct(lib, DEF.lib) ? 'lib' : 'free');
+// 从这张卡的梗里抽一个：没读过的优先；都读过了，开新的一轮（round 说明这一回是不是重新开始的）
+export function pickTrope(wants, used = [], rnd = Math.random) {
+  const all = (wants || []).filter((w) => w?.名);
+  if (!all.length) return null;
+  const fresh = all.filter((w) => !used.includes(w.名));
+  return { w: any(fresh.length ? fresh : all, rnd), round: !fresh.length };
+}
+// 成功以后才记：世界排进最近抽中的，梗记成读过。失败、重试都不走这里
+export function learn(hist, world, trope, round) {
+  const h = { recent: [...(hist?.recent || []), world].slice(-12), used: { ...(hist?.used || {}) } };
+  if (trope) h.used[world] = [...(round ? [] : h.used[world] || []), trope].filter((x, i, l) => l.indexOf(x) === i);
+  return h;
+}
+// 认一条回复的一个版本：发出的时间 + 第几个候选。老版本的酒馆时间只记到分钟，同一分钟里两条会撞：再对一下楼层和正文
+const hash = (t) => { let h = 5381; for (const ch of String(t)) h = ((h * 33) ^ ch.codePointAt(0)) >>> 0; return h.toString(36); };
+export const stamp = (m) => `${String(m?.send_date ?? '')}|${Number(m?.swipe_id) || 0}`;
+export const textMark = (m) => hash(String(m?.mes || '').slice(0, 400));
+// 找这一楼这个版本的梦：先照时间和候选号认，再对一下正文（删过候选、老版本时间只记到分钟，光看号会认错）
+export function find(dreams, m, i) {
+  const k = stamp(m); const th = textMark(m);
+  const a = dreams?.[k];
+  if (a && a.th === th) return [k, a];
+  for (const [key, r] of Object.entries(dreams || {})) if (r.th === th && (key === k || key.startsWith(`${k}~`) || r.i === i)) return [key, r];
+  return null;
+}
+export const keyFor = (dreams, m, i) => { const k = stamp(m); return dreams?.[k] ? `${k}~${i}~${textMark(m)}` : k; };

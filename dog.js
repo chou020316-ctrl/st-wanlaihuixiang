@@ -398,7 +398,12 @@ function sizeText(min, max) {
 // plan：接着补一章没写完的，把动笔前想好的那段还给它照着写，不叫它从头再想一遍
 // lock：思维链锁。预设里提到了思考标签才放，两头各一次：整段话的最前面，和紧挨着动笔的地方
 export const mullTag = (pen, tags = TAG) => { const all = [pen?.think, pen?.text, pen?.tail, pen?.end, ...Object.values(pen?.task || {}), ...(pen?.lay || []).map((x) => x.t || '')].join('\n').toLowerCase(); return [...tagsOf(tags), ...THINK].find((t) => all.includes(`<${t.toLowerCase()}>`) || all.includes(`</${t.toLowerCase()}>`)) || ''; };
-export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '', done = [], redo = null, half = '', more = 0, plan = '', lock = '', tags = TAG }) {
+// 枕边梦：读者睡着以后小狗塞进枕头的一篇短番外。一次写完，不留记录
+//  echo：触发这场梦的那一楼正文（可以没有）；clean：整篇里清水占百分之几，剩下的是成人向
+export const DREAM = '这是一场梦：一篇独立的短番外，一次写完，有头有尾，不留「未完待续」。它不是原来那个故事的后续，原来的故事不会因为它改变。';
+export const DREAM_ECHO = '（从上面这一段里取一句话、一个动作、一桩心事，或者没说完的情绪，让它在这一本的世界里长成另一段独立的故事。不接着上面往下写，也不用照着复述；世界和选定的设定以这一本为准。）';
+export const taste = (clean) => { const c = Math.max(0, Math.min(100, Math.round(Number(clean)))); return c >= 100 ? '内容偏好：全篇清水。' : `内容偏好：清水 ${c}%，成人向 ${100 - c}%。这是整篇篇幅和内容倾向的大致参考，不用精确去凑，先保证故事自然、完整。成人向的内容只限明确成年的角色、双方自愿的情境；拿不准就按清水写。`; };
+export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '', done = [], redo = null, half = '', more = 0, plan = '', lock = '', tags = TAG, dream = null }) {
   const mull = half ? '' : mullTag(pen, tags);
   const bolt = mull ? String(lock || '').replace(/<(\/?)story-record>/gi, `<$1${mull}>`).trim() : '';
   const sys = [bolt, WHO].filter(Boolean);
@@ -434,10 +439,13 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
     文风: !tone?.text ? '' : wrap.has('文风') ? `〔${tone.name}〕\n${tone.text}` : toneText,
     前情: [done.length ? block('前面几章点过的情节', `${done.map((x) => `· ${x}`).join('\n')}\n这些已经写进故事了，不要重演；它们自带的设定继续算数。`) : '', memo ? block('前情记录，已经发生的以它为准', memo) : '', prev.length ? block(ch.kind === 'view' ? '前面写过的，最后一章就是这次要换个视角再看的' : prev.length > 1 ? '前面几章' : '上一章', prev.map((x) => `第 ${x.no} 章${x.title ? `　${x.title}` : ''}\n${x.text}`).join('\n\n')) : ''].filter(Boolean).join('\n\n'),
   };
+  if (dream?.echo) S.主世界回响 = `${block('原来的故事刚讲到这儿', dream.echo)}\n${DREAM_ECHO}`;
   const who = ch.kind === 'view' ? ch.who || lead.user : '';
   const task = first ? [job(book.setup.pick?.mode === 'more' ? '留有后续' : '一发完'), book.from ? job('同一设定再开一本') : ''] : ch.kind === 'view' ? [job('换个视角'), `这次从${who}那边写。`] : [job('接着写')];
   const view = who ? `${who}的视角` : { third: '第三人称', char: `${lead.char}的视角`, user: `${lead.user}的视角` }[ch.view] || (/^@./.test(ch.view || '') ? `${ch.view.slice(1)}的视角` : '') || (first ? '人称和视角你来定，定了就从头到尾一致' : '人称和视角照前面写过的来');
-  const now = [`任务：${task.filter(Boolean).join('\n')}`];
+  const now = [`任务：${[...task, dream ? DREAM : ''].filter(Boolean).join('\n')}`];
+  if (dream && !P.我这次就想看) now.push('这一场没有指定情节：照这个世界和选定的设定，你自己构思一个故事。');
+  if (dream) now.push(taste(dream.clean));
   if (first && P.我这次就想看) now.push(`我这次就想看：\n${P.我这次就想看}`);
   const wants = [...(ch.want || []), ch.say].filter((x) => String(x || '').trim());
   if (wants.length) now.push(`${ch.kind === 'view' ? '想看那边的' : '这一章想看'}：\n${wants.map((x) => `· ${x}`).join('\n')}`);
@@ -462,8 +470,8 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
   if (pen?.tail) out.push(block('动笔前再看一遍', pen.tail));
   if (half) out.push(block('这一章动笔前已经想好的，照它接着写，不用再想一遍', clip(String(plan || ''), 8000)));
   else if (pen?.think) out.push(`【动笔前的思考】\n${pen.think}\n\n（思考的写法到这儿为止。${mull ? `这一段写在 <${mull}> 里，是稿子的一部分，读者会点开看：照上面的步骤一步一步写满，不跳步，不合并，不拿一句话带过。写多少都不算进正文的篇幅。` : ''}）`);
-  const form = [mull ? `<${mull}>\n${pen.think ? '照【动笔前的思考】一步一步写' : '动笔前的思考，照写作预设里说的写'}\n</${mull}>` : '', first && !half ? '<书名>八个字以内，不加书名号</书名>' : '', half ? '' : '<章名>六个字以内</章名>', `<正文>\n${half ? '只写接在后面的那部分' : '小说正文'}\n</正文>`, '<记录>\n五栏记录\n</记录>'].filter(Boolean).join('\n');
-  out.push(`【交稿】\n${[mull ? DONE.replace('只交小说正文和记录', '只交思考过程、小说正文和记录') : DONE, pen?.end].map((t) => String(t || '').trim()).filter(Boolean).join('\n')}\n\n${MEMO}\n\n按下面的样子交，尖括号里的标签照抄，标签外面什么都不写：\n${form}`);
+  const form = [mull ? `<${mull}>\n${pen.think ? '照【动笔前的思考】一步一步写' : '动笔前的思考，照写作预设里说的写'}\n</${mull}>` : '', first && !half ? `<书名>${dream ? '这场梦的篇名，' : ''}八个字以内，不加书名号</书名>` : '', half || dream ? '' : '<章名>六个字以内</章名>', `<正文>\n${half ? '只写接在后面的那部分' : '小说正文'}\n</正文>`, dream ? '' : '<记录>\n五栏记录\n</记录>'].filter(Boolean).join('\n');
+  out.push(`【交稿】\n${[(mull ? DONE.replace('只交小说正文和记录', '只交思考过程、小说正文和记录') : DONE).replace(dream ? '正文和记录' : '\u0000', '正文'), pen?.end].map((t) => String(t || '').trim()).filter(Boolean).join('\n')}\n\n${dream ? '' : `${MEMO}\n\n`}按下面的样子交，尖括号里的标签照抄，标签外面什么都不写：\n${form}`);
   if (mull) out.push(`${bolt && !flat(pen.think).includes(flat(bolt)) ? `${bolt}\n\n` : ''}现在开始。第一行就写 <${mull}>，要想的都写在这里面，不用在别处先想一遍；写完合上 </${mull}>，紧接着交 <${first ? '书名' : '章名'}>。`);
   return [{ role: 'system', content: sys.join('\n\n') }, { role: 'user', content: out.filter(Boolean).join('\n\n') }];
 }

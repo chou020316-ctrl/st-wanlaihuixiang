@@ -754,3 +754,48 @@ i.xg-tjico.none { display: grid; place-items: center; } i.xg-tjico.none svg { wi
 .xg-tjnote { margin: 10px 0 0; padding: 9px 11px 10px; border: 1px dashed var(--line); border-radius: 10px; }
 .xg-tjnote > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px; } .xg-tjnote b { font-size: 14.5px; } .xg-tjnote small { font-size: 12px; opacity: .6; } .xg-tjnote u { margin-left: auto; font-size: 12.5px; cursor: pointer; text-underline-offset: 3px; opacity: .8; } .xg-tjnote p { margin: 6px 0 0; font-size: 13px; opacity: .8; } .xg-tjnote .xg-ta { margin: 8px 0 0; border-radius: 11px; font-size: 15px; }
 .xg-tip.warn { color: #b4473d; opacity: 1; }
+
+/* 枕边梦·设置页：两头数字跟着走的滑条，方头方脑 */
+.xg-slide { margin-top: 2px; }
+.xg-slide-n { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+.xg-slide-n b { font-weight: 500; }
+.xg-slide.off { opacity: .45; }
+.xg-slide.off .xg-slide-n { padding-bottom: 6px; border-bottom: 8px solid var(--soft); }
+#xg-root .xg-slide input[type=range] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 34px; margin: 2px 0 0; padding: 0; border: 0; background: transparent; box-shadow: none; outline-offset: 2px; }
+#xg-root .xg-slide input[type=range]::-webkit-slider-runnable-track { height: 8px; border: 0; border-radius: 0; background: linear-gradient(to right, var(--pill) var(--v, 50%), var(--soft) var(--v, 50%)); }
+#xg-root .xg-slide input[type=range]::-moz-range-track { height: 8px; border: 0; border-radius: 0; background: linear-gradient(to right, var(--pill) var(--v, 50%), var(--soft) var(--v, 50%)); }
+#xg-root .xg-slide input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; margin-top: -7px; border: 3px solid var(--pill); border-radius: 0; background: var(--card); box-shadow: none; }
+#xg-root .xg-slide input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 3px solid var(--pill); border-radius: 0; background: var(--card); box-shadow: none; }
+.xg-qh.mini { margin: 12px 0 6px; }
+.xg-tip.warn { opacity: 1; color: #a8452e; }
+
+/* 枕边梦：折在聊天气泡里的那一栏。颜色跟着气泡自己的字色走，深色浅色的酒馆主题都不用另配 */
+/* order：工作台的小兔布局把气泡里的东西排成一列，正文是 2、图片附件是 3、按钮是 8，梦排在正文和附件后面、按钮前面 */
+.xg-dream { order: 4; clear: both; margin: 12px var(--mes-right-spacing, 30px) 8px 0; border: 2px solid color-mix(in srgb, currentColor 24%, transparent); background: color-mix(in srgb, currentColor 5%, transparent); font-size: .93em; line-height: 1.7; text-shadow: none; text-align: left; }
+html[data-xfs] #chat .xg-dream { margin-right: 0; }
+.xg-dream, .xg-dream * { box-sizing: border-box; }
+.xg-dream [hidden] { display: none !important; }
+.xg-dream-bar { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; }
+.xg-dream-bar[role=button], .xg-dream-fromh, .xg-dream-btn, .xg-dream-shut { cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; }
+.xg-dream-mark { flex: none; width: 24px; text-align: center; font-style: normal; }
+.xg-dream-art { flex: none; width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; }
+.xg-dream-say { flex: 1; min-width: 0; }
+.xg-dream-chev { flex: none; width: 9px; height: 9px; margin: -5px 5px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: .5; }
+[aria-expanded=true] > .xg-dream-chev { margin-top: 5px; transform: rotate(-135deg); }
+.xg-dream-btn { flex: none; display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border: 2px solid color-mix(in srgb, currentColor 45%, transparent); }
+.xg-dream-why { padding: 0 10px 9px 42px; margin-top: -4px; font-size: .92em; opacity: .6; }
+.xg-dream-body { padding: 12px 12px 4px; border-top: 2px solid color-mix(in srgb, currentColor 24%, transparent); }
+.xg-dream-lead { font-size: .9em; opacity: .55; }
+.xg-dream-title { margin: 2px 0 10px; font-size: 1.14em; font-weight: 700; line-height: 1.45; }
+.xg-dream-text p { margin: 0 0 .75em; }
+.xg-dream-fromh { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 4px; border-top: 2px dotted color-mix(in srgb, currentColor 24%, transparent); font-size: .92em; opacity: .75; }
+.xg-dream-fromh::after { content: ""; width: 8px; height: 8px; margin: -4px 5px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: .6; }
+.xg-dream-fromh[aria-expanded=true]::after { margin-top: 4px; transform: rotate(-135deg); }
+.xg-dream-from { padding-bottom: 8px; font-size: .92em; }
+.xg-dream-from p { display: flex; gap: 12px; margin: 0; padding: 3px 0; }
+.xg-dream-from b { flex: none; width: 2.6em; font-weight: 400; opacity: .55; }
+.xg-dream-from em { display: block; font-style: normal; }
+.xg-dream-shut { display: flex; align-items: center; justify-content: center; min-height: 44px; border-top: 2px dotted color-mix(in srgb, currentColor 24%, transparent); font-size: .92em; opacity: .75; }
+.xg-dream[data-st=draw] .xg-dream-mark, .xg-dream[data-st=write] .xg-dream-mark { animation: xg-dream-wait 1.1s steps(2, jump-none) infinite; }
+@keyframes xg-dream-wait { from { opacity: 1; } to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .xg-dream [class] { animation: none !important; } }

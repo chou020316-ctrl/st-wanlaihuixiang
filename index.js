@@ -11,6 +11,7 @@ import { FONT } from './pixelfont.js';
 import { shelfEgg } from './egg.js';
 import * as Codex from './codex.js';
 import { zip, unzip, crc32 } from './zip.js';
+import * as Dream from './dream.js';
 
 const NAME = 'wanlai';
 const HERE = new URL('.', import.meta.url).href;
@@ -1991,6 +1992,7 @@ function setPage(b) {
     lineTo('写作预设', preName(), () => go('写作预设', presPage)),
     lineTo('读什么', readSay(), () => go('读什么', readSetPage)),
     lineTo('路上的广播', `${radioOf().length} 句`, () => go('路上的广播', radioPage)),
+    lineTo('枕边梦', dconf().on ? (dreamApi() ? '开着' : '开着，还没挑接口') : '关着', () => go('枕边梦', dreamPage)),
   ]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '值班小狗' })), capsule(Object.entries(DOGS), dogNow(), (k) => { s.dog = k; keep(); redraw(); })]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '正文的字' })), capsule([['s', '小'], ['m', '中'], ['l', '大'], ['xl', '特大']], s.fz, (k) => { s.fz = k; keep(); redraw(); }), el('div', { class: 'xg-read xg-try', 'data-fz': s.fz }, el('p', { text: '字这么大，看着舒服就留着。' }))]));
@@ -2680,6 +2682,281 @@ function addPage(b, card, P) {
     el('p', { class: 'xg-tip mid', text: '只加进这一回开的书。下次再开这张卡，卡还是原样。' }));
 }
 
+// ---------- 枕边梦 ----------
+// 酒馆里他每回完一楼，小狗悄悄从架上抽一本书、抽好设定，用单独挑的接口写一篇短番外，折在那一楼的气泡底下。
+// 梦不进聊天正文、不进世界书、不进主线记忆：正文单独存成一个文件（一份聊天一个），页面上只是画出来给人看。
+// 只有 MESSAGE_RECEIVED（真的新写好一楼、新刷出一个候选）才会去写；翻历史、换聊天、重画、展开收起，都只读存好的
+const DLEN = { s: ['短', 800, 1500], m: ['中', 1500, 2500], l: ['长', 2500, 4000] };
+function dconf() {
+  const s = conf();
+  if (!s.dream || s.dream.v !== 1) s.dream = { ...Dream.fix(s.dream), len: DLEN[s.dream?.len] ? s.dream.len : 'm', v: 1 };
+  return s.dream;
+}
+const dreamApi = () => { const d = dconf(); const a = conf().apis.find((x) => x.id === d.api); return a?.url?.trim() && a?.model?.trim() ? a : null; };
+// 一份聊天的梦分开放：目录一个文件（哪一楼、抽到了什么、状态），正文每四十场一个文件。每写完一场只重存目录和它那一页，聊得再长也不用整份重传
+const DFILE = (id, pg = null) => `wanlai-dream-${id}${pg === null ? '' : `-${pg}`}.json`;
+const DPAGE = 40;
+const dstore = new Map(); // 梦的文件：id → { id, data, saving }
+const dlive = new Map(); // 正在抽、正在写的：`${id}/${key}` → { state, ctrl }
+const dopen = new Set(); // 展开着的那几场，重画以后照旧开着
+const dfrom = new Set();
+let dnow = null; // 眼下这份聊天的梦
+async function dreamBox(make = false) {
+  const c = ctx();
+  const meta = c.chatMetadata;
+  if (!meta) return null;
+  let id = meta.wanlai_dream;
+  if (!id) { if (!make) return null; id = meta.wanlai_dream = newId(); try { await (c.saveMetadata?.() ?? c.saveMetadataDebounced?.()); } catch { /* 存不上就下回再认 */ } }
+  let box = dstore.get(id);
+  if (!box) {
+    box = { id, data: { 格式: '小狗的梦 1', dreams: {}, hist: { recent: [], used: {} } }, queue: Promise.resolve() };
+    dstore.set(id, box);
+    box.ready = Books.get(`/user/files/${DFILE(id)}`).then(async (j) => {
+      if (!j?.dreams) return;
+      const pages = await Promise.all([...new Set(Object.values(j.dreams).map((r) => r.pg).filter((n) => Number.isInteger(n)))].map((n) => Books.get(`/user/files/${DFILE(id, n)}`).then((t) => [n, t]).catch(() => [n, {}])));
+      const text = Object.fromEntries(pages);
+      for (const [k, r] of Object.entries(j.dreams)) { const t = text[r.pg]?.[k]; if (r.state === 'done' && !t?.text) continue; if (!box.data.dreams[k]) box.data.dreams[k] = { ...r, ...(t || {}) }; } // 正文那一页丢了的，这一场就当没有
+      box.data.hist = j.hist || box.data.hist;
+    }).catch(() => { /* 还没有这个文件 */ });
+  }
+  await box.ready;
+  return box;
+}
+function dreamKeep(box, rec = null) { // rec：刚写成的那一场，它的正文那一页也要存
+  return (box.queue = box.queue.then(async () => {
+    const all = Object.entries(box.data.dreams);
+    if (rec?.state === 'done') {
+      if (!Number.isInteger(rec.pg)) { const top = Math.max(-1, ...all.map(([, r]) => (Number.isInteger(r.pg) ? r.pg : -1))); rec.pg = top >= 0 && all.filter(([, r]) => r.pg === top).length < DPAGE ? top : top + 1; }
+      await Books.save(DFILE(box.id, rec.pg), Object.fromEntries(all.filter(([, r]) => r.pg === rec.pg && r.state === 'done').map(([k, r]) => [k, { title: r.title, text: r.text }])));
+    }
+    await Books.save(DFILE(box.id), { 格式: box.data.格式, hist: box.data.hist, dreams: Object.fromEntries(all.map(([k, { title, text, ...r }]) => [k, r])) });
+  }).catch((e) => console.warn('[万籁回响] 梦没存上', e)));
+}
+// 能自己开书的位面：不要空白卡；要紧的题都得有现成的选项可抽（要读者自己填字的那种，小狗替不了）
+const dreamWorlds = (p) => worlds().filter((c) => questions(c).filter((q) => q.要紧).every((q) => optsOf(q, p).length));
+// 抽：全在本地，不花次数。抽好的记在这场梦上，重试还用这一份
+function dreamDraw(box, p) {
+  const d = dconf();
+  const list = dreamWorlds(p);
+  const card = Dream.pickWorld(list, box.data.hist.recent, d.avoid);
+  if (!card) return null;
+  const P = { a: {}, more: '', want: [], wantOwn: [], say: '', no: '', mode: 'one', view: '', tone: '' };
+  roll(card, P, p);
+  let trope = null; let round = false;
+  if (Dream.source(d.lib) === 'lib') { const t = Dream.pickTrope(wantsOf(card), box.data.hist.used[card.编号] || []); if (t) { trope = t.w.名; round = t.round; P.want = [trope]; } }
+  const fit = (card.适配文风 || []).filter((id) => toneOf(id));
+  const tone = d.tone === 'fit' && fit.length ? pickN(fit, 1)[0] : '';
+  const picks = questions(card).map((q) => { const a = P.a[q.编号]; const O = optsOf(q, p); const on = O.filter((o) => a?.on?.includes(o.key)).map((o) => o.show); return on.length ? `${named(q.问, p).replace(/[？?]\s*$/, '')}：${on.join('、')}` : ''; }).filter(Boolean);
+  return { world: card.编号, worldName: card.名字, cat: card.分类, parts: brief(card, P, p).filter(([k]) => k !== '写法'), picks, trope, round, tone, tn: toneOf(tone)?.name || '', clean: Dream.cleanOf(d, p.key), len: d.len, mem: d.mem, echo: d.echo, cast: castCopy(castNow(p)) };
+}
+async function dreamMem(who, before) {
+  const out = [];
+  for (const m of mems()) { try { const t = heard(await m.read(before), who).text.slice(0, 16000); if (t) out.push({ name: m.name, text: t }); } catch (e) { console.warn('[万籁回响] 读不到' + m.name, e); } }
+  return out;
+}
+const dreamFail = (box, key, rec, err) => { Object.assign(rec, { state: 'fail', err: String(err || '').slice(0, 80) }); dlive.delete(`${box.id}/${key}`); dreamKeep(box); dreamSync(); };
+// 写：只发一次请求。成了才记「最近抽中的世界」和「读过的梗」
+async function dreamWrite(box, key, rec) {
+  const lk = `${box.id}/${key}`;
+  if (dlive.has(lk)) return;
+  const api = dreamApi();
+  if (!api) return void dreamFail(box, key, rec, '还没给枕边梦挑接口');
+  const me = { state: 'write', ctrl: new AbortController() };
+  dlive.set(lk, me); dreamSync();
+  try {
+    const c = ctx();
+    const w = rec.draw;
+    const pr = rec.pair;
+    const who = { char: pr.char, user: pr.user };
+    const ch0 = c.characters?.find((x) => x.avatar === pr.key);
+    if (!ch0) throw new Error('找不到这张角色卡了');
+    const book = { id: 'dream', title: '', world: w.world, worldName: w.worldName, cat: w.cat, pair: pr, cast: w.cast, setup: { parts: w.parts, pick: { mode: 'one' } }, tone: w.tone, chapters: [] };
+    const lore = await loreOf(pr.key);
+    book.mats = {
+      card: Dog.cardText(ch0, who, hotWay()) || '',
+      lore: conf().read.lore ? Dog.loreText(lore.flatMap((k) => k.entries.filter((e) => readIt(pr.key, k.name, e))), who, hotWay()) : '',
+      persona: pair().key === pr.key ? heard(c.powerUserSettings?.persona_description, who).text : '',
+      chat: '', mem: w.mem && pair().key === pr.key ? await dreamMem(who, rec.i + 1) : [],
+    };
+    if (w.tone && !toneOf(w.tone)) await loadTones();
+    const tone = toneOf(w.tone);
+    const lead = leadOf(book);
+    const pen = await style(lead, false);
+    const [, min, max] = DLEN[w.len] || DLEN.m;
+    const messages = Dog.compose({ pen, tone: tone ? { name: tone.name, text: Dog.fill(tone.text, lead), shift: false } : null, book, ch: { kind: 'first', min, max, want: [], say: '', view: '' }, tags: conf().tag, lock: lockNow(), dream: { echo: w.echo ? rec.echo || '' : '', clean: w.clean } });
+    const got = await Dog.ask(api, messages, { signal: me.ctrl.signal, headers: csrf });
+    const sh = Dog.sheet(got.text, true, conf().tag);
+    if (!sh.text) throw new Error(/filter|safety|prohibited|blocked/i.test(got.finish) ? '接口那头把这次拦下了' : '接口回了话，里面没有正文');
+    if (!/正文/.test(got.text) && Dog.count(sh.text) < 160 && /抱歉|对不起|无法|不能|sorry|can(?:no|')t|unable/i.test(sh.text)) throw new Error('这个模型没接这一单');
+    Object.assign(rec, { state: 'done', title: sh.book || sh.title || '', text: sh.text, at: Date.now(), by: api.model, err: '' });
+    delete rec.echo; delete rec.draw.parts; // 写成了：那一楼的正文、发给笔的整份设定都不用再留，「来处」要看的几样另外记着
+    box.data.hist = Dream.learn(box.data.hist, w.world, w.trope, w.round);
+    dlive.delete(lk);
+    await dreamKeep(box, rec);
+    dreamSync();
+  } catch (e) { dreamFail(box, key, rec, e?.name === 'AbortError' ? '停下了' : e?.message || '没写成'); }
+}
+// 新写好的一楼：一个版本只自动写一回
+async function dreamOn(id, type) {
+  try {
+    const d = dconf();
+    if (!d.on || type === 'first_message') return;
+    const c = ctx();
+    const m = c.chat?.[id];
+    const p = pair();
+    if (!m || m.is_user || m.is_system || !String(m.mes || '').trim() || !p.key) return;
+    await new Promise((r) => setTimeout(r, 600)); // 等别的扩展把这一楼收拾完
+    if (ctx().chat?.[id] !== m) return;
+    const box = await dreamBox(true);
+    if (!box || ctx().chat?.[id] !== m) return;
+    dnow = box;
+    const hit = Dream.find(box.data.dreams, m, id);
+    if (hit) return;
+    const stale = box.data.dreams[Dream.stamp(m)];
+    if (stale && stale.i === id && document.querySelector(`#chat .mes[mesid="${id}"] > .mes_block > .xg-dream[data-k="${CSS.escape(Dream.stamp(m))}"]`)) { stale.th = Dream.textMark(m); dreamKeep(box); return; } // 同一个版本接着写长了：还是那一场梦
+    const key = Dream.keyFor(box.data.dreams, m, id);
+    const rec = box.data.dreams[key] = { i: id, th: Dream.textMark(m), state: 'wait', pair: { char: p.char, user: p.user, key: p.key }, at: Date.now() };
+    dlive.set(`${box.id}/${key}`, { state: 'draw' }); dreamSync();
+    if (!libDone) await loadLib();
+    if (!CARDS.length) await loadCards();
+    if (!TONES.length && d.tone === 'fit') await loadTones();
+    dlive.delete(`${box.id}/${key}`);
+    if (!dreamApi()) { say('info', '枕边梦还没挑接口：到 设置 › 枕边梦 里挑一个。'); return void dreamFail(box, key, rec, '还没给枕边梦挑接口'); }
+    const draw = dreamDraw(box, leadNow());
+    if (!draw) { say('info', '架上还没有小狗能自己开的位面，这一场梦先不做。'); return void dreamFail(box, key, rec, '架上没有能自己开书的位面'); }
+    rec.draw = draw;
+    if (draw.echo) rec.echo = heard(m.mes, { char: p.char, user: p.user }).text.slice(0, 6000);
+    await dreamKeep(box);
+    await dreamWrite(box, key, rec);
+  } catch (e) { console.warn('[万籁回响] 枕边梦', e); }
+}
+async function dreamRetry(box, key) {
+  const rec = box.data.dreams[key];
+  if (!rec || dlive.has(`${box.id}/${key}`)) return;
+  if (!dreamApi()) { say('info', '枕边梦还没挑接口：到 设置 › 枕边梦 里挑一个。'); return; }
+  if (!rec.draw) { // 上回连书都没抽成：现在补抽一次
+    if (!libDone) await loadLib();
+    const draw = pair().key === rec.pair.key ? dreamDraw(box, leadNow()) : null;
+    if (!draw) return void say('info', '架上还没有小狗能自己开的位面。');
+    rec.draw = draw;
+    const m = ctx().chat?.[rec.i];
+    if (draw.echo && m && Dream.textMark(m) === rec.th) rec.echo = heard(m.mes, rec.pair).text.slice(0, 6000);
+  }
+  await dreamWrite(box, key, rec);
+}
+// 画：把存好的梦折在那一楼底下。只读不写，不发请求
+const dmark = (st) => (Dream.ART[st] ? el('img', { class: 'xg-dream-art', src: HERE + Dream.ART[st], alt: '', onerror: (e) => e.currentTarget.replaceWith(el('span', { class: 'xg-dream-mark', text: Dream.MARK[st] })) }) : el('span', { class: 'xg-dream-mark', text: Dream.MARK[st] }));
+function dreamBar(box, key, rec) {
+  const lk = `${box.id}/${key}`;
+  const st = dlive.get(lk)?.state || (rec.state === 'done' ? 'done' : 'fail');
+  const err = rec.state === 'wait' && !dlive.has(lk) ? '上回写到一半断了' : rec.err || '';
+  const node = el('div', { class: 'xg-dream', 'data-k': key, 'data-st': st });
+  const head = el('div', { class: 'xg-dream-bar' }, [dmark(st), el('span', { class: 'xg-dream-say', text: Dream.SAY[st] })]);
+  node.append(head);
+  if (st === 'fail') {
+    head.append(el('span', { class: 'xg-dream-btn', role: 'button', text: '重试', onclick: (e) => { e.stopPropagation(); dreamRetry(box, key); } }));
+    if (err) node.append(el('div', { class: 'xg-dream-why', text: err }));
+  }
+  if (st !== 'done') return node;
+  const w = rec.draw || {};
+  const body = el('div', { class: 'xg-dream-body', hidden: !dopen.has(lk) });
+  const from = el('div', { class: 'xg-dream-from', hidden: !dfrom.has(lk) }, [
+    el('p', {}, [el('b', { text: 'AU' }), w.worldName || '']),
+    el('p', {}, [el('b', { text: '设定' }), el('span', {}, (w.picks?.length ? w.picks : ['（这个位面没有要抽的设定）']).map((t) => el('em', { text: t })))]),
+    el('p', {}, [el('b', { text: '梗' }), w.trope || '即兴创作']),
+    el('p', {}, [el('b', { text: '文风' }), w.tn || '自由发挥']),
+  ]);
+  const fromH = el('div', { class: 'xg-dream-fromh', role: 'button', 'aria-expanded': String(dfrom.has(lk)), text: '查看这场梦的来处', onclick: () => { const on = from.hidden; from.hidden = !on; fromH.setAttribute('aria-expanded', String(on)); if (on) dfrom.add(lk); else dfrom.delete(lk); } });
+  body.append(el('div', { class: 'xg-dream-lead', text: '今夜，你梦见了……' }), rec.title ? el('div', { class: 'xg-dream-title', text: rec.title }) : '', el('div', { class: 'xg-dream-text' }, String(rec.text || '').split(/\n+/).filter((t) => t.trim()).map((t) => el('p', { text: t.trim() }))), fromH, from);
+  head.setAttribute('role', 'button'); head.setAttribute('aria-expanded', String(dopen.has(lk)));
+  head.append(el('i', { class: 'xg-dream-chev' }));
+  head.onclick = () => { const on = body.hidden; body.hidden = !on; head.setAttribute('aria-expanded', String(on)); if (on) dopen.add(lk); else dopen.delete(lk); };
+  body.append(el('div', { class: 'xg-dream-shut', role: 'button', text: '收起', onclick: () => { head.click(); node.scrollIntoView({ block: 'nearest' }); } }));
+  node.append(body);
+  return node;
+}
+let dsyncT = 0;
+function dreamSync() { cancelAnimationFrame(dsyncT); dsyncT = requestAnimationFrame(dreamPaint); }
+function dreamPaint() {
+  const chatEl = document.getElementById('chat');
+  if (!chatEl) return;
+  const box = dnow;
+  const chat = ctx().chat || [];
+  for (const mes of chatEl.querySelectorAll('.mes')) {
+    const i = Number(mes.getAttribute('mesid'));
+    const m = chat[i];
+    const old = mes.querySelector(':scope > .mes_block > .xg-dream');
+    const hit = box && m && !m.is_user && !m.is_system ? Dream.find(box.data.dreams, m, i) : null;
+    if (!hit) { old?.remove(); continue; }
+    const [key, rec] = hit;
+    const lk = `${box.id}/${key}`;
+    const st = dlive.get(lk)?.state || (rec.state === 'done' ? 'done' : 'fail');
+    const sig = `${key}|${st}|${rec.at}|${rec.err || ''}`;
+    if (old?.dataset.sig === sig) continue;
+    const node = dreamBar(box, key, rec); node.dataset.sig = sig;
+    if (old) old.replaceWith(node); else (mes.querySelector('.mes_block') || mes).append(node);
+  }
+}
+async function dreamChat() { // 换了聊天、刚进门：认一下这份聊天有没有梦，有就画上
+  dnow = null; dreamPaint();
+  try { const box = await dreamBox(false); if (box && ctx().chatMetadata?.wanlai_dream === box.id) { dnow = box; dreamSync(); } } catch { /* 读不出来就不画 */ }
+}
+function dreamStart() {
+  const c = ctx();
+  const T = c.eventTypes || {};
+  const on = (t, f) => { if (t) c.eventSource?.on?.(t, f); };
+  on(T.MESSAGE_RECEIVED || 'message_received', (id, type) => dreamOn(Number(id), type));
+  on(T.CHAT_CHANGED || 'chat_id_changed', dreamChat);
+  for (const t of [T.CHARACTER_MESSAGE_RENDERED, T.MESSAGE_SWIPED, T.MESSAGE_UPDATED, T.MESSAGE_DELETED, T.MORE_MESSAGES_LOADED]) on(t, dreamSync);
+  on(T.MESSAGE_EDITED, (id) => { // 改了这一楼的字：梦还是它的
+    const m = ctx().chat?.[id]; const r = dnow?.data.dreams[m ? Dream.stamp(m) : ''];
+    if (r && document.querySelector(`#chat .mes[mesid="${id}"] > .mes_block > .xg-dream[data-k="${CSS.escape(Dream.stamp(m))}"]`)) { r.th = Dream.textMark(m); r.i = Number(id); dreamKeep(dnow); }
+    dreamSync();
+  });
+  const chatEl = document.getElementById('chat');
+  if (chatEl) new MutationObserver((l) => { if (dnow && l.some((x) => [...x.addedNodes].some((n) => n.classList?.contains('mes')))) dreamSync(); }).observe(chatEl, { childList: true });
+  dreamChat();
+}
+// 设置页
+function slide(left, right, v, put) {
+  const a = el('b', {}); const z = el('b', {});
+  const say2 = (n) => { a.textContent = `${left} ${n}%`; z.textContent = `${right} ${100 - n}%`; };
+  const i = el('input', { type: 'range', min: 0, max: 100, step: 5, value: String(v), 'aria-label': `${left}和${right}各占多少`, oninput: (e) => { const n = Number(e.target.value); say2(n); e.target.style.setProperty('--v', `${n}%`); put(n); } });
+  i.style.setProperty('--v', `${v}%`); say2(v);
+  return el('div', { class: 'xg-slide' }, [el('div', { class: 'xg-slide-n' }, [a, z]), i]);
+}
+function dreamPage(b) {
+  const s = conf(); const d = dconf();
+  const p = pair();
+  const api = dreamApi();
+  b.append(el('div', { class: 'xg-q first' }, [el('div', { class: 'xg-qh' }, el('b', { text: '枕边梦' })), capsule([[0, '关'], [1, '开']], d.on ? 1 : 0, (k) => { d.on = !!k; keep(); redraw(); if (d.on) dreamChat(); }),
+    el('p', { class: 'xg-tip near', text: '开着的时候，酒馆里他每回完一楼，小狗会悄悄多发一次请求，写一场梦折在那一楼底下。也就是每一楼多花一次。翻旧楼、换聊天、展开收起都不花。' })]));
+  b.append(el('div', { class: 'xg-lns' }, [lineTo('梦用的接口', api ? apiName(api) : '还没挑', () => go('梦用的接口', dreamApiPage))]));
+  if (d.on && !api) b.append(el('p', { class: 'xg-tip near warn', text: '还没挑接口，梦写不了。小狗不会自己拿平时写书的那个接口顶上，点上面那一行挑一个。' }));
+  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '读取记忆' })), capsule([[1, '读'], [0, '不读']], d.mem ? 1 : 0, (k) => { d.mem = !!k; keep(); }),
+    el('p', { class: 'xg-tip near', text: mems().length ? `读${mems().map((m) => m.name).join('、')}替原来的故事记着的前情，只拿来认人。` : '现在没有装着能读的记忆插件（柏宝书、千千结），开着也读不到。' })]));
+  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '参考本楼最新正文' })), capsule([[1, '参考'], [0, '不参考']], d.echo ? 1 : 0, (k) => { d.echo = !!k; keep(); }),
+    el('p', { class: 'xg-tip near', text: '只看触发这场梦的那一楼的故事正文；状态栏、折叠栏、作者的话不算。那一楼没有正文，就不参考，不会去翻别的楼。' })]));
+  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '剧情来源' })), slide('精选梗库', '即兴创作', d.lib, (n) => { d.lib = n; keep(); }),
+    el('p', { class: 'xg-tip near', text: '每一场在本地掷一次：抽中梗库，就从那张世界卡里挑一个没读过的梗；抽中即兴，不带梗，让模型照世界和设定自己想。' })]));
+  const sure = d.grown[p.key] === true;
+  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '内容偏好' })),
+    sure ? slide('清水', '18+', d.clean, (n) => { d.clean = n; keep(); }) : el('div', { class: 'xg-slide off' }, [el('div', { class: 'xg-slide-n' }, [el('b', { text: '清水 100%' }), el('b', { text: '18+ 0%' })])]),
+    el('p', { class: 'xg-tip near', text: sure ? '这是一篇梦里面的大致倾向，随请求一起告诉模型，不是抽中哪一种的概率。模型接不接成人向，看你用的模型。' : '现在只写清水。成人向只用在明确成年的角色身上：先在下面确认这一对。' }),
+    p.key ? el('div', { class: 'xg-qh mini' }, el('small', { text: `${p.char}和${p.user || '我'}，都是成年人` })) : el('p', { class: 'xg-tip near', text: '打开一个角色的聊天，才能给那一对确认年龄。' }),
+    p.key ? capsule([[0, '没确认'], [1, '确认，都成年']], sure ? 1 : 0, (k) => { if (k) d.grown[p.key] = true; else delete d.grown[p.key]; keep(); redraw(); }) : '']));
+  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '文风' })), capsule([['free', '自由发挥'], ['fit', '从本卡适配文风随机']], d.tone, (k) => { d.tone = k; keep(); })]));
+  b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '篇幅' })), capsule(Object.entries(DLEN).map(([k, [n, lo, hi]]) => [k, `${n} ${lo}–${hi}`]), d.len, (k) => { d.len = k; keep(); })]));
+  b.append(el('p', { class: 'xg-tip', text: `小狗会从能自己开书的位面里抽（现在 ${dreamWorlds(leadNow()).length} 个），尽量避开最近三场去过的。这一页只管枕边梦，不动酒馆的正文，也不动你手动开书的设置。` }));
+}
+function dreamApiPage(b) {
+  const s = conf(); const d = dconf();
+  const list = s.apis.filter((a) => a.url?.trim() && a.model?.trim());
+  b.append(el('p', { class: 'xg-tip first', text: list.length ? '梦用哪个接口写，在这儿单独挑。可以跟平时写书的是同一个，但得你自己点一下，小狗不会替你挑。' : '还没有存着的接口。先去 设置 › 接口 里加一个，再回来挑。' }));
+  b.append(...list.map((a) => el('div', { class: `xg-pick ${a.id === d.api ? 'on' : ''}`, role: 'button', onclick: () => { d.api = a.id === d.api ? '' : a.id; keep(); redraw(); } }, [el('i', { class: 'dot' }), el('p', {}, [el('b', { text: apiName(a) }), el('small', { text: [hostOf(a.url), a.name?.trim() ? a.model : ''].filter(Boolean).join('，') })])])));
+  b.append(el('div', { class: 'xg-two-l' }, [el('span', { class: 'xg-btn line', role: 'button', text: '去接口那一页', onclick: () => go('接口', apisPage) })]));
+}
+
 // ---------- 进门的地方 ----------
 function addEntry() {
   const menu = document.getElementById('extensionsMenu');
@@ -2693,6 +2970,7 @@ function start() {
   c.eventSource?.on?.(c.eventTypes?.CHAT_CHANGED || 'chat_id_changed', () => { if (root && !root.hidden && stack.length === 1) show(); });
   window.Wanlai = { open, close };
   loadCards(); loadLib();
+  dreamStart();
   diskVer().then((v) => { Upd.ver = v; });
   setTimeout(() => { if (!Upd.at) checkUpd(); }, 26000); // 酒馆打开一会儿以后悄悄看一次
 }
