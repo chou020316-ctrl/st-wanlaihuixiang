@@ -2947,7 +2947,6 @@ function dreamPage(b) {
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '文风' })), capsule([['free', '自由发挥'], ['fit', '从本卡适配文风随机']], d.tone, (k) => { d.tone = k; keep(); })]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '篇幅' })), capsule([...Object.entries(DLEN).map(([k, [n]]) => [k, n]), ['x', '自己调']], d.len, (k) => { d.len = k; keep(); redraw(); }),
     d.len === 'x' ? lenBox(dconf, 100, 200) : el('p', { class: 'xg-tip near', text: `${DLEN[d.len][1]}–${DLEN[d.len][2]} 字` })]));
-  b.append(el('p', { class: 'xg-tip', text: `小狗会从能自己开书的位面里抽（现在 ${dreamWorlds(leadNow()).length} 个），尽量避开最近三场去过的。这一页只管枕边梦，不动酒馆的正文，也不动你手动开书的设置。` }));
 }
 function dreamApiPage(b) {
   const s = conf(); const d = dconf();

@@ -402,7 +402,7 @@ export const mullTag = (pen, tags = TAG) => { const all = [pen?.think, pen?.text
 //  echo：触发这场梦的那一楼正文（可以没有）；clean：整篇里清水占百分之几，剩下的是成人向
 export const DREAM = '这是一场梦：一篇独立的短番外，一次写完，有头有尾，不留「未完待续」。它不是原来那个故事的后续，原来的故事不会因为它改变。';
 export const DREAM_ECHO = '（从上面这一段里取一句话、一个动作、一桩心事，或者没说完的情绪，让它在这一本的世界里长成另一段独立的故事。不接着上面往下写，也不用照着复述；世界和选定的设定以这一本为准。）';
-export const taste = (clean) => { const c = Math.max(0, Math.min(100, Math.round(Number(clean)))); return c >= 100 ? '内容偏好：全篇清水。' : `内容偏好：清水 ${c}%，成人向 ${100 - c}%。这是整篇篇幅和内容倾向的大致参考，不用精确去凑，先保证故事自然、完整。成人向的内容只限明确成年的角色、双方自愿的情境；拿不准就按清水写。`; };
+export const taste = (clean) => { const c = Math.max(0, Math.min(100, Math.round(Number(clean)))); return c >= 100 ? '内容偏好：全篇清水。' : `内容偏好：清水 ${c}%，成人向 ${100 - c}%。这是整篇篇幅和内容倾向的大致参考，不用精确去凑，先保证故事自然、完整。成人向的内容只写成年角色。`; };
 export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '', done = [], redo = null, half = '', more = 0, plan = '', lock = '', tags = TAG, dream = null }) {
   const mull = half ? '' : mullTag(pen, tags);
   const bolt = mull ? String(lock || '').replace(/<(\/?)story-record>/gi, `<$1${mull}>`).trim() : '';
