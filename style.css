@@ -821,3 +821,18 @@ html[data-xfs] #chat .xg-dream { margin-right: 0; }
 .xg-eggtile img { display: block; width: 72%; height: auto; margin: 0 auto; }
 .xg-eggtile i { position: absolute; right: 10%; bottom: 29px; width: 19px; height: 19px; }
 .xg-eggtile b { display: block; font-size: 14px; letter-spacing: 2px; }
+.xg-eggtile.met b, .xg-eggtile.broken b { letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
+.xg-eggtile.sealed b { text-decoration: line-through; text-decoration-thickness: 2px; }
+.xg-eggtile.broken img { opacity: .78; }
+.xg-eggtile i.star { width: 17px; height: 17px; }
+.xg-eggtile i.crack { right: auto; left: 50%; bottom: auto; top: 12%; width: 22%; height: auto; margin-left: -11%; }
+.xg-eggtpl { margin: 0 0 14px; padding: 10px 12px; border: 2px dashed #d6bb96; font-size: 14px; }
+.xg-eggtpl p { display: flex; gap: 12px; margin: 0; padding: 2px 0; }
+.xg-eggtpl p b { flex: none; width: 3.2em; font-weight: 500; opacity: .6; }
+.xg-eggtpl p.xg-link { display: block; margin-top: 6px; }
+.xg-eggtpl p.say { display: block; margin-top: 6px; padding-top: 8px; border-top: 2px dotted #d6bb96; line-height: 1.7; }
+.xg-eggact { display: flex; flex-wrap: wrap; gap: 10px; padding-bottom: 18px; }
+.xg-eggact .xg-btn.off { opacity: .5; }
+.xg-eggact .xg-btn .xg-paw { margin-right: 6px; }
+/* 遇见彩蛋的那一句：书里、梦里都用 */
+.xg-egghit { margin: 12px 0; padding: 9px 12px; border: 2px solid color-mix(in srgb, currentColor 30%, transparent); background: color-mix(in srgb, #8dcab5 22%, transparent); font-size: .93em; line-height: 1.6; }
