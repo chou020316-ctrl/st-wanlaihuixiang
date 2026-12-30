@@ -378,6 +378,8 @@ const MEMO = `正文里不带记录，记录单独交：写完正文，把这本
 不补写未来，不替读者选择。`;
 // 文风：读者给这一本挑的一种讲法；没挑就一个字都不多。名字只给读者看，不发：名字里的情绪会抢在事情前头，叫它照着名字使劲
 export const TONE_END = '（文风到这儿为止。它管的是讲法：谁在讲、用什么句子、人怎么说话怎么动情。里面举到的事情，是给读者没点到的地方当材料的，用得上就用，东西换成这个世界里有的。这个世界的基本准则、两个人是什么样的人、读者点的情节、已经写定的事，对不上的时候听那几样的。人称、篇幅和交稿的样子照后面说的来，换了人称，讲的人的口气还在。写作预设里讲的笔触跟它不一样时，听文风的。）';
+// 雨时的文风本来是给一来一回的聊天写的，放到书里要转个弯
+export const TONE_CHAT = '（这份文风原本是给一来一回的聊天写的，放到这儿：说「每次回复」「每一轮」的，就是这一章；说「玩家」「用户」的，就是 {{user}}；两个人都由你来写，谁做什么决定都由你写。它自带的年代、地点、世界观，跟这个世界对不上的，换成这个世界的。）';
 const block = (t, x) => (String(x || '').trim() ? `【${t}】\n${String(x).trim()}` : '');
 // 写多长。光说字数它数不准，所以折成几场戏：一场戏差不多两千字
 const SCENES = '零一两三四五六七八九';
@@ -392,7 +394,7 @@ function sizeText(min, max) {
 }
 // book：{ worldName, cat, pair, cast 出场的人（见 cast.js，平常那样就没有）, setup: { parts }, mats: { card, persona, lore, chat, mem: [{ name, text }] }, from }
 // ch：这一章的单子 { kind: first|next|view, want: [], say, view, who, min 不少于多少字, max 不超过多少字 }；prev：前面几章 [{ no, title, text }]；memo：最近一份记录
-// tone：这一章用的文风 { text 指令, shift 跟上一章不是同一种 }，没挑就是 null
+// tone：这一章用的文风 { text 指令, shift 跟上一章不是同一种, chat 里头有原本给聊天写的 }，没挑就是 null
 // done：前面几章点过的情节；pen：写作预设 { text, tail, think, task: {}, end }（见 sortOut），可以没有；redo：{ note }，换一版时读者另外写的要求；half：已经写好的那截（断在半路的，或者没写够字数的，more 说还差多少）
 // tags：思考过程用的标签；预设里提到了哪一个，交稿的样子里就把它摆在最前面，不然「标签外面什么都不写」会让它跳过去
 // plan：接着补一章没写完的，把动笔前想好的那段还给它照着写，不叫它从头再想一遍
@@ -415,7 +417,8 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
   const note = `里面要是提到输出格式、状态栏、选项，这里都不用，交稿的样子以最后说的为准。${!mull ? '' : pen.think ? '动笔前要怎么想，也在最后说。' : `要写的思考过程照写，包在 <${mull}> 里，排在最前面。`}`;
   if (pen?.text) sys.push(`【写作预设】\n${pen.text}\n（${lay ? '写作预设还没完：剩下的几条跟资料穿插着排在后面那条消息里，一样算数。' : '预设到这儿为止。'}${note}）`);
   else if (lay?.some((x) => x.t)) sys.push(`（后面那条消息里，夹在资料前后、不带【】标题的话，是读者的写作预设，照它写。${note}）`);
-  const toneText = tone?.text ? `【这一次的文风】\n${tone.text}\n${TONE_END}` : '';
+  const chat = tone?.chat ? `\n${fill(TONE_CHAT, { char: book.pair.char, user: book.pair.user })}` : '';
+  const toneText = tone?.text ? `【这一次的文风】\n${tone.text}${chat}\n${TONE_END}` : '';
   if (toneText && !lay?.some((x) => x.slot === '文风')) sys.push(toneText);
   const job = (k) => [TASK[k], pen?.task?.[k]].map((t) => String(t || '').trim()).filter(Boolean).join('\n');
   const P = Object.fromEntries(book.setup.parts);
@@ -438,7 +441,7 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
     世界书: put('世界书', own ? '这个世界的资料' : '原来世界的资料，只供认人', m.lore),
     记忆插件: mems.map((x) => (wrap.has('记忆插件') ? `〔${x.name}〕\n${String(x.text).trim()}` : block(own ? `${x.name}替这个故事记着的前情` : `${x.name}替原来的故事记着的前情，只供认人`, x.text))).join('\n\n'),
     主世界回响: put('主世界回响', own ? '原来的故事最近讲到这儿' : '原来的故事里最近的一段，只供认人', m.chat),
-    文风: !tone?.text ? '' : wrap.has('文风') ? tone.text : toneText,
+    文风: !tone?.text ? '' : wrap.has('文风') ? `${tone.text}${chat}` : toneText,
     前情: [done.length ? block('前面几章点过的情节', `${done.map((x) => `· ${x}`).join('\n')}\n这些已经写进故事了，不要重演；它们自带的设定继续算数。`) : '', memo ? block('前情记录，已经发生的以它为准', memo) : '', prev.length ? block(ch.kind === 'view' ? '前面写过的，最后一章就是这次要换个视角再看的' : prev.length > 1 ? '前面几章' : '上一章', prev.map((x) => `第 ${x.no} 章${x.title ? `　${x.title}` : ''}\n${x.text}`).join('\n\n')) : ''].filter(Boolean).join('\n\n'),
   };
   if (dream?.echo) S.主世界回响 = `${block('原来的故事刚讲到这儿', dream.echo)}\n${DREAM_ECHO}`;
@@ -479,21 +482,8 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
   return [{ role: 'system', content: sys.join('\n\n') }, { role: 'user', content: out.filter(Boolean).join('\n\n') }];
 }
 
-// ---------- 文风库 ----------
-// 所有位面共用的一份：{ 格式:'小狗文风库 1', 文风: [{ 文风ID, 文风名称, 文风简介, 文风指令 }] }。简介只给读者看，指令只给小狗看
-export function readTones(j) {
-  const get = (t, k) => String(t?.[`文风${k}`] ?? t?.[k] ?? '').trim();
-  const seen = new Set();
-  return (Array.isArray(j) ? j : j?.文风 || []).map((t) => ({ id: get(t, 'ID') || get(t, '编号'), name: get(t, '名称') || get(t, '名字'), note: get(t, '简介'), text: get(t, '指令') }))
-    .filter((t) => t.id && t.name && t.text && !seen.has(t.id) && seen.add(t.id));
-}
-// 同一种文风可以有两稿：小克改的那一稿 ID 后面缀 @xk，原稿的 ID 不动，旧书照旧认。没有原稿的是新加的，ID 就用自己的
-export const DRAFT = '@xk';
-export const mixTones = (base, more) => [...base, ...more.map((t) => (base.some((b) => b.id === t.id) ? { ...t, id: t.id + DRAFT, base: t.id } : { ...t, add: true }))];
-export const pickTone = (id, all) => (id ? all.find((t) => t.id === id) || (String(id).endsWith(DRAFT) ? all.find((t) => t.id === id.slice(0, -DRAFT.length)) : null) : null) || null; // 改稿收走了，就回到原稿
-export const toneName = (t) => (t ? `${t.name}${t.base ? '（小克改）' : ''}` : '');
-// 世界卡「适配文风」里写的是 ID；写成了名称也认。库里没有的跳过
-export const fitTones = (list, all) => [...new Set((Array.isArray(list) ? list : []).map((k) => String(k?.文风ID ?? k ?? '').trim()).map((k) => all.find((t) => t.id === k) || all.find((t) => t.name === k)).filter(Boolean))];
+// 文风库的活儿搬到 tones.js 了；从这儿也拿得到
+export { DRAFT, readTones, mixTones, pickTone, toneName, fitTones } from './tones.js';
 
 // ---------- 写作预设 ----------
 // 会跟交稿的样子打架的条目：导入时先替读者关着，想开随时能开

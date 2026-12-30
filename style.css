@@ -213,6 +213,16 @@
 .xg-tone p b { display: block; font-size: 15.5px; font-weight: 500; }
 .xg-tone.on p b { font-weight: 700; }
 .xg-tone p small { display: block; margin-top: 1px; font-size: 13px; opacity: .58; }
+.xg-tvers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.xg-tvers > span { padding: 2px 9px 3px; border: 2px solid #bca58b; background: var(--card); font-size: 12.5px; line-height: 1.45; }
+#xg-root .xg-tvers > span.on { background: var(--pill); border-color: var(--ink); color: var(--pill-ink); font-weight: 700; }
+.xg-tone.go { align-items: center; padding: 11px 0; border-bottom: 2px dashed var(--line); }
+.xg-tone.go > i { flex: none; width: 17px; height: 17px; opacity: .4; }
+.xg-tnote { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin: 2px 0 14px; font-size: 15px; line-height: 1.65; }
+.xg-tnote small { flex: none; font-size: 13px; opacity: .55; }
+.xg-ttip { margin: 0; font-size: 14px; line-height: 1.75; white-space: pre-wrap; }
+.xg-tnib { display: block; width: 46px; height: 46px; margin: 0 auto; opacity: .5; }
+.xg-acts.mid { justify-content: center; margin-top: 16px; }
 .xg-tnew { margin: 14px 0 2px; font-size: 13px; font-weight: 700; opacity: .6; }
 .xg-link.xg-tall { margin: 8px 0 2px; }
 .xg-q.tone .xg-in .xg-cap { margin: 10px 0 4px; }
@@ -727,6 +737,7 @@
 .xg-tjtag { position: absolute; right: 7%; top: -2px; z-index: 2; width: 28px; padding: 8px 0 13px; background: #8dcab5; border: 2px solid var(--ink); border-top: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 9px), 0 100%); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .xg-tjtag b { display: block; writing-mode: vertical-rl; margin: 0 auto; font-size: 13px; font-weight: 700; line-height: 1; letter-spacing: 2px; color: var(--ink); }
 .xg-tjtag::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 11px; background: linear-gradient(to bottom right, transparent 44%, var(--ink) 44% 58%, transparent 58%) left / 50% 100% no-repeat, linear-gradient(to bottom left, transparent 44%, var(--ink) 44% 58%, transparent 58%) right / 50% 100% no-repeat; }
+.xg-tjtag.tone { right: auto; left: 7%; background: #ffda72; }
 .xg-tjtag:active { translate: 0 2px; }
 .xg-tjtag::before { content: ''; position: absolute; inset: -6px -10px -8px; } /* 手指好点一些 */
 .xg-tjroom { margin: -4px -18px 0; border-bottom: 2px solid var(--ink); background: #bfe6d3; cursor: pointer; -webkit-tap-highlight-color: transparent; }
