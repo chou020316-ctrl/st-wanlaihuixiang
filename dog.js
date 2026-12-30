@@ -345,10 +345,19 @@ export function loreText(entries, who, way, max = 30000) {
   }
   return out.join('\n\n');
 }
-export function chatText(chat, n, who, way, max = 24000) {
-  const rows = (chat || []).filter((m) => m && !m.is_system && m.mes).slice(-n).map((m) => { const t = clean(m.mes, who, way); return t ? `${m.is_user ? who.user : m.name || who.char}：${t}` : ''; }).filter(Boolean);
-  while (rows.length > 1 && rows.join('\n\n').length > max) rows.shift();
-  return rows.join('\n\n');
+// 最近几楼的正文：从最后一楼往前数 n 楼（藏起来的不算），装到 max 个字为止。只洗用得上的那几楼，聊了几千楼也不慢
+export const CHAT_MAX = 200000;
+export function chatText(chat, n, who, way, max = CHAT_MAX) {
+  const l = (chat || []).filter((m) => m && !m.is_system && m.mes);
+  const rows = []; let len = 0;
+  for (let i = l.length - 1; i >= 0 && l.length - i <= n; i--) {
+    const t = clean(l[i].mes, who, way);
+    if (!t) continue;
+    const row = `${l[i].is_user ? who.user : l[i].name || who.char}：${t}`;
+    if (rows.length && len + row.length > max) break;
+    rows.push(row); len += row.length + 2;
+  }
+  return rows.reverse().join('\n\n');
 }
 
 // ---------- 思维链锁 ----------
@@ -444,7 +453,7 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
     文风: !tone?.text ? '' : wrap.has('文风') ? `${tone.text}${chat}` : toneText,
     前情: [done.length ? block('前面几章点过的情节', `${done.map((x) => `· ${x}`).join('\n')}\n这些已经写进故事了，不要重演；它们自带的设定继续算数。`) : '', memo ? block('前情记录，已经发生的以它为准', memo) : '', prev.length ? block(ch.kind === 'view' ? '前面写过的，最后一章就是这次要换个视角再看的' : prev.length > 1 ? '前面几章' : '上一章', prev.map((x) => `第 ${x.no} 章${x.title ? `　${x.title}` : ''}\n${x.text}`).join('\n\n')) : ''].filter(Boolean).join('\n\n'),
   };
-  if (dream?.echo) S.主世界回响 = `${block('原来的故事刚讲到这儿', dream.echo)}\n${DREAM_ECHO}`;
+  if (dream?.echo) S.主世界回响 = [S.主世界回响, `${block('原来的故事刚讲到这儿', dream.echo)}\n${DREAM_ECHO}`].filter(Boolean).join('\n\n'); // 读了最近几楼的，那几楼在前头认人，这一楼在后头取材
   const who = ch.kind === 'view' ? ch.who || lead.user : '';
   const task = first ? [job(book.setup.pick?.mode === 'more' ? '留有后续' : '一发完'), book.from ? job('同一设定再开一本') : ''] : ch.kind === 'view' ? [job('换个视角'), `这次从${who}那边写。`] : [job('接着写')];
   const view = who ? `${who}的视角` : { third: '第三人称', char: `${lead.char}的视角`, user: `${lead.user}的视角` }[ch.view] || (/^@./.test(ch.view || '') ? `${ch.view.slice(1)}的视角` : '') || (first ? '人称和视角你来定，定了就从头到尾一致' : '人称和视角照前面写过的来');

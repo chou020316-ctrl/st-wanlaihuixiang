@@ -811,6 +811,17 @@ html[data-xfs] #chat .xg-dream { margin-right: 0; }
 .xg-dream-lead { font-size: .9em; opacity: .55; }
 .xg-dream-title { margin: 2px 0 10px; font-size: 1.14em; font-weight: 700; line-height: 1.45; }
 .xg-dream-text p { margin: 0 0 .75em; }
+.xg-dream-mullh { display: flex; align-items: center; gap: 8px; min-height: 42px; margin: 0 0 14px; padding: 0 10px; border: 2px dashed color-mix(in srgb, currentColor 26%, transparent); font-size: .92em; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; }
+.xg-dream-mullh > span { flex: 1; min-width: 0; font-weight: 600; opacity: .8; }
+.xg-dream-mullh > small { flex: none; font-size: .92em; opacity: .55; }
+.xg-dream-mullh::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 5px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: .5; }
+.xg-dream-mullh[aria-expanded=true] { margin-bottom: 0; border-bottom: 0; }
+.xg-dream-mullh[aria-expanded=true]::after { margin-top: 4px; transform: rotate(-135deg); }
+.xg-dream-mull { margin: 0 0 14px; padding: 2px 10px 0; border: 2px dashed color-mix(in srgb, currentColor 26%, transparent); border-top: 0; font-size: .93em; }
+.xg-dream-mull p { margin: 0 0 .65em; opacity: .75; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.xg-dream-mull > div + div { margin-top: 14px; }
+.xg-dream-mull > div > small { display: block; margin-bottom: 6px; font-weight: 700; opacity: .6; }
+.xg-dream-mull > u { display: flex; align-items: center; justify-content: center; min-height: 42px; text-decoration: none; opacity: .65; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .xg-dream-fromh { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 4px; border-top: 2px dotted color-mix(in srgb, currentColor 24%, transparent); font-size: .92em; opacity: .75; }
 .xg-dream-fromh::after { content: ""; width: 8px; height: 8px; margin: -4px 5px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: .6; }
 .xg-dream-fromh[aria-expanded=true]::after { margin-top: 4px; transform: rotate(-135deg); }
