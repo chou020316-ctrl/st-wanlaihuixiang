@@ -1,12 +1,10 @@
-// 文风库：几处来的文风放在一起。
-//  原稿（cards/styles.json）和小克改的（cards/styles-xk.json）跟着扩展走。
-//  雨时的只有目录跟着扩展走（cards/styles-ys.json：编号、名字、归类、一句简介），原文由读者自己导进来，存在自己的酒馆里。
-//  别处导进来的算「自己的」。
-// 一种文风：{ id, name, note 给读者看, tip 作者写给读者的话, text 给小狗看, src 哪一边, cat 归类, base 原稿的 ID（小克改的才有）, add 新加的, kin 跟哪条原稿同名, sub 次要文风, ver 这一版叫什么, vers 有几版, of 是谁的另一版 }
+// 文风库：现在用的是雨时的文风合集。
+//  目录跟着扩展走（cards/styles-ys.json：编号、名字、归类、一句简介），原文由读者自己导进来，存在自己的酒馆里。别处导进来的算「自己的」。
+//  早先自己写的两份（cards/styles.json、cards/styles-xk.json）文件里标着「旧」：不再摆出来挑，用着它们的旧书照常认。
+// 一种文风：{ id, name, note 给读者看, tip 作者写给读者的话, text 给小狗看, src 哪儿来的（ys 雨时、me 自己的）, old 旧稿, cat 归类, base 原稿的 ID（小克改的才有）, sub 次要文风, ver 这一版叫什么, vers 有几版, of 是谁的另一版 }
 const str = (x) => String(x ?? '').trim();
 export const DRAFT = '@xk'; // 小克改的那一稿，ID 后面缀这个；原稿的 ID 不动，旧书照旧认
 export const PLUS = '+'; // 叠了一层次要文风：主的+次的
-export const SIDES = [['ys', '雨时'], ['', '原稿'], ['xk', '小克改'], ['me', '自己的']];
 
 // ---------- 文风库文件 ----------
 // { 格式:'小狗文风库 1', 文风: [{ 文风ID, 文风名称, 文风简介, 文风指令 }] }
@@ -88,9 +86,9 @@ export function shelf(store, dir) {
   return out;
 }
 // 全部放到一起，挨个标上哪一边、归哪一类
-export function gather({ base = [], more = [], store = null, dir = readDir(null) }) {
+export function gather({ base = [], more = [], old = {}, store = null, dir = readDir(null) }) {
   const cat = (id) => dir.own[id] || '';
-  return [...mixTones(base, more).map((t) => ({ ...t, src: t.base || t.add ? 'xk' : '', cat: cat(t.base || t.id) })), ...shelf(store, dir), ...(store?.me || []).map((t) => ({ ...t, src: 'me', cat: '' }))];
+  return [...mixTones(base, more).map((t) => ({ ...t, src: t.base || t.add ? 'xk' : '', cat: cat(t.base || t.id), ...((t.base || t.add ? old.more : old.base) ? { old: true } : {}) })), ...shelf(store, dir), ...(store?.me || []).map((t) => ({ ...t, src: 'me', cat: '' }))];
 }
 
 // ---------- 挑 ----------
@@ -106,20 +104,13 @@ export const partsOf = (t) => (t ? t.parts || [t] : []);
 export const mainOf = (t) => partsOf(t).find((x) => !x.sub) || null;
 export const subOf = (t) => partsOf(t).find((x) => x.sub) || null;
 export const joinId = (main, sub) => [main?.id, sub?.id].filter(Boolean).join(PLUS);
-const tail = (t) => [t.base ? '小克改' : t.src === 'ys' && t.kin ? '雨时' : '', t.of ? t.ver : ''].filter(Boolean).join('，');
+const tail = (t) => [t.base ? '小克改' : '', t.of ? t.ver : ''].filter(Boolean).join('，');
 export const toneName = (t) => partsOf(t).map((x) => `${x.name}${tail(x) ? `（${tail(x)}）` : ''}`).join('＋');
 // 世界卡「适配文风」里写的是 ID，写成了名称也认，库里没有的跳过。mine：读者自己在文风库里给这个位面加的、拿掉的
 export function fitTones(list, all, mine) {
   const off = new Set(mine?.off || []);
   return [...new Set([...(Array.isArray(list) ? list : []), ...(mine?.on || [])].map((k) => str(k?.文风ID ?? k)).map((k) => all.find((t) => t.id === k) || all.find((t) => t.name === k)).filter((t) => t && !off.has(t.id)))];
 }
-// 同一种文风在另一边的那一稿；那边没有就是 null
-const fam = (t) => t.kin || t.base || t.id;
-export const twin = (t, side, all) => (t.src === side ? t : all.find((x) => x.src === side && !x.of && fam(x) === fam(t))) || null;
-// 这个位面在某一边能挑哪几种（次要文风另外摆）
-export function range(fit, side, all) {
-  if (side === 'xk') return [...fit.filter((t) => t.src === '').map((t) => twin(t, 'xk', all) || t), ...fit.filter((t) => t.src === 'xk')];
-  return fit.filter((t) => t.src === side && !t.sub);
-}
-export const sidesFor = (fit, all) => SIDES.filter(([k]) => range(fit, k, all).some((t) => t.src === k)); // 那一边真有东西才摆出来
+// 摆出来挑的：旧稿不摆，次要文风、指定哪一版的另有地方
+export const shown = (list) => list.filter((t) => !t.old && !t.sub && !t.of);
 export const fitId = (t) => t.base || t.of || t.id; // 记在位面上的是这一种，不分哪一稿哪一版

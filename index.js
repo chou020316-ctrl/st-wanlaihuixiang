@@ -123,7 +123,7 @@ function capsule(items, cur, pick) {
 
 // ---------- 存着的东西 ----------
 // 小东西（选到一半的题、自己加的题、书架目录）放酒馆设置里；每本书的正文单独存成一个文件，设置文件不会被撑大
-const DEF = { v: 2, codex: { path: '', n: 0 }, dog: 'west', picks: {}, mine: {}, rules: {}, line: '', casts: {}, by: 'char', shelf: [], recent: '', since: 0, apis: [], api: '', pres: [], pre: '', boot: 'first', tag: 'story-record', lock: { on: true, text: '' }, radio: '', read: { chat: 'auto', lore: true, pick: {} }, fz: 'm', min: 4000, max: 6000, log: { books: 0, chapters: 0, worlds: {}, cats: {} }, eggs: { found: {}, sealed: {} }, draft: '', tones: { path: '', n: 0 }, fits: {} };
+const DEF = { v: 2, codex: { path: '', n: 0 }, dog: 'west', picks: {}, mine: {}, rules: {}, line: '', casts: {}, by: 'char', shelf: [], recent: '', since: 0, apis: [], api: '', pres: [], pre: '', boot: 'first', tag: 'story-record', lock: { on: true, text: '' }, radio: '', read: { chat: 'auto', lore: true, pick: {} }, fz: 'm', min: 4000, max: 6000, log: { books: 0, chapters: 0, worlds: {}, cats: {} }, eggs: { found: {}, sealed: {} }, tones: { path: '', n: 0 }, fits: {} };
 function conf() {
   const s = ctx().extensionSettings;
   if (!s[NAME] || typeof s[NAME] !== 'object') s[NAME] = {};
@@ -151,7 +151,7 @@ const Books = {
 let CARDS = [];
 let cardsErr = '';
 // 文风库：所有位面共用，世界卡的「适配文风」只写 ID，书里也只记 ID。怎么认、怎么分、怎么配在 tones.js。
-// 原稿和小克改的跟着扩展走；雨时的只有目录跟着走，原文和「自己的」是读者导进来的，存在酒馆的一个文件里
+// 雨时的只有目录跟着扩展走，原文和「自己的」是读者导进来的，存在酒馆的一个文件里；早先自己写的两份标着「旧」，只给旧书认
 let TONES = [];
 let TDIR = Tones.readDir(null);
 let tonesKit = {};
@@ -162,7 +162,7 @@ const setTones = () => { TONES = Tones.gather({ ...tonesKit, store: TOWN, dir: T
 async function loadTones() {
   const { path } = conf().tones;
   const [base, more, dir, own] = await Promise.all([...['styles', 'styles-xk', 'styles-ys'].map(readJ), path ? Books.get(path).catch((e) => e) : null]);
-  tonesKit = { base: Tones.readTones(base), more: Tones.readTones(more) };
+  tonesKit = { base: Tones.readTones(base), more: Tones.readTones(more), old: { base: !!base?.旧, more: !!more?.旧 } };
   TDIR = Tones.readDir(dir);
   const lost = own instanceof Error;
   tonesErr = lost && !/404/.test(own.message) ? `导进来的文风${/^读不出来/.test(own.message) ? '' : '读不出来，'}${own.message}` : ''; // 文件整个没了的，当没导过
@@ -171,7 +171,6 @@ async function loadTones() {
 }
 const toneOf = (id) => Tones.pickTone(id, TONES);
 const tonesOf = (card) => Tones.fitTones(card?.适配文风, TONES, conf().fits[card?.编号]);
-const sideOf = (fit) => { const l = Tones.sidesFor(fit, TONES).map(([k]) => k); return l.includes(conf().draft) ? conf().draft : l[0] ?? ''; }; // 上回停在哪一边；这个位面在那一边没有，就从头一边选起
 const toneSay = (tone, p) => (tone ? { text: Dog.fill(tone.text, p), chat: Tones.partsOf(tone).some((t) => t.src === 'ys') } : null); // 发给小狗的
 const okCard = (c) => c && c.格式 === '小狗世界卡 1' && c.编号 && c.名字 && Array.isArray(c.问题);
 async function loadCards() {
@@ -393,7 +392,7 @@ function skinOf(x) {
 // 底下三格：小狗（首页）、传送门（选择目标位面）、书架。点进去的页面从右边滑进来；传送门从门里圈开
 let root; let head; let body; let dock; let stack = [];
 let Egg = null; // 陈列架上的彩蛋：传送门连按五下（egg.js）
-const ui = { tab: 'dog', q: '', cat: '', more: {}, openQ: '', openG: '', openN: '', openT: '', toneFull: '', toneSide: null, item: '', itemEdit: '', addQ: '', addWant: false, three: null, mull: {}, pane: {}, paneY: {}, flip: null };
+const ui = { tab: 'dog', q: '', cat: '', more: {}, openQ: '', openG: '', openN: '', openT: '', toneFull: '', item: '', itemEdit: '', addQ: '', addWant: false, three: null, mull: {}, pane: {}, paneY: {}, flip: null };
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const TABS = { dog: ['', homePage], gate: ['选择目标位面', gatePage], shelf: ['书架', shelfPage] };
 function mount() {
@@ -808,7 +807,7 @@ function flipPage(b) {
 }
 
 // ---------- 细选：准则、设定、情节三页，左右滑；底下一条不动 ----------
-const foldTone = () => { ui.openT = ''; ui.toneFull = ''; ui.toneSide = null; };
+const foldTone = () => { ui.openT = ''; ui.toneFull = ''; };
 function openWorld(card) { tjUi.real = false; ui.openQ = ''; ui.castEdit = false; ui.addWho = false; ui.openG = ''; foldTone(); ui.addQ = ''; ui.addWant = false; delete ui.paneY[card.编号]; delete ui.pane[card.编号]; go(card.名字, (b) => worldPage(b, card), { full: true }); }
 const chip = (text, on, tap, cls = '') => el('span', { class: `xg-chip ${cls} ${on ? 'on' : ''}`, role: 'button', onclick: tap }, text);
 // 卡的内容换过以后，选到一半的那一单里对不上的都拿掉：没了的题、没了的选项、没了的梗。读者自己写的字留着
@@ -1135,13 +1134,11 @@ function toneLine(t, { cur, p, tap, again }) {
 }
 // 该AU适配文风：两行折着，点开单选；选中的再点一下就是不要了。选好了自己合上，跟设定那一页一样。
 // o.tone 记着选了哪一种（情节页是这一单，章末是这一本），叠了一层的是「主的+次的」。小狗随机不碰它；这张卡没配文风就整块不摆。
-// 上面的胶囊挑哪一边：雨时、原稿、小克改。选着的那种在另一边也有的，跟着换过去，换一版就能比；停在哪边，下回就从哪边选起。
-// 这张卡没配的，去文风库里挑。save：不重画，只把选好的存下来（从文风库里挑回来的时候用）
+// 这张卡没配的，去文风库里挑；雨时的还没导进来，这儿摆一个「导入」。save：不重画，只把选好的存下来（从文风库里挑回来的时候用）
 function toneRow(pane, card, o, p, again, save = keep) {
-  const fit = tonesOf(card);
-  if (!fit.length && !toneOf(o.tone)) return null;
-  const range = (k) => Tones.range(fit, k, TONES);
-  const inn = (l, t) => l.some((x) => x.id === (t.of || t.id));
+  const fit = Tones.shown(tonesOf(card));
+  const wait = !TONES.some((t) => t.src === 'ys') && (card?.适配文风 || []).some((k) => /^ys\d/.test(String(k))); // 配了雨时的，原文还没导
+  if (!fit.length && !toneOf(o.tone) && !wait) return null;
   const sub = () => el('p', { class: 'xg-sub', text: '想让小狗用怎样的笔触，记录这一次的故事？' });
   const face = (id, on) => {
     const cur = toneOf(o.tone); // 每次画都现看：选好自己合上的时候，用的还是选之前搭的这一套
@@ -1150,35 +1147,23 @@ function toneRow(pane, card, o, p, again, save = keep) {
       const open = cur && ui.toneFull === (main || over).id;
       return el('div', {}, [sub(), cur ? el('div', { class: 'xg-tnow' }, [el('p', { class: 'xg-av', text: Tones.toneName(cur) }), el('u', { class: 'xg-tmore', role: 'button', text: open ? '收起' : '看全文', onclick: (e) => { e.stopPropagation(); ui.toneFull = open ? '' : (main || over).id; again(); } })]) : el('p', { class: 'xg-av none', text: '小狗自由发挥' }), open ? el('span', { class: 'xg-tfull', onclick: (e) => e.stopPropagation() }, [el('em', { text: '发给小狗的话' }), named(cur.text, p)]) : null].filter(Boolean));
     }
-    const sides = Tones.sidesFor(fit, TONES);
-    let side = ui.toneSide ?? sideOf(fit);
-    if (ui.toneSide == null && main && !inn(range(side), main)) side = sides.find(([k]) => inn(range(k), main))?.[0] ?? side; // 选着的在另一边：翻开就停在那一边
-    const list = range(side);
-    if (main && !inn(list, main)) list.push(toneOf(main.of || main.id)); // 选着的不在这一边、不在这张卡配的里头：也摆出来，好取消
+    const list = [...fit];
+    if (main && !list.some((x) => x.id === (main.of || main.id))) list.push(toneOf(main.of || main.id)); // 选着的不在这张卡配的里头（或者是旧稿）：也摆出来，好取消
     const subs = TONES.filter((t) => t.sub && !t.of);
     return el('div', { class: 'xg-in' }, [sub(),
-      sides.length > 1 ? capsule(sides, side, turn) : null,
-      el('div', { class: 'xg-tones', role: 'radiogroup' }, list.map((t) => toneLine(t, { cur: main, p, tap, again }))),
+      list.length ? el('div', { class: 'xg-tones', role: 'radiogroup' }, list.map((t) => toneLine(t, { cur: main, p, tap, again }))) : null,
       ...(subs.length ? [el('p', { class: 'xg-tnew', text: '再叠一层' }), el('div', { class: 'xg-chips' }, subs.map((t) => { const has = over?.id === t.id; return el('span', { class: `xg-chip ${has ? 'on open' : ''}`, role: 'button', onclick: () => { o.tone = Tones.joinId(main, has ? null : t); again(); } }, has ? [el('b', { text: t.name }), named(t.note, p)] : t.name); }))] : []),
-      el('p', { class: 'xg-link xg-tall' }, el('u', { role: 'button', text: '全部文风', onclick: () => openTones({ side, cur: () => toneOf(o.tone), take: (tid) => { o.tone = tid; save(); } }) }))].filter(Boolean));
+      wait ? el('div', { class: 'xg-acts mid' }, el('span', { class: 'xg-btn', role: 'button', text: '导入', onclick: bringTones }))
+        : TONES.some((t) => !t.old && !t.of && !fit.includes(t)) ? el('p', { class: 'xg-link xg-tall' }, el('u', { role: 'button', text: '全部文风', onclick: () => openTones({ cur: () => toneOf(o.tone), take: (tid) => { o.tone = tid; save(); } }) })) : null].filter(Boolean));
   };
   const { flip, row } = folder(pane, 'openT', face, 'tone');
-  const turn = (k) => {
-    conf().draft = k; ui.toneSide = k;
-    const cur = toneOf(o.tone); const main = Tones.mainOf(cur); const mate = main && Tones.twin(main, k, TONES);
-    if (mate) o.tone = Tones.joinId(mate, Tones.subOf(cur));
-    const full = toneOf(ui.toneFull); // 正摊着看全文：换成那一边的全文，好对着看
-    if (full) ui.toneFull = (Tones.twin(full, k, TONES) || full).id;
-    keep();
-    again();
-  };
   const tap = (t) => {
     clearTimeout(ui.later);
     const cur = toneOf(o.tone);
     const off = Tones.mainOf(cur)?.id === t.id;
     o.tone = Tones.joinId(off ? null : t, Tones.subOf(cur));
     again();
-    if (!off) ui.later = setTimeout(() => { if (ui.openT === 'tone' && pane.isConnected) { ui.toneSide = null; flip('tone'); } }, 240);
+    if (!off) ui.later = setTimeout(() => { if (ui.openT === 'tone' && pane.isConnected) flip('tone'); }, 240);
   };
   const r = row('tone', '该AU适配文风');
   r.querySelector('.xg-qh b').prepend(el('i', { class: 'xg-nib', svg: NIB }));
@@ -2434,10 +2419,9 @@ async function onUpd() {
 
 // ---------- 文风库 ----------
 // 首页另一条书签，开书页和章末的「全部文风」也通到这儿。pick：来挑的，点一种就带回去；不给就是翻翻看，点开是那一种的详情
-const tu = { side: 'ys', cat: '', q: '' };
+const tu = { cat: '', q: '' };
 function openTones(pick) {
-  const cur = Tones.mainOf(pick?.cur());
-  Object.assign(tu, { q: '', cat: '', side: cur ? cur.src : pick ? pick.side : tu.side });
+  Object.assign(tu, { q: '', cat: '' });
   ui.toneFull = '';
   const draw = (b) => tonesPage(b, pick);
   go('文风库', draw, { right: el('span', { class: 'xg-rt', role: 'button', text: '导入', onclick: bringTones }) });
@@ -2445,15 +2429,12 @@ function openTones(pick) {
 }
 function tonesPage(b, pick) {
   const p = leadNow();
-  const own = TONES.filter((t) => !t.of);
-  const sides = Tones.SIDES.filter(([k]) => k === 'ys' || own.some((t) => t.src === k));
-  if (!sides.some(([k]) => k === tu.side)) tu.side = 'ys';
-  const all = own.filter((t) => t.src === tu.side);
-  put(b, capsule(sides, tu.side, (k) => { tu.side = k; tu.cat = ''; ui.toneFull = ''; body.now.scrollTop = 0; redraw(); }));
+  const all = TONES.filter((t) => !t.of && !t.old);
   if (!all.length) return void put(b, el('div', { class: 'xg-empty' }, [el('i', { class: 'xg-tnib', svg: NIB }), el('p', { text: tonesErr ? `${tonesErr}。\n关掉重开试试。` : '雨时的文风还没放进来' })]), tonesErr ? null : el('div', { class: 'xg-acts mid' }, el('span', { class: 'xg-btn', role: 'button', text: '导入', onclick: bringTones })));
   const lost = '没归类';
-  const catOfT = (t) => t.cat || lost;
-  const cats = [...TDIR.cats, lost].filter((c) => all.some((t) => catOfT(t) === c));
+  const mine = '自己的';
+  const catOfT = (t) => t.cat || (t.src === 'me' ? mine : lost);
+  const cats = [...TDIR.cats, mine, lost].filter((c) => all.some((t) => catOfT(t) === c));
   if (!cats.includes(tu.cat)) tu.cat = '';
   const find = el('input', { class: 'xg-find', type: 'search', placeholder: '搜文风', value: tu.q, enterKeyHint: 'search' });
   const catRow = el('div', { class: 'xg-cats' });
@@ -2485,10 +2466,8 @@ function tonePage(b, id, turn) {
   const t = toneOf(id);
   if (!t) return void put(b, el('p', { class: 'xg-tip', text: '这一种已经不在文风库里了。' }));
   const p = leadNow();
-  const kin = Tones.SIDES.filter(([k]) => Tones.twin(t, k, TONES));
   const has = (c) => tonesOf(c).some((x) => Tones.fitId(x) === Tones.fitId(t));
   put(b, el('p', { class: 'xg-tnote' }, [named(t.note, p), t.cat ? el('small', { text: t.cat }) : null]),
-    kin.length > 1 ? capsule(kin, t.src, (k) => turn(Tones.twin(t, k, TONES).id)) : null,
     t.vers ? el('div', { class: 'xg-chips' }, t.vers.map((v) => chip(v.t, t.vid === v.id, () => turn(v.id)))) : null,
     t.tip ? [el('div', { class: 'xg-sec' }, el('b', { text: '雨时说' })), el('p', { class: 'xg-ttip', text: named(t.tip, p) })] : null,
     t.sub || !worlds().length ? null : [el('div', { class: 'xg-sec' }, el('b', { text: '配给哪些位面' })), el('div', { class: 'xg-chips' }, worlds().map((c) => chip(c.名字, has(c), () => { fitTo(c, t, !has(c)); redraw(); })))],
@@ -2538,10 +2517,8 @@ async function takeTones(files) {
   if (!last) return;
   const words = [['ys', '雨时'], ['me', '自己的']].filter(([k]) => sum[k][0] + sum[k][1]).map(([k, n]) => `${n}${[sum[k][0] ? `新收 ${sum[k][0]} 种` : '', sum[k][1] ? `换新 ${sum[k][1]} 种` : ''].filter(Boolean).join('，')}`);
   if (!words.length) return void say('info', '这些都收过了。');
-  const first = !Object.keys(TOWN?.ys || {}).length && Object.keys(store.ys).length;
   if (!(await saveTones(store))) return;
-  if (first) { conf().draft = 'ys'; keep(); } // 头一回导进来：选文风的时候先从雨时这一边选起
-  tu.side = last; tu.cat = ''; tu.q = '';
+  tu.cat = ''; tu.q = '';
   say('success', `${words.join('；')}。汪。`);
   redraw();
 }
@@ -3062,7 +3039,7 @@ function dreamDraw(box, p) {
   const egg = eggDraw(card, P, tag); // 设定对得上哪枚彩蛋，这一场就写它，不再掷梗库还是即兴
   if (egg) busyIn(tag).add(egg.编号);
   else if (Dream.source(d.lib) === 'lib') { const t = Dream.pickTrope(wantsOf(card), box.data.hist.used[card.编号] || []); if (t) { trope = t.w.名; round = t.round; P.want = [trope]; } }
-  const all = tonesOf(card); const fit = Tones.range(all, sideOf(all), TONES); // 从选文风那儿最后停的一边里抽
+  const fit = Tones.shown(tonesOf(card)); // 从这个位面配好的里头抽
   const tone = d.tone === 'fit' && fit.length ? pickN(fit, 1)[0].id : '';
   const picks = questions(card).map((q) => { const a = P.a[q.编号]; const O = optsOf(q, p); const on = O.filter((o) => a?.on?.includes(o.key)).map((o) => o.show); return on.length ? `${named(q.问, p).replace(/[？?]\s*$/, '')}：${on.join('、')}` : ''; }).filter(Boolean);
   return { world: card.编号, worldName: card.名字, cat: card.分类, parts: (egg ? eggParts(brief(card, P, p), egg, p) : brief(card, P, p)).filter(([k]) => k !== '写法'), picks, trope, round, ...(egg ? { egg: egg.编号, tag } : {}), tone, tn: Tones.toneName(toneOf(tone)), clean: Dream.cleanOf(d), say: Dog.taste(Dream.cleanOf(d), d.taste ?? Dog.TASTE), size: dlenNow(d), mem: d.mem ? MEM.filter((m) => d.mems[m.id] !== false).map((m) => m.id) : [], echo: d.echo, cast: castCopy(castNow(pair())) };
