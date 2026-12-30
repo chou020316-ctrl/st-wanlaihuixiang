@@ -41,6 +41,7 @@ const LOCK = svg('<rect x="5.5" y="11" width="13" height="9" rx="2.2" fill="curr
 const UNLOCK = svg('<rect x="5.5" y="11" width="13" height="9" rx="2.2"/><path d="M8.4 11V7.6a3.6 3.6 0 0 1 7-1.2"/>');
 const DOWN = svg('<path d="M6 9.5l6 6 6-6"/>');
 const NEXT = svg('<path d="M9.5 6l6 6-6 6"/>');
+const DICE = '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="#fffef5" d="M2 2h8v8h-8z"/><path fill="#47312d" d="M2 1h8v1h-8zM2 10h8v1h-8zM1 2h1v8h-1zM10 2h1v8h-1zM3 3h2v2h-2zM5 5h2v2h-2zM7 7h2v2h-2z"/></svg>';
 const NIB = svg('<g transform="rotate(42 12 12)"><path d="M8.7 2.6h6.6M9.2 2.6L7.4 11.6C8.6 13.9 10.700 17.500 12 21.400C13.300 17.500 15.400 13.900 16.600 11.600L14.800 2.600M12 21V13.300"/><circle cx="12" cy="11.800" r="1.500"/></g>');
 const dog = () => el('i', { class: 'xg-dog pxp', svg: PX.paw }); // 像素那一套里，字前头的小狗头换成爪印
 const say = (kind, text) => { try { window.toastr?.[kind]?.(text, '万籁回响'); } catch { /* 没有提示框就算了 */ } };
@@ -1134,6 +1135,7 @@ function toneLine(t, { cur, p, tap, again }) {
 }
 // 该AU适配文风：两行折着，点开单选；选中的再点一下就是不要了。选好了自己合上，跟设定那一页一样。
 // o.tone 记着选了哪一种（情节页是这一单，章末是这一本），叠了一层的是「主的+次的」。小狗随机不碰它；这张卡没配文风就整块不摆。
+// 标题右边一颗骰子：在这个位面配好的里头随手抽一种，再点重抽，不花次数；叠着的那一层留着。
 // 这张卡没配的，去文风库里挑；雨时的还没导进来，这儿摆一个「导入」。save：不重画，只把选好的存下来（从文风库里挑回来的时候用）
 function toneRow(pane, card, o, p, again, save = keep) {
   const fit = Tones.shown(tonesOf(card));
@@ -1167,6 +1169,14 @@ function toneRow(pane, card, o, p, again, save = keep) {
   };
   const r = row('tone', '该AU适配文风');
   r.querySelector('.xg-qh b').prepend(el('i', { class: 'xg-nib', svg: NIB }));
+  if (fit.length) r.querySelector('.xg-qh').append(el('span', { class: `xg-dice ${Date.now() - (ui.diced || 0) < 400 ? 'roll' : ''}`, role: 'button', ariaLabel: '掷骰子', svg: DICE, onclick: (e) => {
+    e.stopPropagation(); clearTimeout(ui.later);
+    const cur = toneOf(o.tone); const now = Tones.mainOf(cur);
+    const rest = fit.filter((t) => t.id !== (now?.of || now?.id)); // 跟现在选着的不重样
+    o.tone = Tones.joinId(pickN(rest.length ? rest : fit, 1)[0], Tones.subOf(cur));
+    ui.toneFull = ''; ui.diced = Date.now();
+    again();
+  } }));
   return r;
 }
 function wantPane(b, card, P, p, again, sync) {
