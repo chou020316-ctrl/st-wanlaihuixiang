@@ -893,3 +893,5 @@ html[data-xfs] #chat .xg-dream { margin-right: 0; }
 .xg-eggtpl p.say { display: block; margin-top: 6px; padding-top: 8px; border-top: 2px dotted #d6bb96; line-height: 1.7; }
 /* 遇见彩蛋的那一句：书里、梦里都用 */
 .xg-egghit { margin: 12px 0; padding: 9px 12px; border: 2px solid color-mix(in srgb, currentColor 30%, transparent); background: color-mix(in srgb, #8dcab5 22%, transparent); font-size: .93em; line-height: 1.6; }
+.xg-eggkept { margin: 2px 0 0; font-size: .9em; opacity: .7; }
+.xg-read .xg-eggkept { margin: 18px 0 0; text-align: center; }

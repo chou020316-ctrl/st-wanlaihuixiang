@@ -305,8 +305,20 @@ function hideRoll(card, P, p = leadNow()) {
     const pool = O.filter((o) => !o.暗抽 && !o.独占); if (pool.length) (P.hid ||= {})[q.编号] = pickN(pool, 1)[0].key;
   }
 }
-// 这一趟用哪几条准则：读者自己改过的最优先；点了的梗，那一组自带准则的用它的；都没有就用卡上的
-const rulesFor = (card, P) => (editOf(card)?.on ? null : groupsOf(card).find((g) => Array.isArray(g.准则) && g.准则.length && g.梗.some((w) => P.want.includes(w.名)))?.准则) || rulesOf(card);
+// 一次只点一则的卡（怪谈手册）：一则都没点，也没自己写，出发那一下悄悄抽一则，记在 P.hid.梗。抽过、点过、梦过的先绕开，全轮过一遍再从头来
+const LUCK = '随机一则，不剧透';
+const lucky = (card, P) => !!card.梗单选 && !P.egg && !P.want.length && !P.wantOwn.length && !String(P.say || '').trim() && wantsOf(card).length > 0;
+function luckyWant(card, P) {
+  const no = String(P.no || '');
+  const l = wantsOf(card).filter((w) => !no.includes(w.名)); // 写在「不要写」里的那几则不抽
+  const t = Dream.pickTrope(l.length ? l : wantsOf(card), [...drewOf(card), ...(dnow?.data.hist.used[card.编号] || [])]);
+  if (t.round) delete conf().drew?.[card.编号];
+  return t.w.名;
+}
+const drewOf = (card) => (card.梗单选 && conf().drew?.[card.编号]) || [];
+const drewAdd = (card, name) => { if (card.梗单选 && name) (conf().drew ||= {})[card.编号] = [...drewOf(card).filter((n) => n !== name), name]; };
+// 这一趟用哪几条准则：读者自己改过的最优先；点了的梗，那一组自带准则的用它的；都没有就用卡上的。悄悄抽来的那一则，准则只在给小狗的那一面换，不然看准则就猜得出是哪一卷
+const rulesFor = (card, P, open = true) => { const on = P.want.length || !open ? P.want : [P.hid?.梗]; return (editOf(card)?.on ? null : groupsOf(card).find((g) => Array.isArray(g.准则) && g.准则.length && g.梗.some((w) => on.includes(w.名)))?.准则) || rulesOf(card); };
 // 这一趟交给小狗的：一段一段，穿越单上给人看的、书里存的都是这几段。角色卡、人设、写作指令动笔时再另外带上，不摆在这儿
 function brief(card, P, p = leadNow(), open = true) {
   const fix = [];
@@ -327,9 +339,10 @@ function brief(card, P, p = leadNow(), open = true) {
   const more = moreText(card, P, p);
   if (more) fix.push(`读者自己补充的（以这几句为准）：\n${more}`);
   const wants = [...wantsOf(card).filter((w) => P.want.includes(w.名)).map((w) => (open ? wantSay(w, p) : `${w.名}：${named(w.字, p)}`)), ...P.wantOwn];
+  if (P.hid?.梗 !== undefined && !wants.length) { const w = open && wantsOf(card).find((x) => x.名 === P.hid.梗); wants.push(w ? wantSay(w, p) : LUCK); }
   const VIEW = { '': '', third: '第三人称', ...Object.fromEntries(viewsOf(p).slice(2).map(([k, n]) => [k, `${n}的视角`])) };
   return [
-    ['基本准则', [`世界：${card.名字}`, ...rulesFor(card, P).map((r) => named(r, p))].join('\n')],
+    ['基本准则', [`世界：${card.名字}`, ...rulesFor(card, P, open).map((r) => named(r, p))].join('\n')],
     ['图鉴：这个世界', tj.world(open)],
     ['出场的人', p.cast ? Cast.tell(p.raw, p.cast) : ''],
     ['选定的设定', [...fix.map((t) => `· ${t}`), drawn.length ? `（${drawn.join('')}是随机抽的。还没写进故事以前，要是跟想看的情节对不上，听情节的。）` : ''].filter(Boolean).join('\n')],
@@ -1271,8 +1284,9 @@ function orderPage(b, card, P, after) {
   const tone = toneOf(P.tone);
   const said = toneSay(tone, p);
   const tail = tone ? [[`文风：${Tones.toneName(tone)}`, said.text + (said.chat ? `\n${Dog.fill(Dog.TONE_CHAT, p)}` : '')]] : [];
-  const real = [...brief(card, P, p), ...tail];
-  const pub = [...brief(card, P, p, false), ...tail];
+  const Q = lucky(card, P) ? { ...P, hid: { ...P.hid, 梗: '' } } : P; // 一则都没点：出发才抽，这会儿两面都只写「随机一则」
+  const real = [...brief(card, Q, p), ...tail];
+  const pub = [...brief(card, Q, p, false), ...tail];
   const hidden = JSON.stringify(real) !== JSON.stringify(pub); // 有没有只给小狗看的东西
   const parts = tjUi.real && hidden ? real : pub;
   const rolled = questions(card).some((q) => P.a[q.编号]?.rnd);
@@ -1408,7 +1422,7 @@ async function openMark(x, node) {
     const set = chosen(book);
     const card = cardOf(book.world);
     const more = card ? moreText(card, pick, leadOf(book)) : String(pick.more || '').trim();
-    const want = [...new Set([...(pick.want || []), ...(pick.wantOwn || []), ...book.chapters.flatMap((c) => c.wn || [])])];
+    const want = [...new Set([...(pick.hid?.梗 !== undefined ? [LUCK] : []), ...(pick.want || []), ...(pick.wantOwn || []), ...book.chapters.flatMap((c) => c.wn || [])])];
     const line = (t, v) => [el('dt', { text: t }), el('dd', { text: v })];
     inside = [
       el('dl', {}, [line('出场', leadOf(book).all.join('、')), line('文风', Tones.toneName(toneOf(book.tone)) || '小狗自由发挥'), line('开书', `${at.getFullYear() === new Date().getFullYear() ? '' : `${at.getFullYear()} 年 `}${at.getMonth() + 1} 月 ${at.getDate()} 日`)]),
@@ -1483,6 +1497,8 @@ async function setOut(card, P, after, go1 = true) {
     const egg = eggDraw(card, P, tag, P.egg || '');
     if (P.egg && !egg) say('info', '设定对不上那枚蛋了，这一本照普通的写。');
     if (egg && tag) busyIn(tag).add(egg.编号);
+    if (lucky(card, P)) (P.hid ||= {}).梗 = egg ? '' : luckyWant(card, P); // 遇上彩蛋就写彩蛋
+    drewAdd(card, P.want[0] || P.hid?.梗);
     const book = { 格式: '小狗的书 1', id: newId(), title, auto: true, world: card.编号, worldName: card.名字, cat: card.分类, pair: { char: p.char, user: p.user, key: p.key }, ...(lead.plain ? {} : { cast }), setup: { parts: egg ? eggParts(brief(card, P, lead), egg, lead) : brief(card, P, lead), pub: brief(card, P, lead, false), codex: codexOf(card, P, lead).blocks, pick: structuredClone(P), ...(egg ? { egg: { id: egg.编号, tag, asked: !!P.egg } } : {}) }, tone: toneOf(P.tone)?.id || '', from: P.from || '', chapters: [], at: Date.now() };
     delete P.egg;
     const path = await Books.put(book);
@@ -1494,7 +1510,7 @@ async function setOut(card, P, after, go1 = true) {
     ui.tab = 'shelf'; stack = stack.slice(0, 1);
     openBook(x);
     if (go1) write(x, book, { kind: 'first', view: P.view });
-  } catch (e) { say('error', `没放上书架：${e.message || '书没存上'}`); } finally { opening = false; }
+  } catch (e) { delete P.hid; say('error', `没放上书架：${e.message || '书没存上'}`); } finally { opening = false; }
 }
 
 // ---------- 小狗动笔 ----------
@@ -1891,7 +1907,7 @@ function readPage(b, x) {
       const same = ch === j.ch;
       bar.replaceChildren(el('b', {}, [dog(), el('span', { text: nowSay(j) })]), el('u', { role: 'button', text: same ? '停' : '去看看', onclick: () => (same ? j.ctrl.abort() : turn(j.no)) }));
     }
-    if (!ch) return void box.replaceChildren(...[el('div', { class: 'xg-empty' }, [el('i', { class: 'xg-dog big', svg: DOG_BIG }), el('p', { text: '这本书还没动笔。' })]), oops, f ? null : el('div', { class: 'xg-go', role: 'button', onclick: () => write(x, book, { kind: 'first', view: book.setup.pick?.view }) }, [dog(), '小狗，动笔吧']), j ? null : toneRow(box, cardOf(book.world), book, leadOf(book), () => { saveBook(book, x); refresh(); }, () => saveBook(book, x)), ...(book.setup?.parts || []).filter(([t]) => t === '我这次就想看').map(([, t]) => part('这本书开头点的', t))].filter(Boolean));
+    if (!ch) return void box.replaceChildren(...[el('div', { class: 'xg-empty' }, [el('i', { class: 'xg-dog big', svg: DOG_BIG }), el('p', { text: '这本书还没动笔。' })]), oops, f ? null : el('div', { class: 'xg-go', role: 'button', onclick: () => write(x, book, { kind: 'first', view: book.setup.pick?.view }) }, [dog(), '小狗，动笔吧']), j ? null : toneRow(box, cardOf(book.world), book, leadOf(book), () => { saveBook(book, x); refresh(); }, () => saveBook(book, x)), ...(book.setup?.pub || book.setup?.parts || []).filter(([t]) => t === '我这次就想看').map(([, t]) => part('这本书开头点的', t))].filter(Boolean));
     const writing = j?.ch === ch;
     const v = ch.vers[ch.on];
     const last = i === book.chapters.length - 1;
@@ -1907,7 +1923,7 @@ function readPage(b, x) {
     box.replaceChildren(...[
       el('div', { class: 'chn' }, [el('span', { text: `第 ${i + 1} 章${ch.kind === 'view' ? `，${ch.who}那边` : ''}${(writing ? j.tn : v?.tn) ? `，${writing ? j.tn : v.tn}` : ''}` }), vers ? el('span', { class: 'ver' }, arrows()) : null]),
       h, mull.node, wait, text,
-      !writing && i === 0 && book.setup.egg?.done && !book.setup.egg.seen && eggOf(book.setup.egg.id) ? (() => { const n = eggHint(eggOf(book.setup.egg.id)); book.setup.egg.seen = true; saveBook(book, x); return n; })() : null,
+      !writing && i === 0 && book.setup.egg?.done && eggOf(book.setup.egg.id) ? (() => { const g = book.setup.egg; const e = eggOf(g.id); if (g.seen) return eggKept(e); g.seen = true; saveBook(book, x); return eggHint(e); })() : null,
       ...(writing ? [] : [
         v?.cut ? el('div', { class: 'xg-cut' }, [el('p', { text: `${CUT[v.cut] || '停在这儿了。'}已经写了 ${Dog.count(v.text)} 字。` }), last && !j ? chip([dog(), '接着把这一章写完'], false, () => write(x, book, ch, { finish: true }), 'dash') : null])
           : el('div', { class: 'end' }, [el('span', { text: `— 本章完，${Dog.count(v?.text)} 字 —` }), last && !j && ch.min && Dog.count(v?.text) < ch.min * 0.9 ? el('div', {}, [`说好不少于 ${ch.min} 字，没写够。`, el('u', { role: 'button', text: '让小狗接着补', onclick: () => write(x, book, ch, { finish: true }) })]) : last && !j && ch.max && Dog.count(v?.text) > ch.max * 1.15 ? el('div', { text: `说好不超过 ${ch.max} 字，写多了。不合意就换一版。` }) : null]),
@@ -1956,7 +1972,7 @@ function nextArea(x, book, ch, pane, again) {
   const pick = book.setup.pick || {};
   const N = (x.nx ||= { kind: 'next', want: [], say: '', view: pick.view || '', who: '' });
   fitView(N, p);
-  const used = new Set([...(pick.want || []), ...book.chapters.flatMap((c) => c.wn || [])]);
+  const used = new Set([...(pick.want || []), ...(pick.hid?.梗 ? [pick.hid.梗] : []), ...book.chapters.flatMap((c) => c.wn || [])]);
   const left = wantsOf(card).filter((w) => !used.has(w.名));
   const act = (t, tap) => el('div', { class: 'xg-go', role: 'button', onclick: tap }, [dog(), t]);
   const begin = (spec) => { x.nx = { kind: 'next', want: [], say: '', view: N.view, who: '' }; ui.more[`nx:${x.id}`] = false; ui.openN = ''; ui.openT = ''; write(x, book, spec); };
@@ -1977,7 +1993,7 @@ function nextArea(x, book, ch, pane, again) {
   }
   const k = `nx:${x.id}`;
   const has = (w) => N.want.includes(w.名);
-  const one = (w) => wantChip(w, p, has(w), () => { N.want = has(w) ? N.want.filter((t) => t !== w.名) : [...N.want, w.名]; keep(); again(); });
+  const one = (w) => wantChip(w, p, has(w), () => { N.want = has(w) ? N.want.filter((t) => t !== w.名) : card.梗单选 ? [w.名] : [...N.want, w.名]; keep(); again(); });
   const groups = groupsOf(card).map((g) => ({ ...g, 梗: g.梗.filter((w) => left.includes(w)) })).filter((g) => g.梗.length);
   const all = ui.more[k] || left.length <= 5;
   // 先摆四个：分了组的一组出一个，轮着来；剩下的收在「还有几个」里，点开跟情节页一样折着
@@ -2933,7 +2949,7 @@ function eggDraw(card, P, tag, want = '') {
 }
 const eggLine = (egg, p) => `隐藏剧情《${egg.名}》：${named(egg.给小狗, p)}`;
 // 把蛋写进发给小狗的那份设定里（给读者看的那份不动）
-const eggParts = (parts, egg, p) => { const l = parts.map(([k, t]) => [k, t]); const at = l.find(([k]) => k === '我这次就想看'); if (at) at[1] = `· ${eggLine(egg, p)}\n${at[1]}`; else { const i = l.findIndex(([k]) => ['不要写', '交给小狗', '写法'].includes(k)); l.splice(i < 0 ? l.length : i, 0, ['我这次就想看', `· ${eggLine(egg, p)}`]); } return l; };
+const eggParts = (parts, egg, p) => { const l = parts.map(([k, t]) => [k, t]); const at = l.find(([k]) => k === '我这次就想看'); if (at) at[1] = [`· ${eggLine(egg, p)}`, at[1] === `· ${LUCK}` ? '' : at[1]].filter(Boolean).join('\n'); else { const i = l.findIndex(([k]) => ['不要写', '交给小狗', '写法'].includes(k)); l.splice(i < 0 ? l.length : i, 0, ['我这次就想看', `· ${eggLine(egg, p)}`]); } return l; };
 // 故事写成了：收进收藏册，在这个聊天里封存。同一场只算一回
 function eggSettle(id, tag, asked = false) { // asked：读者照模板点名要的，不算「遇见」，打破的蛋还是打破的样子
   const b = eggBook();
@@ -2942,6 +2958,7 @@ function eggSettle(id, tag, asked = false) { // asked：读者照模板点名要
   keep();
 }
 const eggHint = (egg) => el('div', { class: 'xg-egghit', text: egg.提示 || `🐾 小狗从书页里抖出了一枚彩蛋。你遇见了隐藏剧情《${egg.名}》。` });
+const eggKept = (egg) => el('div', { class: 'xg-eggkept', text: `彩蛋《${egg.名}》` }); // 提示过了，原地留一行小的
 const openAlbum = () => { loadLib(); go('彩蛋收藏册', albumPage, { full: true }); };
 // 上面一栏钉着不动：选中那枚蛋的谜面、状态、能做的事（打破、解封、照着写）和它要的设定；下面一排排的蛋自己滚
 function albumPage(b) {
@@ -3091,7 +3108,7 @@ function dreamDraw(box, p) {
   const tag = chatTag(true);
   const egg = eggDraw(card, P, tag); // 设定对得上哪枚彩蛋，这一场就写它，不再掷梗库还是即兴
   if (egg) busyIn(tag).add(egg.编号);
-  else if (Dream.source(d.lib) === 'lib') { const t = Dream.pickTrope(wantsOf(card), box.data.hist.used[card.编号] || []); if (t) { trope = t.w.名; round = t.round; P.want = [trope]; } }
+  else if (card.梗单选 || Dream.source(d.lib) === 'lib') { const t = Dream.pickTrope(wantsOf(card), [...(box.data.hist.used[card.编号] || []), ...drewOf(card)]); if (t) { trope = t.w.名; round = t.round; P.want = [trope]; } } // 怪谈手册那种，一定从它自己那几十则里抽，不听滑条
   const fit = Tones.shown(tonesOf(card)); // 从这个位面配好的里头抽
   const tone = d.tone === 'fit' && fit.length ? pickN(fit, 1)[0].id : '';
   const picks = questions(card).map((q) => { const a = P.a[q.编号]; const O = optsOf(q, p); const on = O.filter((o) => a?.on?.includes(o.key)).map((o) => o.show); return on.length ? `${named(q.问, p).replace(/[？?]\s*$/, '')}：${on.join('、')}` : ''; }).filter(Boolean);
@@ -3311,13 +3328,14 @@ function dreamBar(box, key, rec) {
   ]);
   const fromH = el('div', { class: 'xg-dream-fromh', role: 'button', 'aria-expanded': String(dfrom.has(lk)), onclick: () => { const on = from.hidden; from.hidden = !on; fromH.setAttribute('aria-expanded', String(on)); if (on) dfrom.add(lk); else dfrom.delete(lk); } }, el('span', { text: '查看这场梦的来处' }));
   const hit = rec.eggDone && !rec.eggSeen && eggOf(w.egg) ? eggHint(eggOf(w.egg)) : null; // 头一回翻开提示一次，回看不再播
+  const kept = !hit && rec.eggDone && eggOf(w.egg) ? eggKept(eggOf(w.egg)) : null; // 以后原地留一行小的，不然刷新完像弄丢了
   // 小狗动笔前想的：跟书里的章节一样，折在篇名底下，写着多少字，点开看。没给的就不摆
   const thought = [['mull', '照写作预设想的'], ['mind', '接口自己给的思考']].filter(([k]) => String(rec[k] || '').trim());
   const mbd = el('div', { class: 'xg-dream-mull', hidden: !dmull.has(lk) });
   const mhd = el('div', { class: 'xg-dream-mullh', role: 'button', 'aria-expanded': String(dmull.has(lk)), onclick: () => mflip() }, [el('span', { text: '小狗动笔前想的' }), el('small', { text: `${mullN(rec)} 字` })]);
   const mflip = () => { const on = mbd.hidden; mbd.hidden = !on; mhd.setAttribute('aria-expanded', String(on)); if (on) dmull.add(lk); else dmull.delete(lk); };
   mbd.append(...thought.map(([k, t]) => el('div', {}, [thought.length > 1 ? el('small', { text: t }) : null, ...String(rec[k]).split(/\n+/).filter((x) => x.trim()).map((x) => el('p', { text: x.trim() }))])), el('u', { role: 'button', text: '收起来', onclick: () => { mflip(); mhd.scrollIntoView({ block: 'nearest' }); } }));
-  body.append(el('div', { class: 'xg-dream-lead', text: `小狗往你枕头底下塞了 ${Dog.count(rec.text)} 个字` }), ...(hit ? [hit] : []), rec.title ? el('div', { class: 'xg-dream-title', text: rec.title }) : '', ...(thought.length ? [mhd, mbd] : []), el('div', { class: 'xg-dream-text' }, String(rec.text || '').split(/\n+/).filter((t) => t.trim()).map((t) => el('p', { text: t.trim() }))), ...(rec.cut ? [el('div', { class: 'xg-dream-cut', text: `梦到这儿断了${DCUT[rec.cut] ? `，${DCUT[rec.cut]}` : ''}。` })] : []), fromH, from);
+  body.append(el('div', { class: 'xg-dream-lead', text: `小狗往你枕头底下塞了 ${Dog.count(rec.text)} 个字` }), ...[hit, kept].filter(Boolean), rec.title ? el('div', { class: 'xg-dream-title', text: rec.title }) : '', ...(thought.length ? [mhd, mbd] : []), el('div', { class: 'xg-dream-text' }, String(rec.text || '').split(/\n+/).filter((t) => t.trim()).map((t) => el('p', { text: t.trim() }))), ...(rec.cut ? [el('div', { class: 'xg-dream-cut', text: `梦到这儿断了${DCUT[rec.cut] ? `，${DCUT[rec.cut]}` : ''}。` })] : []), fromH, from);
   head.setAttribute('role', 'button'); head.setAttribute('aria-expanded', String(dopen.has(lk)));
   const n = rec.vers?.length || 1;
   if (n > 1) { // 写过几版：左右翻，跟酒馆翻候选一个样
