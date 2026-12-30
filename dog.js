@@ -352,7 +352,7 @@ export function chatText(chat, n, who, way, max = 24000) {
 }
 
 // ---------- 思维链锁 ----------
-// 叫模型别在后台先想一遍，要想的都写进标签里。香菜大王的写法；<story-record> 会换成读者自己填的标签
+// 叫模型别在后台先想一遍，要想的都写进标签里。香菜的写法；<story-record> 会换成读者自己填的标签
 export const LOCK = `Do not pre-plan, draft, or analyze the scene in internal reasoning. Treat <story-record> as your sole pre-writing workspace and perform all step-by-step analysis directly inside it.
 
 Begin directly with the literal <story-record> opening tag without preliminary commentary. Preserve every Phase and Step exactly as structured. Fulfill each entry independently and thoroughly, meeting all prescribed minimum lengths and content requirements rather than summarizing prior thoughts. Only after completing the final Step, output </story-record> and proceed directly to the narrative.`;
@@ -565,7 +565,7 @@ export function openPreset(raw, name = '') {
   let j;
   if (body.startsWith('{')) {
     for (const x of [body, body.replace(/,(\s*[}\]])/g, '$1')]) { try { j = JSON.parse(x); break; } catch { /* 多了一个逗号的，去掉再试一次 */ } }
-    if (!j) throw new Error('这份预设的格式有个地方写错了，没读出来。多半是少了一个引号或者逗号，让 g老师检查一下再给一份');
+    if (!j) throw new Error('这份预设的格式有个地方写错了，没读出来。多半是少了一个引号或者逗号，让 GPT检查一下再给一份');
   }
   if (j && (j.条目 || j.任务 || j.交稿)) return readPen(j, name);
   const got = readPreset(j || t, name);

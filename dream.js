@@ -3,7 +3,7 @@
 export const DEF = { on: false, api: '', mem: true, echo: true, lib: 70, clean: 80, tone: 'free', avoid: 3, taste: null };
 export const SAY = { draw: '小狗正在翻箱倒柜……', write: '小狗正在偷偷往你的梦里塞点什么……', done: '昨晚，好像做了一个美梦。', fail: '糟糕，小狗把梦弄丢了……' };
 export const MARK = { draw: '📦', write: '✨', done: '💤', fail: '↻' }; // 首版的占位符号
-// 四种状态的素材放哪儿：先空着。香菜大王和 g老师的三段美卡像素动画做好以后，把路径填在这儿（相对扩展目录），原位换掉符号；
+// 四种状态的素材放哪儿：先空着。香菜和 GPT 的三段美卡像素动画做好以后，把路径填在这儿（相对扩展目录），原位换掉符号；
 // 文件没有、读不出来，照旧显示符号和文案
 export const ART = { draw: '', write: '', done: '', fail: '' };
 const pct = (v, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : d; };

@@ -498,7 +498,7 @@
 .xg-part p.none { opacity: .5; }
 @media (prefers-reduced-motion: reduce) { .xg-dog.nod, .xg-read .txt.live p:last-child::after, .xg-mull.busy .hd > :first-child, .xg-say .face img, .xg-say u i, .xg-rack .on .sh { animation: none !important; } .xg-rack .on .fly { animation: none !important; transform: translateY(-10px); } }
 
-/* ===== 像素（薄荷奶油）：g老师定的颜色和小图。别的页先跟着换颜色，首页是整套的 ===== */
+/* ===== 像素（薄荷奶油）：GPT定的颜色和小图。别的页先跟着换颜色，首页是整套的 ===== */
 #xg-root[data-look="pixel"] { --bg: #fff9e9; --ink: #47312d; --card: #fffef5; --line: #d7c4a9; --soft: #efe6d2; --pill: #8dcab5; --pill-ink: #47312d; --mint: #c6e7d2; --leaf: #336859; --tan: #7f6152;
   --serif: var(--mainFontFamily, system-ui), "PingFang SC", sans-serif; }
 #xg-root[data-look="pixel"] .xg-sheet { background: linear-gradient(var(--mint), var(--mint)) top / 100% env(safe-area-inset-top, 0px) no-repeat, var(--bg); }

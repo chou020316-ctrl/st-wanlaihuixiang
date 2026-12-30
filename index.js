@@ -1,5 +1,5 @@
 // 万籁回响 —— 带着这一对去别的世界看看：番外、AU、if 线
-// 作者：香菜大王 & g老师 & 小克。世界卡和小狗的画像出自香菜大王 & g老师。
+// 作者：香菜 & GPT & 小克。世界卡和小狗的画像出自香菜 & GPT。
 // 「万籁回响」是倾听宇宙种种回响、替小狗和人类找到彼此的机构，小狗是里头的实习观测员：首页问你想去哪个位面，中间的传送门选位面，书架放写出来的书。
 // 小狗怎么写字（接口、指令、收稿）在 dog.js，谁一起去在 cast.js，这里只管页面和存东西。
 
@@ -374,7 +374,7 @@ function roll(card, P, p = leadNow()) {
 // 一类位面一个布色；左上贴一张竖排的题签
 const CLOTH = { 奇幻异闻: '#3f4f49', 身份设定: '#7b4a55', 时空异常: '#3f5470', 特殊关系: '#83603a', 现代世界: '#5e6874', 古代世界: '#87382f', 幻想世界: '#54497a', 原作穿越: '#5c6e45', 原世界番外: '#a3803c', 自定义: '#6d655f' };
 const short = (c) => String(c?.名字 || '').replace(/\s*AU$/, '');
-// 有插画的卡用 g老师画的书封，没有的用同一个书壳配一颗星，按分类换底色。摆出来的是加了质感的那一份
+// 有插画的卡用 GPT 画的书封，没有的用同一个书壳配一颗星，按分类换底色。摆出来的是加了质感的那一份
 const DOGS = { west: '西高地', cocker: '美卡' }; // 腊肠 0.10.0 起不值班了，以前挑它的换回西高地
 const dogNow = () => (DOGS[conf().dog] ? conf().dog : 'west');
 const PASTEL = { 奇幻异闻: '#cdebd8', 身份设定: '#ffcfc7', 时空异常: '#c6dfea', 特殊关系: '#ffdb96', 现代世界: '#d9e3ea', 古代世界: '#f6c9b4', 幻想世界: '#e2d0f2', 原作穿越: '#e7dcbe', 原世界番外: '#fbe7a1', 自定义: '#fffef5' };
@@ -531,7 +531,7 @@ function close() {
 }
 
 // ---------- 开场：世界观测系统启动 ----------
-// 词是香菜大王 & g老师写的，一个字不动。[哪种, 字, 同时发生的事]：tag 首尾的标签，name 系统的名字，sys 系统在说，say 有人在说话；
+// 词是香菜 & GPT 写的，一个字不动。[哪种, 字, 同时发生的事]：tag 首尾的标签，name 系统的名字，sys 系统在说，say 有人在说话；
 // paw 爪印按在确认键上，lit 确认键亮了。改了词要重跑一遍像素字体（只装用得到的字）
 const BOOT = [
   ['name', '万籁回响 · 世界观测系统启动'],
@@ -2081,7 +2081,7 @@ function setPage(b) {
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '值班小狗' })), capsule(Object.entries(DOGS), dogNow(), (k) => { s.dog = k; keep(); redraw(); })]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, el('b', { text: '正文的字' })), capsule([['s', '小'], ['m', '中'], ['l', '大'], ['xl', '特大']], s.fz, (k) => { s.fz = k; keep(); redraw(); }), el('div', { class: 'xg-read xg-try', 'data-fz': s.fz }, el('p', { text: '字这么大，看着舒服就留着。' }))]));
   b.append(el('div', { class: 'xg-q' }, [el('div', { class: 'xg-qh' }, [el('b', { text: '开场' }), el('u', { class: 'eye', role: 'button', text: '放一遍', onclick: boot })]), capsule([['first', '开酒馆头一回'], ['each', '每次进门'], ['off', '不放']], s.boot, (k) => { s.boot = k; keep(); })]));
-  b.append(el('p', { class: 'xg-tip', text: `万籁回响${Upd.ver ? ` ${Upd.ver}` : ''}。位面 ${worlds().length} 个；书架上 ${s.shelf.length} 本。世界卡、开场的词和小狗的画像：香菜大王 & g老师。` }));
+  b.append(el('p', { class: 'xg-tip', text: `万籁回响${Upd.ver ? ` ${Upd.ver}` : ''}。位面 ${worlds().length} 个；书架上 ${s.shelf.length} 本。世界卡、开场的词和小狗的画像：香菜 & GPT。` }));
 }
 // 接口：能存好几个，点一下就换。地址、密钥、模型只在这台设备的酒馆设置里
 const blank = (a) => !['url', 'key', 'model', 'name'].some((k) => String(a[k] || '').trim());
@@ -2260,7 +2260,7 @@ function tavernPres(b) { // 酒馆里现成的预设：抄一份过来，酒馆�
 }
 function pastePage(b) {
   let name = ''; let text = '';
-  b.append(el('div', { class: 'xg-qh' }, el('b', { text: '叫什么' })), el('input', { class: 'xg-find', type: 'text', placeholder: '我的预设', oninput: (e) => { name = e.target.value; } }), el('div', { class: 'xg-qh' }, el('b', { text: '写法' })), area('', '整段贴进来。普通文字、g老师照模板写的、酒馆预设，都认', (v) => { text = v; }, 'rule'),
+  b.append(el('div', { class: 'xg-qh' }, el('b', { text: '叫什么' })), el('input', { class: 'xg-find', type: 'text', placeholder: '我的预设', oninput: (e) => { name = e.target.value; } }), el('div', { class: 'xg-qh' }, el('b', { text: '写法' })), area('', '整段贴进来。普通文字、GPT照模板写的、酒馆预设，都认', (v) => { text = v; }, 'rule'),
     el('div', { class: 'xg-go', role: 'button', onclick: async () => { if (!text.trim()) return void say('info', '框里还是空的。'); try { const got = Dog.openPreset(text); await takePre(name.trim() || got.名字, got); back(); if (got.条目.length > 1) arrived(got.条目); else say('success', '存好了，小狗下一章就照它写。'); } catch (e) { say('warning', e.message); } } }, '存下来'));
 }
 function penPage(b) {
@@ -2560,7 +2560,7 @@ async function takeTones(files) {
 // ---------- 万物图鉴：房间、条目、管理 ----------
 // 首页小狗面前那本书挂着书签，点进来是资料室：永远亮着小夜灯，值班的那只在被窝里。壳子在这儿，内容是导进来的
 const TJ_MARK = '<svg viewBox="0 0 12 14" shape-rendering="crispEdges"><path fill="#c6e7d2" d="M3 1h6v11l-3-2-3 2z"/><path fill="#47312d" d="M2 0h8v1h-8zM2 1h1v12h-1zM9 1h1v12h-1zM3 12h1v1h-1zM8 12h1v1h-1zM4 11h1v1h-1zM7 11h1v1h-1zM5 10h2v1h-2z"/></svg>';
-const TJ_SAY = { cocker: '“人类，等一下，还差三分钟。”', west: '“小狗正在……梦中检索资料。”' }; // 点一下值班的小狗，它说的悄悄话（香菜大王 & g老师写的）
+const TJ_SAY = { cocker: '“人类，等一下，还差三分钟。”', west: '“小狗正在……梦中检索资料。”' }; // 点一下值班的小狗，它说的悄悄话（香菜 & GPT 写的）
 const put = (b, ...kids) => b.append(...kids.flat(9).filter((x) => x != null && x !== false)); // 空的不摆（直接 append 会摆出一个 null）
 const tjUi = { q: '', cat: '', sub: '', open: false, edit: null, sel: null, add: null, imp: null, ren: '', real: false };
 const b64u = (u) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };

@@ -1,4 +1,4 @@
-// 像素那一套的小图标，g老师画的。build_px.py 从她给的 SVG 并出来，别手改
+// 像素那一套的小图标，GPT 画的。build_px.py 从 GPT 给的 SVG 并出来，别手改
 export const PX = {
  "paw": "<svg viewBox=\"0 0 72 64\" shape-rendering=\"crispEdges\"><path fill=\"#47312d\" d=\"M16 0h16v8h-16zM40 0h16v8h-16zM16 8h16v8h-16zM40 8h16v8h-16zM0 16h16v8h-16zM56 16h16v8h-16zM0 24h16v8h-16zM24 24h24v8h-24zM56 24h16v8h-16zM16 32h40v8h-40zM8 40h56v8h-56zM8 48h56v8h-56zM16 56h16v8h-16zM40 56h16v8h-16z\"/></svg>",
  "heart": "<svg viewBox=\"0 0 64 56\" shape-rendering=\"crispEdges\"><path fill=\"#47312d\" d=\"M8 0h16v8h-16zM40 0h16v8h-16zM0 8h8v8h-8zM24 8h16v8h-16zM56 8h8v8h-8zM0 16h8v8h-8zM56 16h8v8h-8zM0 24h8v8h-8zM56 24h8v8h-8zM8 32h8v8h-8zM48 32h8v8h-8zM16 40h8v8h-8zM40 40h8v8h-8zM24 48h16v8h-16z\"/><path fill=\"#f67f75\" d=\"M8 8h16v8h-16zM40 8h16v8h-16zM8 16h8v8h-8zM24 16h32v8h-32zM8 24h48v8h-48zM16 32h32v8h-32zM24 40h16v8h-16z\"/><path fill=\"#c8e7dd\" d=\"M16 16h8v8h-8z\"/></svg>",
