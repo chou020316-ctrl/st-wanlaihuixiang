@@ -79,6 +79,25 @@ export function readPack(j) {
   return { 名字: S(j?.名字), 作者: S(j?.作者), 分类: cleanCats(j?.分类), 条目, 改名: j?.改名 && typeof j.改名 === 'object' && !Array.isArray(j.改名) ? j.改名 : {}, 坏的: bad };
 }
 
+// ---------- 跟着扩展走的那一包（内置） ----------
+// base：{ 分类, 条目, 旧版: { 编号: [以前发过的版本的指纹] } }。读者的库里只存读者自己的：跟内置一字不差的不存，它就是内置的那一条
+export const print = (e) => JSON.stringify([e.名字, e.分类, e.子类, e.简介, e.小节, e.给小狗]); // 一条的文字（不算图）
+const shipped = (lib, base) => (base?.条目 || []).map((e) => { const cat = catNow(lib, e.分类); return { ...structuredClone(e), 分类: cat, 子类: e.子类 ? subNow(lib, cat, e.子类) : '' }; }); // 读者给分类、子类改过名的，内置的跟着叫新名字
+// 是不是内置的原样
+export function stock(lib, base, e) { const b = shipped(lib, base).find((x) => x.编号 === e?.编号); return !!b && print(b) === print(e); }
+// 读者库里没有的补进来；跟内置一字不差的、还是以前试用版原样没动过的，换成内置的；读者自己改过的留着，以它为准
+export function settle(lib, base, hash = (t) => t) {
+  if (!base?.条目?.length) return lib;
+  const B = new Map(shipped(lib, base).map((e) => [e.编号, e]));
+  const same = (e) => { const b = B.get(e.编号); return !!b && (print(e) === print(b) || (base.旧版?.[e.编号] || []).includes(hash(print(e)))); };
+  const mine = lib.条目.filter((e) => !same(e));
+  const have = new Set(mine.map((e) => e.编号));
+  const cats = cleanCats(base.分类).map((c) => { const 名 = catNow(lib, c.名); return { ...c, 名, 子类: c.子类.map((s) => ({ ...s, 名: subNow(lib, 名, s.名) })) }; });
+  return { ...lib, 分类: mergeCats(cleanCats(lib.分类), cats), 条目: [...mine, ...[...B.values()].filter((e) => !have.has(e.编号))] };
+}
+// 要存下来的：读者自己的那些
+export const own = (lib, base) => { const B = new Map(shipped(lib, base).map((e) => [e.编号, print(e)])); return lib.条目.filter((e) => B.get(e.编号) !== print(e)); };
+
 // 分类合进来：只往里添。已有的子类、默认图不清掉；包里带了图的，才换图
 function mergeCats(old, more) {
   const out = old.map((c) => ({ ...c, 子类: c.子类.map((s) => ({ ...s })) }));

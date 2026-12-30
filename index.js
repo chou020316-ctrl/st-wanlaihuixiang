@@ -236,21 +236,33 @@ const ansOf = (P, q) => (P.a[q.编号] ||= { on: [], dog: false, own: '' });
 const filled = (a) => !!(a && (a.dog || a.on?.length || a.own?.trim()));
 // ---------- 万物图鉴：整库放一个文件，图片各放各的 ----------
 let LIB = Codex.blank();
+let BASE = null; // 跟着扩展走的那一包图鉴（cards/codex.json）：不用导就有；读者自己改过的同编号条目，以读者的为准
+const hashOf = (t) => crc32(new TextEncoder().encode(t)).toString(16);
+async function loadBase() {
+  if (BASE) return;
+  let j = null;
+  try { const r = await fetch(`${HERE}cards/codex.json`, { cache: 'no-cache' }); j = r.ok ? await r.json() : null; } catch { /* 没带就没带 */ }
+  const p = j?.条目 ? Codex.readPack(j) : { 分类: [], 条目: [] };
+  const here = (t) => (t && !/^(https?:|data:|\/)/.test(t) ? `${HERE}cards/${t}` : t);
+  BASE = { 分类: p.分类.map((c) => ({ ...c, 图: here(c.图), 子类: c.子类.map((s) => ({ ...s, 图: here(s.图) })) })), 条目: p.条目.map((e) => ({ ...e, 图: here(e.图) })), 旧版: j?.旧版 && typeof j.旧版 === 'object' ? j.旧版 : {} };
+}
 let libErr = ''; // 读不出来的时候记着：这时候不许存，免得把原来那一库盖掉
 let libJob = null;
 let libDone = false; // 读完了没有。没读完、没读出来的时候，题目里选的图鉴条目先原样留着，不当成「没有这个选项」拿掉
 const TJ = '图鉴:'; // 题目里，图鉴候选的记号：图鉴:snake
 function loadLib() {
   return (libJob ||= (async () => {
+    await loadBase();
     const path = conf().codex?.path;
-    if (!path) return void (libDone = true);
-    try { const j = await Books.get(path); libDone = true; LIB = { 格式: Codex.FORMAT, 分类: Array.isArray(j.分类) ? j.分类 : [], 条目: (j.条目 || []).map(Codex.cleanEntry).filter(Boolean), 改名: j.改名 || {} }; libErr = ''; } catch (e) { libErr = `图鉴没读出来（${e.message}）`; }
+    if (!path) libDone = true;
+    else try { const j = await Books.get(path); libDone = true; LIB = { 格式: Codex.FORMAT, 分类: Array.isArray(j.分类) ? j.分类 : [], 条目: (j.条目 || []).map(Codex.cleanEntry).filter(Boolean), 改名: j.改名 || {} }; libErr = ''; } catch (e) { libErr = `图鉴没读出来（${e.message}）`; }
+    LIB = Codex.settle(LIB, BASE, hashOf);
     if (root && !root.hidden) redraw();
   })());
 }
 async function saveLib() {
   if (libErr) throw new Error('图鉴刚才没读出来，这会儿改了怕把原来的盖掉。关掉重开再试');
-  conf().codex = { path: await Books.save('wanlai-codex.json', LIB), n: LIB.条目.length };
+  conf().codex = { path: await Books.save('wanlai-codex.json', { ...LIB, 条目: Codex.own(LIB, BASE) }), n: LIB.条目.length };
   keep();
 }
 const whoSay = (w, p) => ({ '{{user}}': p.user || '你', '{{char}}': p.char || '他', 双方: `${p.char || '他'}和${p.user || '你'}`, 世界: '这个世界' }[w] || '这个世界');
@@ -2561,7 +2573,8 @@ async function putPic(bytes, name) { // 图片各存各的文件，名字照内�
   return j.path;
 }
 const picsOf = (lib) => new Set([...lib.条目.map((e) => e.图), ...(lib.分类 || []).flatMap((c) => [c.图, ...(c.子类 || []).map((x) => x.图)])].filter((t) => /^\/user\/files\/wanlai-tj-/.test(t || '')));
-async function keepLib(before) { // 存一回；没人用了的图片文件顺手收走
+async function keepLib(before) { // 存一回；没人用了的图片文件顺手收走。内置的那几条：删了自己改的那份就换回内置的，导进来一字不差的不另存
+  LIB = Codex.settle(LIB, BASE, hashOf);
   await saveLib();
   if (before) { const now = picsOf(LIB); for (const t of before) if (!now.has(t)) Books.drop(t); }
 }
@@ -2618,7 +2631,7 @@ function entryPage(b, id) {
     tjUi.open ? el('div', { class: 'xg-in' }, secret.map(([t, x]) => part(t, x))) : el('p', { class: 'xg-av none', text: `${secret.length} 段，点开才看得见` }),
   ]));
   put(b, el('p', { class: 'xg-tip', text: used.length ? `在用它的世界卡：${[...new Set(used.map((u) => `${u.卡}（${u.在哪儿}）`))].join('、')}。` : '还没有世界卡用到它。' }),
-    el('div', { class: 'xg-acts left' }, [el('u', { text: '改一改', role: 'button', onclick: () => editEntry(id) }), el('u', { text: '导出这一条', role: 'button', onclick: () => exportPack([e], e.编号, true) }), el('u', { class: 'warn', text: '删掉', role: 'button', onclick: async () => {
+    el('div', { class: 'xg-acts left' }, [el('u', { text: '改一改', role: 'button', onclick: () => editEntry(id) }), el('u', { text: '导出这一条', role: 'button', onclick: () => exportPack([e], e.编号, true) }), Codex.stock(LIB, BASE, e) ? null : el('u', { class: 'warn', text: '删掉', role: 'button', onclick: async () => {
       if (!(await ask(`删掉「${e.名字}」？`, [used.length ? `这些世界卡在用它：${[...new Set(used.map((u) => u.卡))].join('、')}。删了以后，那几张卡的开书页会提示缺这一条。` : '没有世界卡在用它。', '已经开了的书不受影响，它们用的是开书时抄下来的那一份。']))) return;
       const before = picsOf(LIB);
       LIB.条目 = LIB.条目.filter((x) => x.编号 !== id);
@@ -2785,6 +2798,7 @@ async function doImport() {
     const r = Codex.merge(I.restore ? { ...Codex.blank(), 改名: pack.改名 || {} } : LIB, pack, I.how);
     LIB = r.lib;
     await keepLib(before);
+    { const now = picsOf(LIB); for (const t of up.values()) if (!now.has(t)) Books.drop(t); } // 刚传上去的图，条目没留下的（跟内置的一字不差）就不占地方
     tjUi.imp = null;
     say('success', I.restore ? `已恢复，现在是 ${LIB.条目.length} 条。汪。` : `已收录。汪。${[r.加了.length ? `新加 ${r.加了.length} 条` : '', r.更新了.length ? `更新 ${r.更新了.length} 条` : '', r.另存了.length ? `另存 ${r.另存了.length} 条（${r.另存了.map(([a, z]) => `${a} → ${z}`).join('、')}）` : '', r.跳过了.length ? `跳过 ${r.跳过了.length} 条` : ''].filter(Boolean).join('，')}。`);
     stack = stack.filter((x) => x.draw !== importPage && x.draw !== managePage); show('pop');
