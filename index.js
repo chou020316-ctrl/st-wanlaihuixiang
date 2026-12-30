@@ -1226,6 +1226,16 @@ function addQuestion(card, again) {
   return el('div', { class: 'xg-q xg-addq' }, [el('div', { class: 'xg-qh' }, [el('b', { text: '自己加一道题' }), el('small', { text: '存下来，这个位面以后每次都在' })]), q, o, el('label', { class: 'xg-ck' }, [multi, '可以选好几样']), el('div', { class: 'xg-line' }, [chip('加上', true, ok), chip('不加了', false, () => { ui.addQ = ''; again(); })])]);
 }
 
+// 卡里说过不凑一起的两样（随机的时候会避开），读者自己两边都选了：不拦，开书前说一声。回那个字，没有就是 ''
+function oddPair(card, P, p) {
+  const mix = card.随机搭配;
+  const [qa, qb] = (mix?.题目 || []).map((id) => questions(card).find((q) => q.编号 === id));
+  if (!qa || !qb) return '';
+  const said = (q) => { const O = optsOf(q, p); return (P.a[q.编号]?.on || []).map((k) => O.find((o) => o.key === k)?.字).filter(Boolean); };
+  const b = said(qb);
+  return said(qa).find((x) => (mix.排除[x] || []).some((y) => b.includes(y)) && b.includes(x)) || '';
+}
+
 // ---------- 穿越单：这一趟交给小狗的就是这些 ----------
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); } catch {
@@ -1244,8 +1254,10 @@ function orderPage(b, card, P, after) {
   const parts = tjUi.real && hidden ? real : pub;
   const rolled = questions(card).some((q) => P.a[q.编号]?.rnd);
   const lost = Codex.gaps(LIB, card);
+  const odd = oddPair(card, P, p);
   b.append(el('p', { class: 'xg-note' }, [dog(), '这一趟交给小狗的就是下面这些，没选的不会带上。']),
     el('div', { class: 'xg-acts left' }, [rolled ? el('u', { text: '再抽一次', role: 'button', onclick: () => { if (roll(card, P).length) { keep(); redraw(); } else say('info', '抽到的都上了锁，先开一把再抽。'); } }) : null, el('u', { text: '复制', role: 'button', onclick: () => copy(parts.map(([t, x]) => `【${t}】\n${x}`).join('\n\n')) })]));
+  if (odd) b.append(el('p', { class: 'xg-tip warn', text: `两边都选了「${odd}」。小狗照你选的写。` }));
   if (lost.length) b.append(el('p', { class: 'xg-tip warn', text: `「${card.名字}」引用的图鉴有对不上的：${lost.map((x) => `${x.在哪儿}缺${x.缺什么}`).join('；')}。缺的那部分这一趟不会带上。去图鉴里补导，或者在题目里重选。` }));
   parts.forEach(([t, text]) => b.append(part(t, text)));
   if (hidden) b.append(el('p', { class: 'xg-link' }, el('u', { class: 'xg-tjreal', text: tjUi.real ? '收起隐藏设定' : '查看实际发送内容（含隐藏设定）', role: 'button', onclick: () => { tjUi.real = !tjUi.real; redraw(); } })));

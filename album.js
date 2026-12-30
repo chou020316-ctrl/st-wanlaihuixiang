@@ -71,7 +71,9 @@ export function groups(data) {
   return out;
 }
 // 需要什么设定，说给人看的：一方是 狼族，另一方不是 狼族
-const sideSay = (s) => [s.都是.length ? `是${s.都是.join('＋')}` : '', s.是.length ? `是${s.是.join('或')}` : '', s.不是.length ? `不是${s.不是.join('、')}` : ''].filter(Boolean).join('，') || '随意';
+// 同一样东西写了好几个叫法的（狼族、wolf、狼），说给人看只留一个最短的中文名
+const short = (l) => { const u = [...new Set(l)]; const zh = u.filter((x) => /[^\x00-\x7f]/.test(x)); const k = zh.length ? zh : u; return k.filter((x) => !k.some((y) => y !== x && x.startsWith(y))); };
+const sideSay = (s) => [s.都是.length ? `是${s.都是.join('＋')}` : '', s.是.length ? `是${short(s.是).join('或')}` : '', s.不是.length ? `不是${short(s.不是).join('、')}` : ''].filter(Boolean).join('，') || '随意';
 // ask(题目编号)：把编号换成题目的字，换不出来就用编号
 export const need = (egg, ask = (id) => id) => [...(pos(egg.条件.一方) || pos(egg.条件.另一方) || egg.条件.一方.不是.length || egg.条件.另一方.不是.length ? [['一方', sideSay(egg.条件.一方)], ['另一方', sideSay(egg.条件.另一方)]] : []), ...(egg.条件.设定 || []).map((q) => ['设定', `${ask(q.题)}：${[q.选.length ? q.选.join('或') : '', q.不选.length ? `不是${q.不选.join('、')}` : ''].filter(Boolean).join('，')}`])];
 // 格子里的蛋先共用问号蛋那一张，一格转一个色相；花纹以后换成各自的图
