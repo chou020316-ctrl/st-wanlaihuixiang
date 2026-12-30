@@ -57,6 +57,7 @@ export function reader(onText = () => {}) {
     const d = c?.delta || c?.message || {};
     const thought = say(d.reasoning_content ?? d.reasoning) || say(j.delta?.thinking);
     const bit = say(c ? d.content ?? c.text : j.delta?.text ?? j.content ?? (j.candidates?.[0]?.content?.parts || []).filter((x) => x.text && !x.thought));
+    if (bit && out.finish) out.loose = true; // 早就说「写完了」，可字还在来：这家的「写完了」不能当真
     out.finish = String(c?.finish_reason || j.delta?.stop_reason || j.candidates?.[0]?.finishReason || out.finish);
     out.think += thought.length;
     if (thought && out.mind.length < MIND) out.mind = (out.mind + thought).slice(0, MIND);
@@ -151,8 +152,8 @@ export async function ask(a, messages, { onText, signal, headers, wait = 480000,
       if (!src) rd.push(await res.text());
       else {
         const dec = new TextDecoder();
-        const hush = () => new Promise((r) => { setTimeout(() => r(null), quiet); });
-        for (;;) { // 说了「写完了」之后四秒没动静，就当那头忘了挂电话
+        const hush = () => new Promise((r) => { setTimeout(() => r(null), rd.out.loose ? quiet * 8 : quiet); });
+        for (;;) { // 说了「写完了」之后四秒没动静，就当那头忘了挂电话；每一块都说「写完了」的那种，等半分钟
           const r = await (rd.out.finish ? Promise.race([src.read(), hush()]) : src.read());
           if (!r) { src.cancel().catch(() => {}); break; }
           if (r.done) { rd.push(dec.decode()); break; }
@@ -223,6 +224,8 @@ export function unthink(raw, more = TAG, whole = false) {
   return { body: s, open, mull: got.map((t) => t.replace(/<[^<>\n]{0,24}$/, '').replace(/\n{3,}/g, '\n\n').trim()).filter(Boolean).join('\n\n').slice(0, MIND) };
 }
 const L = '[<＜〈【]\\s*';
+// 停在半路没有：接口自己说了的照它说的；后半截被拦下的；它什么都没说，可稿子没合上、最后一句话还断在中间的，也算
+export const brokeOff = (got, sh) => got.cut || (/filter|safety|prohibited|blocked|blocklist|recitation|spii/i.test(got.finish) ? 'held' : !sh.shut && !/[。！？!?…~～—.”』」’"'）)】》〉*♪♡♥]\s*$/.test(sh.text) ? 'half' : '');
 const R = '\\s*[>＞〉】]';
 const head = (n) => new RegExp(`(?:^|\\n|[>＞〉】])[ \\t]*${L}${n}${R}|<\\s*${n}\\s*>`); // 尖括号的在哪儿都认；别的括号要在一行开头，或者紧跟着上一个标签
 const tail = (n) => new RegExp(`${L}[/／]\\s*${n}${R}`);

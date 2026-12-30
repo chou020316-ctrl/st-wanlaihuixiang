@@ -41,6 +41,25 @@ export function pickTrope(wants, used = [], rnd = Math.random) {
   const fresh = all.filter((w) => !used.includes(w.名));
   return { w: any(fresh.length ? fresh : all, rnd), round: !fresh.length };
 }
+// 一场梦能重写好几版：眼下这一版的东西就放在 rec 上，写过两版以上才多出 vers（每一版）和 v（现在是第几版）
+const VER = ['draw', 'title', 'text', 'mull', 'mind', 'cut', 'by', 'made', 'eggDone', 'eggSeen', 'star'];
+const WORD = ['title', 'text', 'mull', 'mind']; // 字多的几样，跟目录分开存
+const some = (r, keys) => Object.fromEntries(keys.filter((k) => r?.[k] !== undefined && r[k] !== '').map((k) => [k, r[k]]));
+export const versOf = (r) => (r.vers?.length ? r.vers.map((x, i) => (i === r.v ? some(r, VER) : x)) : [some(r, VER)]);
+function wear(r, l, i) { for (const k of VER) delete r[k]; Object.assign(r, l[i]); if (l.length > 1) { r.vers = l; r.v = i; } else { delete r.vers; delete r.v; } return r; }
+export const turnTo = (r, i) => { const l = versOf(r); return wear(r, l, Math.max(0, Math.min(l.length - 1, i))); };
+export const addVer = (r, x) => { const l = [...versOf(r), some(x, VER)]; return wear(r, l, l.length - 1); };
+// 存：目录里只放短的，正文那几样放进它那一页
+export const lean = (r) => { const { vers, ...o } = r; for (const k of WORD) delete o[k]; return vers?.length ? { ...o, vers: versOf(r).map((x) => some(x, VER.filter((k) => !WORD.includes(k)))) } : o; };
+export const words = (r) => ({ ...some(r, WORD), ...(r.vers?.length ? { vers: versOf(r).map((x) => some(x, WORD)) } : {}) });
+export function join(o, t) { // 读回来：目录和正文拼成一份；哪一版的正文丢了，就当没有那一版
+  const r = { ...o, ...(t || {}) };
+  if (!o.vers?.length) { delete r.vers; delete r.v; return r; }
+  const all = o.vers.map((x, i) => ({ ...x, ...(t?.vers?.[i] || {}) }));
+  const l = all.filter((x) => x.text);
+  if (!l.length) { delete r.vers; delete r.v; return r; }
+  return wear(r, l, Math.max(0, l.indexOf(all[o.v])));
+}
 // 成功以后才记：世界排进最近抽中的，梗记成读过。失败、重试都不走这里
 export function learn(hist, world, trope, round) {
   const h = { recent: [...(hist?.recent || []), world].slice(-12), used: { ...(hist?.used || {}) } };
