@@ -2958,7 +2958,7 @@ function eggSettle(id, tag, asked = false) { // asked：读者照模板点名要
   keep();
 }
 const eggHint = (egg) => el('div', { class: 'xg-egghit', text: egg.提示 || `🐾 小狗从书页里抖出了一枚彩蛋。你遇见了隐藏剧情《${egg.名}》。` });
-const eggKept = (egg) => el('div', { class: 'xg-eggkept', text: `彩蛋《${egg.名}》` }); // 提示过了，原地留一行小的
+const eggKept = (egg) => el('div', { class: 'xg-eggkept' }, [el('i', { class: 'xg-di egg' }), `彩蛋《${egg.名}》`]); // 提示过了，原地留一行小的
 const openAlbum = () => { loadLib(); go('彩蛋收藏册', albumPage, { full: true }); };
 // 上面一栏钉着不动：选中那枚蛋的谜面、状态、能做的事（打破、解封、照着写）和它要的设定；下面一排排的蛋自己滚
 function albumPage(b) {
@@ -3141,13 +3141,13 @@ async function dreamMem(who, before, ids) {
 const NEAR_MAX = 800000; // 不设限也得让模型装得下：最多念到最近的八十万字
 const dreamFail = (box, key, rec, err) => { Object.assign(rec, { state: 'fail', err: String(err || '').slice(0, 80) }); dlive.delete(`${box.id}/${key}`); dreamKeep(box); dreamSync(); };
 // 写：只发一次请求。成了才记「最近抽中的世界」和「读过的梗」
-async function dreamWrite(box, key, rec, next = null) { // next：再梦一次 { draw, same, echo }
+async function dreamWrite(box, key, rec, next = null, me = {}) { // next：再梦一次 { draw, same, echo }；me：正在抽书的那一笔，接着用。fresh：这一场是新抽的书
   const lk = `${box.id}/${key}`;
-  if (dlive.has(lk)) return;
+  if (dlive.has(lk) && dlive.get(lk) !== me) return;
   const api = dreamApi();
   if (!api) return void dreamFail(box, key, rec, '还没给枕边梦挑接口');
   const echo = next ? next.echo : rec.echo;
-  const me = { state: 'write', ctrl: new AbortController() };
+  Object.assign(me, { state: 'write', ctrl: new AbortController() });
   dlive.set(lk, me); dreamSync();
   try {
     const c = ctx();
@@ -3211,7 +3211,7 @@ async function dreamAgain(box, key, same) {
   const draw = same ? { ...structuredClone(rec.draw), parts: dreamParts(old.card, old.P, old.egg, p), ...dreamWay(dconf()) } : dreamDraw(box, p);
   if (!draw) return void say('info', '架上还没有小狗能自己开的位面。');
   const m = ctx().chat?.[rec.i];
-  await dreamWrite(box, key, rec, { draw, same, echo: draw.echo && m && Dream.textMark(m) === rec.th ? heard(m.mes, rec.pair).text.slice(0, 6000) : '' });
+  await dreamWrite(box, key, rec, { draw, same, echo: draw.echo && m && Dream.textMark(m) === rec.th ? heard(m.mes, rec.pair).text.slice(0, 6000) : '' }, { fresh: !same });
 }
 const dreamTurn = (box, key, d) => { const rec = box.data.dreams[key]; Dream.turnTo(rec, (rec.v || 0) + d); dreamKeep(box); dreamSync(); };
 // 星星：点亮，这一版就照书架的规矩做成一本放上去，能接着往下写；再点一下拿下来。往下写过的不从这儿拿，免得把后面写的一起弄丢
@@ -3254,6 +3254,7 @@ async function dreamStar(box, key) {
 }
 // 新写好的一楼：一个版本只自动写一回
 async function dreamOn(id, type) {
+  let lost = null;
   try {
     const d = dconf();
     if (!d.on || type === 'first_message') return;
@@ -3272,25 +3273,27 @@ async function dreamOn(id, type) {
     if (stale && stale.i === id && document.querySelector(`#chat .mes[mesid="${id}"] > .mes_block > .xg-dream[data-k="${CSS.escape(Dream.stamp(m))}"]`)) { stale.th = Dream.textMark(m); dreamKeep(box); return; } // 同一个版本接着写长了：还是那一场梦
     const key = Dream.keyFor(box.data.dreams, m, id);
     const rec = box.data.dreams[key] = { i: id, th: Dream.textMark(m), state: 'wait', pair: { char: p.char, user: p.user, key: p.key }, at: Date.now() };
-    dlive.set(`${box.id}/${key}`, { state: 'draw' }); dreamSync();
+    lost = (e) => dreamFail(box, key, rec, e?.message);
+    const live = { state: 'draw', fresh: true };
+    dlive.set(`${box.id}/${key}`, live); dreamSync();
     if (!libDone) await loadLib();
     if (!CARDS.length) await loadCards();
     if (!TONES.length && d.tone === 'fit') await loadTones();
-    dlive.delete(`${box.id}/${key}`);
     if (!dreamApi()) { say('info', '枕边梦还没挑接口：到 设置 › 枕边梦 里挑一个。'); return void dreamFail(box, key, rec, '还没给枕边梦挑接口'); }
     const draw = dreamDraw(box, leadNow());
     if (!draw) { say('info', '架上还没有小狗能自己开的位面，这一场梦先不做。'); return void dreamFail(box, key, rec, '架上没有能自己开书的位面'); }
     rec.draw = draw;
     if (draw.echo) rec.echo = heard(m.mes, { char: p.char, user: p.user }).text.slice(0, 6000);
     await dreamKeep(box);
-    await dreamWrite(box, key, rec);
-  } catch (e) { console.warn('[万籁回响] 枕边梦', e); }
+    await dreamWrite(box, key, rec, null, live);
+  } catch (e) { console.warn('[万籁回响] 枕边梦', e); lost?.(e); } // 抽书那一步出了岔子：别让小狗一直翻下去
 }
 async function dreamRetry(box, key) {
   const rec = box.data.dreams[key];
   if (!rec || dlive.has(`${box.id}/${key}`)) return;
   if (!dreamApi()) { say('info', '枕边梦还没挑接口：到 设置 › 枕边梦 里挑一个。'); return; }
-  if (!rec.draw) { // 上回连书都没抽成：现在补抽一次
+  const fresh = !rec.draw;
+  if (fresh) { // 上回连书都没抽成：现在补抽一次
     if (!libDone) await loadLib();
     const draw = pair().key === rec.pair.key ? dreamDraw(box, leadNow()) : null;
     if (!draw) return void say('info', '架上还没有小狗能自己开的位面。');
@@ -3298,21 +3301,24 @@ async function dreamRetry(box, key) {
     const m = ctx().chat?.[rec.i];
     if (draw.echo && m && Dream.textMark(m) === rec.th) rec.echo = heard(m.mes, rec.pair).text.slice(0, 6000);
   }
-  await dreamWrite(box, key, rec);
+  await dreamWrite(box, key, rec, null, { fresh });
 }
 // 画：把存好的梦折在那一楼底下。只读不写，不发请求
-const dmark = (st) => (Dream.ART[st] ? el('img', { class: 'xg-dream-art', src: HERE + Dream.ART[st], alt: '', onerror: (e) => e.currentTarget.replaceWith(el('span', { class: 'xg-dream-mark', text: Dream.MARK[st] })) }) : el('span', { class: 'xg-dream-mark', text: Dream.MARK[st] }));
-// 星星是像素的：外圈照着气泡的字色走，点亮了里头是金的
-const STAR = (() => { const G = ['......#......', '.....#o#.....', '.....#o#.....', '....#ooo#....', '#####ooo#####', '#ooooooooooo#', '.#ooooooooo#.', '..#ooooooo#..', '..#ooooooo#..', '.#oooo#oooo#.', '.#oo##.##oo#.', '.###.....###.']; const d = (c) => G.map((r, y) => [...r].map((x, i) => (x === c ? `M${i} ${y}h1v1h-1z` : '')).join('')).join(''); return `<svg viewBox="0 0 13 12" shape-rendering="crispEdges"><path class="in" d="${d('o')}"/><path fill="currentColor" d="${d('#')}"/></svg>`; })();
-const AGAIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M19.6 13.2a7.7 7.7 0 1 1-1.9-6.4"/><path d="M19.4 2.8v5h-5"/></svg>';
+const di = (n) => el('i', { class: `xg-di ${n}` });
+const dstate = (lk, rec) => (dlive.has(lk) ? Dream.shown(dlive.get(lk)) : rec.state === 'done' ? 'done' : 'fail');
+// 小狗在不在屏幕上：不在就停下来省电；翻箱倒柜要等人看见了才开始算时间
+const deye = window.IntersectionObserver ? new IntersectionObserver((l) => { for (const x of l) { const n = x.target.parentElement; n?.classList.toggle('far', !x.isIntersecting); if (x.isIntersecting && n) dseen(n.dataset.lk); } }, { threshold: 0.5 }) : null;
+function dseen(lk) { const x = dlive.get(lk); if (!x?.fresh || x.seen) return; x.seen = Date.now(); setTimeout(dreamSync, Dream.DRAW_MS + 20); }
 const DCUT = { length: '写到接口的长度上限了', held: '接口那头把后面的拦下了', half: '接口话说到一半就停了', net: '网断了', slow: '接口半天没有字过来' };
+let pillow = null; // 装睡的那张图大一点：头一回画栏就先取来，梦做好的那一下不会空着
 function dreamBar(box, key, rec) {
+  pillow ||= Object.assign(new Image(), { src: `${HERE}px/pillow-dream.webp` });
   const lk = `${box.id}/${key}`;
-  const st = dlive.get(lk)?.state || (rec.state === 'done' ? 'done' : 'fail');
+  const st = dstate(lk, rec);
   const err = rec.state === 'wait' && !dlive.has(lk) ? '上回写到一半断了' : rec.err || '';
-  const node = el('div', { class: 'xg-dream', 'data-k': key, 'data-st': st });
-  const head = el('div', { class: 'xg-dream-bar' }, [dmark(st), el('span', { class: 'xg-dream-say', text: Dream.SAY[st] })]);
-  node.append(head);
+  const node = el('div', { class: 'xg-dream', 'data-k': key, 'data-st': st, 'data-lk': lk });
+  const head = el('div', { class: 'xg-dream-bar' }, el('span', { class: 'xg-dream-say', text: Dream.SAY[st] }));
+  node.append(head, el('i', { class: 'xg-dream-dog' }));
   if (st === 'fail') {
     head.append(el('span', { class: 'xg-dream-btn', role: 'button', text: '重试', onclick: (e) => { e.stopPropagation(); dreamRetry(box, key); } }));
     if (err) node.append(el('div', { class: 'xg-dream-why', text: err }));
@@ -3326,30 +3332,30 @@ function dreamBar(box, key, rec) {
     w.egg && eggOf(w.egg) ? el('p', {}, [el('b', { text: '彩蛋' }), `《${eggOf(w.egg).名}》`]) : el('p', {}, [el('b', { text: '梗' }), w.trope || '即兴创作']),
     el('p', {}, [el('b', { text: '文风' }), w.tn || '自由发挥']),
   ]);
-  const fromH = el('div', { class: 'xg-dream-fromh', role: 'button', 'aria-expanded': String(dfrom.has(lk)), onclick: () => { const on = from.hidden; from.hidden = !on; fromH.setAttribute('aria-expanded', String(on)); if (on) dfrom.add(lk); else dfrom.delete(lk); } }, el('span', { text: '查看这场梦的来处' }));
+  const fromH = el('div', { class: 'xg-dream-fromh', role: 'button', 'aria-expanded': String(dfrom.has(lk)), onclick: () => { const on = from.hidden; from.hidden = !on; fromH.setAttribute('aria-expanded', String(on)); if (on) dfrom.add(lk); else dfrom.delete(lk); } }, [el('span', { text: '查看这场梦的来处' })]);
   const hit = rec.eggDone && !rec.eggSeen && eggOf(w.egg) ? eggHint(eggOf(w.egg)) : null; // 头一回翻开提示一次，回看不再播
   const kept = !hit && rec.eggDone && eggOf(w.egg) ? eggKept(eggOf(w.egg)) : null; // 以后原地留一行小的，不然刷新完像弄丢了
   // 小狗动笔前想的：跟书里的章节一样，折在篇名底下，写着多少字，点开看。没给的就不摆
   const thought = [['mull', '照写作预设想的'], ['mind', '接口自己给的思考']].filter(([k]) => String(rec[k] || '').trim());
   const mbd = el('div', { class: 'xg-dream-mull', hidden: !dmull.has(lk) });
-  const mhd = el('div', { class: 'xg-dream-mullh', role: 'button', 'aria-expanded': String(dmull.has(lk)), onclick: () => mflip() }, [el('span', { text: '小狗动笔前想的' }), el('small', { text: `${mullN(rec)} 字` })]);
+  const mhd = el('div', { class: 'xg-dream-mullh', role: 'button', 'aria-expanded': String(dmull.has(lk)), onclick: () => mflip() }, [di('think'), el('span', { text: '小狗动笔前想的' }), el('small', { text: `${mullN(rec)} 字` }), di('down')]);
   const mflip = () => { const on = mbd.hidden; mbd.hidden = !on; mhd.setAttribute('aria-expanded', String(on)); if (on) dmull.add(lk); else dmull.delete(lk); };
   mbd.append(...thought.map(([k, t]) => el('div', {}, [thought.length > 1 ? el('small', { text: t }) : null, ...String(rec[k]).split(/\n+/).filter((x) => x.trim()).map((x) => el('p', { text: x.trim() }))])), el('u', { role: 'button', text: '收起来', onclick: () => { mflip(); mhd.scrollIntoView({ block: 'nearest' }); } }));
-  body.append(el('div', { class: 'xg-dream-lead', text: `小狗往你枕头底下塞了 ${Dog.count(rec.text)} 个字` }), ...[hit, kept].filter(Boolean), rec.title ? el('div', { class: 'xg-dream-title', text: rec.title }) : '', ...(thought.length ? [mhd, mbd] : []), el('div', { class: 'xg-dream-text' }, String(rec.text || '').split(/\n+/).filter((t) => t.trim()).map((t) => el('p', { text: t.trim() }))), ...(rec.cut ? [el('div', { class: 'xg-dream-cut', text: `梦到这儿断了${DCUT[rec.cut] ? `，${DCUT[rec.cut]}` : ''}。` })] : []), fromH, from);
+  body.append(el('div', { class: 'xg-dream-lead' }, [di('pillow'), `小狗往你枕头底下塞了 ${Dog.count(rec.text)} 个字`]), ...[hit, kept].filter(Boolean), rec.title ? el('div', { class: 'xg-dream-title', text: rec.title }) : '', ...(thought.length ? [el('div', { class: 'xg-dream-think' }, [mhd, mbd])] : []), el('div', { class: 'xg-dream-text' }, String(rec.text || '').split(/\n+/).filter((t) => t.trim()).map((t) => el('p', { text: t.trim() }))), ...(rec.cut ? [el('div', { class: 'xg-dream-cut' }, [di('broken'), `梦到这儿断了${DCUT[rec.cut] ? `，${DCUT[rec.cut]}` : ''}。`])] : []), fromH, from);
   head.setAttribute('role', 'button'); head.setAttribute('aria-expanded', String(dopen.has(lk)));
   const n = rec.vers?.length || 1;
   if (n > 1) { // 写过几版：左右翻，跟酒馆翻候选一个样
-    const go1 = (d, t, label) => el('u', { class: (rec.v || 0) + d < 0 || (rec.v || 0) + d >= n ? 'off' : '', role: 'button', ariaLabel: label, text: t, onclick: (e) => { e.stopPropagation(); if ((rec.v || 0) + d >= 0 && (rec.v || 0) + d < n) dreamTurn(box, key, d); } });
-    head.append(el('span', { class: 'xg-dream-ver', onclick: (e) => e.stopPropagation() }, [go1(-1, '‹', '上一版'), el('b', { text: `${(rec.v || 0) + 1}/${n}` }), go1(1, '›', '下一版')]));
+    const go1 = (d, t, label) => el('u', { class: (rec.v || 0) + d < 0 || (rec.v || 0) + d >= n ? 'off' : '', role: 'button', ariaLabel: label, onclick: (e) => { e.stopPropagation(); if ((rec.v || 0) + d >= 0 && (rec.v || 0) + d < n) dreamTurn(box, key, d); } }, di(t));
+    head.append(el('span', { class: 'xg-dream-ver', onclick: (e) => e.stopPropagation() }, [go1(-1, 'left', '上一版'), el('b', { text: `${(rec.v || 0) + 1}/${n}` }), go1(1, 'left r', '下一版')]));
   }
-  head.append(el('i', { class: 'xg-dream-chev' }));
+  head.append(di('down'));
   head.onclick = () => { const on = body.hidden; body.hidden = !on; head.setAttribute('aria-expanded', String(on)); if (on) dopen.add(lk); else dopen.delete(lk); if (on && hit && !rec.eggSeen) { rec.eggSeen = true; dreamKeep(box); } };
   const lit = !!starOf(rec);
-  fromH.append(el('i', { class: `xg-dream-star ${lit ? 'on' : ''}`, role: 'button', ariaLabel: lit ? '从书架上拿下来' : '收进书架', 'aria-pressed': String(lit), svg: STAR, onclick: (e) => { e.stopPropagation(); dreamStar(box, key); } }));
-  const two = el('div', { class: 'xg-dream-two', hidden: !dagain.has(lk) }, [['同一场梦', true], ['换一场梦', false]].map(([t, same]) => el('span', { role: 'button', text: t, onclick: () => { dagain.delete(lk); dreamAgain(box, key, same); } })));
+  fromH.append(el('span', { class: 'xg-dream-star', role: 'button', ariaLabel: lit ? '从书架上拿下来' : '收进书架', 'aria-pressed': String(lit), onclick: (e) => { e.stopPropagation(); dreamStar(box, key); } }, di('star')), di('down'));
+  const two = el('div', { class: 'xg-dream-two', hidden: !dagain.has(lk) }, [['同一场梦', true], ['换一场梦', false]].map(([t, same]) => el('span', { role: 'button', onclick: () => { dagain.delete(lk); dreamAgain(box, key, same); } }, [di(same ? 'same' : 'other'), t])));
   body.append(el('div', { class: 'xg-dream-foot' }, [
-    el('span', { role: 'button', 'aria-expanded': String(dagain.has(lk)), onclick: (e) => { const on = two.hidden; two.hidden = !on; e.currentTarget.setAttribute('aria-expanded', String(on)); if (on) dagain.add(lk); else dagain.delete(lk); } }, [el('i', { svg: AGAIN }), '再梦一次']),
-    el('span', { class: 'xg-dream-shut', role: 'button', text: '收起', onclick: () => { head.click(); node.scrollIntoView({ block: 'nearest' }); } }),
+    el('span', { role: 'button', 'aria-expanded': String(dagain.has(lk)), onclick: (e) => { const on = two.hidden; two.hidden = !on; e.currentTarget.setAttribute('aria-expanded', String(on)); if (on) dagain.add(lk); else dagain.delete(lk); } }, [di('again'), '再梦一次']),
+    el('span', { class: 'xg-dream-shut', role: 'button', onclick: () => { head.click(); node.scrollIntoView({ block: 'nearest' }); } }, [di('shut'), '收起']),
   ]), two);
   node.append(body);
   return node;
@@ -3369,11 +3375,12 @@ function dreamPaint() {
     if (!hit) { old?.remove(); continue; }
     const [key, rec] = hit;
     const lk = `${box.id}/${key}`;
-    const st = dlive.get(lk)?.state || (rec.state === 'done' ? 'done' : 'fail');
+    const st = dstate(lk, rec);
     const sig = `${key}|${st}|${rec.at}|${rec.err || ''}|${rec.v || 0}/${rec.vers?.length || 1}|${starOf(rec) ? 1 : 0}`;
     if (old?.dataset.sig === sig) continue;
     const node = dreamBar(box, key, rec); node.dataset.sig = sig;
-    if (old) old.replaceWith(node); else (mes.querySelector('.mes_block') || mes).append(node);
+    if (old) { deye?.unobserve(old.querySelector('.xg-dream-dog')); old.replaceWith(node); } else (mes.querySelector('.mes_block') || mes).append(node);
+    if (deye) deye.observe(node.querySelector('.xg-dream-dog')); else dseen(lk);
   }
 }
 async function dreamChat() { // 换了聊天、刚进门：认一下这份聊天有没有梦，有就画上
