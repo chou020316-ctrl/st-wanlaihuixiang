@@ -280,6 +280,8 @@
 .xg-chip.open { display: block; flex: 1 1 100%; border-radius: 14px; padding: 9px 13px; line-height: 1.65; }
 .xg-chip.open b { margin-right: 9px; }
 .xg-chip.open em { font-size: 12px; opacity: .6; }
+.xg-chip.open .xg-lore { display: block; margin: 6px 0 8px; padding: 0 0 8px; border-bottom: 1px dashed currentColor; font-size: 12.5px; line-height: 1.6; opacity: .72; }
+.xg-chip.open .xg-pre { display: block; white-space: pre-line; }
 .xg-sp { height: 18px; }
 .xg-link { margin: 18px 0 0; text-align: center; }
 .xg-link.two { display: flex; justify-content: center; gap: 26px; }

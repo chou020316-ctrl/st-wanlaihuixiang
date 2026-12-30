@@ -296,6 +296,17 @@ const moreText = (card, P, p = leadNow()) => {
   return ls.filter((t, i) => !bare.has(t) || (ls[i + 1] && !bare.has(ls[i + 1]))).join('\n'); // 另起一行答的也算答了
 };
 
+// 暗抽：选项写了「暗抽」的（随机，不剧透），出发那一下在同一道题别的选项里掷一个，记在 P.hid；只进给小狗的那一面，给人看的还是这个选项自己的字
+function hideRoll(card, P, p = leadNow()) {
+  delete P.hid;
+  for (const q of questions(card)) {
+    const a = P.a[q.编号]; if (!filled(a) || a.dog) continue;
+    const O = optsOf(q, p); if (!O.some((o) => o.暗抽 && a.on.includes(o.key))) continue;
+    const pool = O.filter((o) => !o.暗抽 && !o.独占); if (pool.length) (P.hid ||= {})[q.编号] = pickN(pool, 1)[0].key;
+  }
+}
+// 这一趟用哪几条准则：读者自己改过的最优先；点了的梗，那一组自带准则的用它的；都没有就用卡上的
+const rulesFor = (card, P) => (editOf(card)?.on ? null : groupsOf(card).find((g) => Array.isArray(g.准则) && g.准则.length && g.梗.some((w) => P.want.includes(w.名)))?.准则) || rulesOf(card);
 // 这一趟交给小狗的：一段一段，穿越单上给人看的、书里存的都是这几段。角色卡、人设、写作指令动笔时再另外带上，不摆在这儿
 function brief(card, P, p = leadNow(), open = true) {
   const fix = [];
@@ -309,7 +320,7 @@ function brief(card, P, p = leadNow(), open = true) {
     const opts = optsOf(q, p);
     if (a.dog) { free.push(`${ask2}${opts.length ? `（可以从这些里挑，也可以另想：${opts.map((o) => o.show).join('、')}）` : ''}`); continue; }
     if (a.rnd && !a.lock) drawn.push(`「${ask2}」`);
-    const picked = opts.filter((o) => a.on.includes(o.key)).map((o) => (open ? o.say : o.show));
+    const picked = opts.filter((o) => a.on.includes(o.key)).map((o) => (open ? (o.暗抽 ? opts.find((x) => !x.暗抽 && x.key === P.hid?.[q.编号])?.say || o.show : o.say) : o.show));
     const own = a.own.trim();
     fix.push(`${ask2}：${[...picked, own ? `${picked.length ? '另外，' : ''}读者自己写的（以这句为准）——${own}` : ''].filter(Boolean).join('；')}`);
   }
@@ -318,7 +329,7 @@ function brief(card, P, p = leadNow(), open = true) {
   const wants = [...wantsOf(card).filter((w) => P.want.includes(w.名)).map((w) => (open ? wantSay(w, p) : `${w.名}：${named(w.字, p)}`)), ...P.wantOwn];
   const VIEW = { '': '', third: '第三人称', ...Object.fromEntries(viewsOf(p).slice(2).map(([k, n]) => [k, `${n}的视角`])) };
   return [
-    ['基本准则', [`世界：${card.名字}`, ...rulesOf(card).map((r) => named(r, p))].join('\n')],
+    ['基本准则', [`世界：${card.名字}`, ...rulesFor(card, P).map((r) => named(r, p))].join('\n')],
     ['图鉴：这个世界', tj.world(open)],
     ['出场的人', p.cast ? Cast.tell(p.raw, p.cast) : ''],
     ['选定的设定', [...fix.map((t) => `· ${t}`), drawn.length ? `（${drawn.join('')}是随机抽的。还没写进故事以前，要是跟想看的情节对不上，听情节的。）` : ''].filter(Boolean).join('\n')],
@@ -1122,7 +1133,7 @@ function tumble(b, ids, wordsOf) {
   });
 }
 // 情节那一页：想看的梗、想说的话、不要写、一发完还是留后续
-const wantChip = (w, p, on, tap, open) => (on || open ? el('span', { class: `xg-chip open ${on ? 'on' : ''}`, role: 'button', onclick: tap }, [el('b', { text: w.名 }), named(w.字, p)]) : chip(w.名, false, tap));
+const wantChip = (w, p, on, tap, open) => (on || open ? el('span', { class: `xg-chip open ${on ? 'on' : ''}`, role: 'button', onclick: tap }, w.原型 ? [el('b', { text: w.名 }), w.地点 ? el('em', { text: w.地点 }) : null, el('small', { class: 'xg-lore', text: named(w.原型, p) }), el('span', { class: 'xg-pre', text: named(w.字, p) })] : [el('b', { text: w.名 }), named(w.字, p)]) : chip(w.名, false, tap));
 // 分了组的梗：一组两行折着，大标题、副标题；点开挑，合上以后选了哪几条写在底下。情节页和章末都用它
 function wantRows(pane, key, groups, p, one, has, still) {
   const sub = (g) => (g.副标题 ? el('p', { class: 'xg-sub', text: named(g.副标题, p) }) : null);
@@ -1196,7 +1207,7 @@ function wantPane(b, card, P, p, again, sync) {
   const wants = wantsOf(card);
   const kW = `want:${card.编号}`;
   const all = !!ui.more[kW];
-  const tapWant = (w) => { P.want = P.want.includes(w.名) ? P.want.filter((x) => x !== w.名) : [...P.want, w.名]; again(); };
+  const tapWant = (w) => { P.want = P.want.includes(w.名) ? P.want.filter((x) => x !== w.名) : card.梗单选 ? [w.名] : [...P.want, w.名]; again(); };
   const one = (w) => wantChip(w, p, P.want.includes(w.名), () => tapWant(w), all);
   const grouped = groups.some((g) => g.组);
   b.append(el('div', { class: 'xg-sec first' }, [el('b', { text: '特别想看到的情节' }), el('small', { text: grouped ? '点开一组慢慢挑' : '点一下展开，也算选中' }), wants.length > 3 ? el('u', { text: all ? '收起来' : '全摊开', role: 'button', onclick: () => { ui.more[kW] = !all; ui.openG = ''; again(); } }) : null]));
@@ -1468,6 +1479,7 @@ async function setOut(card, P, after, go1 = true) {
   try {
     const title = (P.say.trim() || P.wantOwn[0] || wantsOf(card).find((w) => P.want.includes(w.名))?.名 || short(card)).replace(/\s+/g, ' ').slice(0, 14);
     const tag = chatTag(true);
+    hideRoll(card, P, lead);
     const egg = eggDraw(card, P, tag, P.egg || '');
     if (P.egg && !egg) say('info', '设定对不上那枚蛋了，这一本照普通的写。');
     if (egg && tag) busyIn(tag).add(egg.编号);
@@ -2054,7 +2066,7 @@ async function another(book) { // 设定照旧摆好，改一两样再出发；�
   if (!card) return void say('info', `「${book.worldName}」先收起来重做了，等新的那张放进来再开。这一本不受影响，照样往下写。`);
   const now = conf().picks[card.编号];
   if (now && (Object.values(now.a || {}).some(filled) || now.want?.length || now.say) && !(await ask(`${card.名字}里有选到一半的设定`, ['换成这本书的设定？选到一半的那份会丢掉。']))) return;
-  conf().picks[card.编号] = { ...structuredClone(book.setup.pick), tone: toneOf(book.tone)?.id || '', from: book.id };
+  conf().picks[card.编号] = { ...structuredClone(book.setup.pick), tone: toneOf(book.tone)?.id || '', from: book.id }; delete conf().picks[card.编号].hid; // 上回暗抽到谁不带过来，这回重新掷
   const p = pair();
   if (p.key === book.pair.key && (book.cast || conf().casts[p.key])) { // 还是这张卡：上回谁一起去的，照旧勾好
     const c = castNow(p);
@@ -3070,6 +3082,7 @@ function dreamDraw(box, p) {
   if (!card) return null;
   const P = { a: {}, more: '', want: [], wantOwn: [], say: '', no: '', mode: 'one', view: '', tone: '' };
   roll(card, P, p);
+  hideRoll(card, P, p);
   let trope = null; let round = false;
   const tag = chatTag(true);
   const egg = eggDraw(card, P, tag); // 设定对得上哪枚彩蛋，这一场就写它，不再掷梗库还是即兴
