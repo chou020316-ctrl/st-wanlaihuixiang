@@ -2937,7 +2937,7 @@ function albumPage(b) {
   b.append(top, list);
   const hue = (k) => `filter:hue-rotate(${Album.HUES[k % Album.HUES.length]}deg)`;
   const paint = () => {
-    const gs = Album.groups(EGGS);
+    const gs = Album.groups(EGGS, (k) => CARDS.find((c) => [c.编号, c.名字].includes(k))?.名字);
     const flat = gs.flatMap((g) => g.蛋);
     if (!flat.length) return void top.replaceChildren(el('p', { class: 'xg-tip', text: '收藏册还是空的。' }));
     const y = list.scrollTop;
@@ -2959,7 +2959,7 @@ function albumPage(b) {
       ])]),
       known ? el('div', { class: 'xg-eggtpl' }, [
         el('p', {}, [el('b', { text: 'AU' }), card?.名字 || `${egg.卡}（这张世界卡还没上架）`]),
-        ...Album.need(egg, (id) => { const q = card && questions(card).find((x) => x.编号 === id); return q ? named(q.问).replace(/[？?]\s*$/, '') : id; }).map(([n, t]) => el('p', {}, [el('b', { text: n }), t])),
+        ...Album.need(egg, (id) => { const q = card && questions(card).find((x) => x.编号 === id); return q ? named(q.问).replace(/[？?]\s*$/, '') : id; }).map(([n, t]) => el('p', {}, [el('b', { text: n }), named(t)])),
         el('p', { class: 'xg-link' }, el('u', { role: 'button', text: ui.eggSee ? '收起隐藏说明' : '查看给小狗的隐藏说明', onclick: () => { ui.eggSee = !ui.eggSee; paint(); } })),
         ui.eggSee ? el('p', { class: 'say', text: named(egg.给小狗) }) : null,
       ]) : null,

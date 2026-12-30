@@ -64,10 +64,10 @@ export function look(egg, found = {}, sealed = {}) {
   const f = found[egg.编号];
   return { st: !f ? 'lock' : f.how === 'broken' ? 'broken' : 'met', sealed: !!sealed[egg.编号] };
 }
-// 册页：按卡分组，先正式的后试排的
-export function groups(data) {
+// 册页：按卡分组，先正式的后试排的。蛋里的「卡」写编号、写名字都行：nameOf 把它认成同一张卡的名字，认不出来的照原样
+export function groups(data, nameOf = (k) => k) {
   const out = [];
-  for (const e of [...data.蛋, ...data.试排]) { let g = out.find((x) => x.AU === e.卡); if (!g) out.push(g = { AU: e.卡, 蛋: [] }); g.蛋.push(e); }
+  for (const e of [...data.蛋, ...data.试排]) { const au = nameOf(e.卡) || e.卡; let g = out.find((x) => x.AU === au); if (!g) out.push(g = { AU: au, 蛋: [] }); g.蛋.push(e); }
   return out;
 }
 // 需要什么设定，说给人看的：一方是 狼族，另一方不是 狼族
