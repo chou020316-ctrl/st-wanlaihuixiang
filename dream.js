@@ -2,8 +2,8 @@
 // 每一楼新写好的正文配一场梦：抽一本书 → 抽设定（卡里的随机规则，外面做）→ 抽梗还是即兴 → 交给笔去写
 export const DEF = { on: false, api: '', mem: true, echo: true, near: '0', nearN: 20, lib: 70, clean: 80, tone: 'free', avoid: 3, taste: null };
 export const SAY = { draw: '小狗正在翻箱倒柜……', write: '小狗正在偷偷往你的梦里塞点什么……', done: '昨晚，好像做了一个美梦。', fail: '糟糕，小狗把梦弄丢了……' };
-// 抽书是在手机上抽的，眨眼就抽完，不演就谁也看不见。请求照样第一时间发出去，栏上等读者看见了，再翻满这么久（两轮，跟 build_dream.py 里的快慢对得上），才换成塞梦
-export const DRAW_MS = 3560;
+// 抽书是在手机上抽的，眨眼就抽完，不演就谁也看不见。请求照样第一时间发出去，栏上等读者看见了，再翻满这么久，才换成塞梦（跑 build_dream.py 会报出这个数：第二轮正好抱着书冒头）
+export const DRAW_MS = 4300;
 export const shown = (x, now = Date.now()) => (x.state === 'write' && x.fresh && !(x.seen && now - x.seen >= DRAW_MS) ? 'draw' : x.state);
 const pct = (v, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : d; };
 export const fix = ({ grown, ...d } = {}) => ({ ...DEF, ...d, lib: pct(d.lib, DEF.lib), clean: pct(d.clean, DEF.clean), tone: d.tone === 'fit' ? 'fit' : 'free', avoid: [2, 3].includes(d?.avoid) ? d.avoid : DEF.avoid, mem: d?.mem !== false, echo: d?.echo !== false, on: d?.on === true, taste: typeof d.taste === 'string' ? d.taste : null });

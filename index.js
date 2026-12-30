@@ -3310,9 +3310,10 @@ const dstate = (lk, rec) => (dlive.has(lk) ? Dream.shown(dlive.get(lk)) : rec.st
 const deye = window.IntersectionObserver ? new IntersectionObserver((l) => { for (const x of l) { const n = x.target.parentElement; n?.classList.toggle('far', !x.isIntersecting); if (x.isIntersecting && n) dseen(n.dataset.lk); } }, { threshold: 0.5 }) : null;
 function dseen(lk) { const x = dlive.get(lk); if (!x?.fresh || x.seen) return; x.seen = Date.now(); setTimeout(dreamSync, Dream.DRAW_MS + 20); }
 const DCUT = { length: '写到接口的长度上限了', held: '接口那头把后面的拦下了', half: '接口话说到一半就停了', net: '网断了', slow: '接口半天没有字过来' };
-let pillow = null; // 装睡的那张图大一点：头一回画栏就先取来，梦做好的那一下不会空着
+let pups = null; // 美卡的四张大图：开着枕边梦，一进来就先取好，换样子的那一下不会空着
+const callPups = () => { pups ||= ['dream-draw', 'dream-write', 'dream-fail', 'pillow-dream'].map((n) => Object.assign(new Image(), { src: `${HERE}px/${n}.webp` })); };
 function dreamBar(box, key, rec) {
-  pillow ||= Object.assign(new Image(), { src: `${HERE}px/pillow-dream.webp` });
+  callPups();
   const lk = `${box.id}/${key}`;
   const st = dstate(lk, rec);
   const err = rec.state === 'wait' && !dlive.has(lk) ? '上回写到一半断了' : rec.err || '';
@@ -3400,6 +3401,7 @@ function dreamStart() {
     dreamSync();
   });
   const chatEl = document.getElementById('chat');
+  if (dconf().on) callPups();
   if (chatEl) new MutationObserver((l) => { if (dnow && l.some((x) => [...x.addedNodes].some((n) => n.classList?.contains('mes')))) dreamSync(); }).observe(chatEl, { childList: true });
   dreamChat();
 }
