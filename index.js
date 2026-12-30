@@ -122,7 +122,7 @@ function capsule(items, cur, pick) {
 
 // ---------- 存着的东西 ----------
 // 小东西（选到一半的题、自己加的题、书架目录）放酒馆设置里；每本书的正文单独存成一个文件，设置文件不会被撑大
-const DEF = { v: 2, codex: { path: '', n: 0 }, dog: 'west', picks: {}, mine: {}, rules: {}, line: '', casts: {}, by: 'char', shelf: [], recent: '', since: 0, apis: [], api: '', pres: [], pre: '', boot: 'first', tag: 'story-record', lock: { on: true, text: '' }, radio: '', read: { chat: 'auto', lore: true, pick: {} }, fz: 'm', min: 4000, max: 6000, log: { books: 0, chapters: 0, worlds: {}, cats: {} }, eggs: { found: {}, sealed: {} } };
+const DEF = { v: 2, codex: { path: '', n: 0 }, dog: 'west', picks: {}, mine: {}, rules: {}, line: '', casts: {}, by: 'char', shelf: [], recent: '', since: 0, apis: [], api: '', pres: [], pre: '', boot: 'first', tag: 'story-record', lock: { on: true, text: '' }, radio: '', read: { chat: 'auto', lore: true, pick: {} }, fz: 'm', min: 4000, max: 6000, log: { books: 0, chapters: 0, worlds: {}, cats: {} }, eggs: { found: {}, sealed: {} }, draft: '' };
 function conf() {
   const s = ctx().extensionSettings;
   if (!s[NAME] || typeof s[NAME] !== 'object') s[NAME] = {};
@@ -149,15 +149,18 @@ const Books = {
 // ---------- 世界卡 ----------
 let CARDS = [];
 let cardsErr = '';
-// 文风库：所有位面共用一份，世界卡的「适配文风」只写 ID。指令改了，配着它的位面都跟着用新的，书里也只记 ID
+// 文风库：所有位面共用，世界卡的「适配文风」只写 ID。指令改了，配着它的位面都跟着用新的，书里也只记 ID。
+// 两份放一起：styles.json 是原稿，styles-xk.json 是小克改的和新加的，谁也不盖谁
 let TONES = [];
-async function loadTones() { try { const r = await fetch(`${HERE}cards/styles.json`); TONES = r.ok ? Dog.readTones(await r.json()) : []; } catch { TONES = []; } }
-const toneOf = (id) => (id ? TONES.find((t) => t.id === id) : null) || null;
+const readTones = async (f) => { try { const r = await fetch(`${HERE}cards/${f}.json`, { cache: 'no-cache' }); return r.ok ? Dog.readTones(await r.json()) : []; } catch { return []; } };
+async function loadTones() { TONES = Dog.mixTones(...await Promise.all(['styles', 'styles-xk'].map(readTones))); }
+const toneOf = (id) => Dog.pickTone(id, TONES);
 const tonesOf = (card) => Dog.fitTones(card?.适配文风, TONES);
+const draftOf = (t, side = conf().draft) => toneOf((t.base || t.id) + (side ? Dog.DRAFT : '')) || t; // 这一种文风，要原稿还是小克改的那稿
 const okCard = (c) => c && c.格式 === '小狗世界卡 1' && c.编号 && c.名字 && Array.isArray(c.问题);
 async function loadCards() {
   try {
-    const [r] = await Promise.all([fetch(`${HERE}cards/set1.json`), loadTones()]);
+    const [r] = await Promise.all([fetch(`${HERE}cards/set1.json`, { cache: 'no-cache' }), loadTones()]);
     if (!r.ok) throw new Error(String(r.status));
     CARDS = ((await r.json()).卡 || []).filter(okCard);
     cardsErr = CARDS.length ? '' : '世界卡是空的';
@@ -789,7 +792,8 @@ function flipPage(b) {
 }
 
 // ---------- 细选：准则、设定、情节三页，左右滑；底下一条不动 ----------
-function openWorld(card) { tjUi.real = false; ui.openQ = ''; ui.castEdit = false; ui.addWho = false; ui.openG = ''; ui.openT = ''; ui.addQ = ''; ui.addWant = false; delete ui.paneY[card.编号]; delete ui.pane[card.编号]; go(card.名字, (b) => worldPage(b, card), { full: true }); }
+const foldTone = () => { ui.openT = ''; ui.toneAll = false; ui.toneFull = ''; };
+function openWorld(card) { tjUi.real = false; ui.openQ = ''; ui.castEdit = false; ui.addWho = false; ui.openG = ''; foldTone(); ui.addQ = ''; ui.addWant = false; delete ui.paneY[card.编号]; delete ui.pane[card.编号]; go(card.名字, (b) => worldPage(b, card), { full: true }); }
 const chip = (text, on, tap, cls = '') => el('span', { class: `xg-chip ${cls} ${on ? 'on' : ''}`, role: 'button', onclick: tap }, text);
 // 卡的内容换过以后，选到一半的那一单里对不上的都拿掉：没了的题、没了的选项、没了的梗。读者自己写的字留着
 function fitPick(card, P, p) {
@@ -805,7 +809,7 @@ function fitPick(card, P, p) {
   }
   const names = new Set(wantsOf(card).map((w) => w.名));
   if (Array.isArray(P.want)) P.want = P.want.filter((n) => names.has(n));
-  if (P.tone && !tonesOf(card).some((t) => t.id === P.tone)) P.tone = '';
+  if (P.tone && TONES.length && !toneOf(P.tone)) P.tone = '';
   fitView(P, p);
   P.lead = { key: p.key, names: `${me.char}/${me.user}`, char: p.char, user: p.user, sides: p.sides, alone: !!p.alone };
 }
@@ -1104,27 +1108,43 @@ function wantRows(pane, key, groups, p, one, has, still) {
   return groups.map((g, i) => (still ? el('div', { class: 'xg-q grp still' }, [el('div', { class: 'xg-qh' }, el('b', { text: named(g.组 || '别的', p) })), sub(g), el('div', { class: 'xg-chips' }, g.梗.map(one))]) : row(`g${i}`, named(g.组 || '别的', p))));
 }
 // 该AU适配文风：两行折着，点开单选；选中的再点一下就是不要了。选好了自己合上，跟设定那一页一样。
-// o.tone 记着选了哪一种（情节页是这一单，章末是这一本）。小狗随机不碰它；这张卡没配文风就整块不摆
+// o.tone 记着选了哪一种（情节页是这一单，章末是这一本）。小狗随机不碰它；这张卡没配文风就整块不摆。
+// 上面的胶囊挑原稿还是小克改的：选着的那种跟着换稿，换一版就能比；停在哪边，下回就从哪边选起。最底下能翻全部文风
 function toneRow(pane, card, o, p, again) {
-  const l = tonesOf(card);
-  if (toneOf(o.tone) && !l.includes(toneOf(o.tone))) l.push(toneOf(o.tone)); // 卡后来不配它了，可这一本还在用：留着，好取消
-  if (!l.length) return null;
+  const fit = tonesOf(card);
+  if (!fit.length && !toneOf(o.tone)) return null;
   const sub = () => el('p', { class: 'xg-sub', text: '想让小狗用怎样的笔触，记录这一次的故事？' });
   const face = (id, on) => {
-    const now = toneOf(o.tone);
+    const cur = toneOf(o.tone); // 每次画都现看：选好自己合上的时候，用的还是选之前搭的这一套
     // 「看全文」：发给小狗的那段指令，点了才摆出来。选之前能挨个看，选好合上以后也能看
     const more = (t) => el('u', { class: 'xg-tmore', role: 'button', text: ui.toneFull === t.id ? '收起' : '看全文', onclick: (e) => { e.stopPropagation(); ui.toneFull = ui.toneFull === t.id ? '' : t.id; again(); } });
     const full = (t) => (ui.toneFull === t.id ? el('span', { class: 'xg-tfull', onclick: (e) => e.stopPropagation() }, [el('em', { text: '发给小狗的话' }), named(t.text, p)]) : null);
-    if (!on) return el('div', {}, [sub(), now ? el('div', { class: 'xg-tnow' }, [el('p', { class: 'xg-av', text: now.name }), more(now)]) : el('p', { class: 'xg-av none', text: '小狗自由发挥' }), now ? full(now) : null].filter(Boolean));
-    return el('div', { class: 'xg-in' }, [sub(), el('div', { class: 'xg-tones', role: 'radiogroup' }, l.map((t) => el('div', { class: `xg-tone ${t === now ? 'on' : ''}`, role: 'radio', ariaChecked: String(t === now), onclick: () => tap(t) }, [el('i', { class: 'dot' }), el('p', {}, [el('b', { text: t.name }), t.note ? el('small', { text: named(t.note, p) }) : null, full(t)].filter(Boolean)), more(t)])))]);
+    if (!on) return el('div', {}, [sub(), cur ? el('div', { class: 'xg-tnow' }, [el('p', { class: 'xg-av', text: Dog.toneName(cur) }), more(cur)]) : el('p', { class: 'xg-av none', text: '小狗自由发挥' }), cur ? full(cur) : null].filter(Boolean));
+    const line = (t) => el('div', { class: `xg-tone ${t === cur ? 'on' : ''}`, role: 'radio', ariaChecked: String(t === cur), onclick: () => tap(t) }, [el('i', { class: 'dot' }), el('p', {}, [el('b', { text: t.name }), t.note ? el('small', { text: named(t.note, p) }) : null, full(t)].filter(Boolean)), more(t)]);
+    const side = cur && draftOf(cur, 'xk') !== draftOf(cur, '') ? (cur.base ? 'xk' : '') : conf().draft;
+    const home = fit.map((t) => draftOf(t, side));
+    const rest = TONES.filter((t) => !t.base && !fit.includes(t)).map((t) => draftOf(t, side));
+    const news = rest.filter((t) => t.add);
+    const list = ui.toneAll ? [...home, ...rest.filter((t) => !t.add)] : cur && !home.includes(cur) ? [...home, cur] : home; // 选着的不在这张卡配的里头：也摆出来，好取消
+    return el('div', { class: 'xg-in' }, [sub(),
+      TONES.some((t) => t.base) ? capsule([['', '原稿'], ['xk', '小克改']], side, turn) : null,
+      el('div', { class: 'xg-tones', role: 'radiogroup' }, [...list.map(line), ...(ui.toneAll && news.length ? [el('p', { class: 'xg-tnew', text: '新加的' }), ...news.map(line)] : [])]),
+      rest.length ? el('p', { class: 'xg-link xg-tall' }, el('u', { role: 'button', text: ui.toneAll ? '收起来' : '全部文风', onclick: () => { ui.toneAll = !ui.toneAll; again(); } })) : null].filter(Boolean));
   };
   const { flip, row } = folder(pane, 'openT', face, 'tone');
+  const turn = (k) => {
+    conf().draft = k;
+    if (toneOf(o.tone)) o.tone = draftOf(toneOf(o.tone), k).id;
+    if (toneOf(ui.toneFull)) ui.toneFull = draftOf(toneOf(ui.toneFull), k).id; // 正摊着看全文：换成另一稿的全文，好对着看
+    keep();
+    again();
+  };
   const tap = (t) => {
     clearTimeout(ui.later);
     const off = o.tone === t.id;
     o.tone = off ? '' : t.id;
     again();
-    if (!off) ui.later = setTimeout(() => { if (ui.openT === 'tone' && pane.isConnected) flip('tone'); }, 240);
+    if (!off) ui.later = setTimeout(() => { if (ui.openT === 'tone' && pane.isConnected) { ui.toneAll = false; flip('tone'); } }, 240);
   };
   const r = row('tone', '该AU适配文风');
   r.querySelector('.xg-qh b').prepend(el('i', { class: 'xg-nib', svg: NIB }));
@@ -1187,7 +1207,7 @@ async function copy(text) {
 function orderPage(b, card, P, after) {
   const p = leadNow();
   const tone = toneOf(P.tone);
-  const tail = tone ? [[`文风：${tone.name}`, Dog.fill(tone.text, p)]] : [];
+  const tail = tone ? [[`文风：${Dog.toneName(tone)}`, Dog.fill(tone.text, p)]] : [];
   const real = [...brief(card, P, p), ...tail];
   const pub = [...brief(card, P, p, false), ...tail];
   const hidden = JSON.stringify(real) !== JSON.stringify(pub); // 有没有只给小狗看的东西
@@ -1326,7 +1346,7 @@ async function openMark(x, node) {
     const want = [...new Set([...(pick.want || []), ...(pick.wantOwn || []), ...book.chapters.flatMap((c) => c.wn || [])])];
     const line = (t, v) => [el('dt', { text: t }), el('dd', { text: v })];
     inside = [
-      el('dl', {}, [line('出场', leadOf(book).all.join('、')), line('文风', toneOf(book.tone)?.name || '小狗自由发挥'), line('开书', `${at.getFullYear() === new Date().getFullYear() ? '' : `${at.getFullYear()} 年 `}${at.getMonth() + 1} 月 ${at.getDate()} 日`)]),
+      el('dl', {}, [line('出场', leadOf(book).all.join('、')), line('文风', Dog.toneName(toneOf(book.tone)) || '小狗自由发挥'), line('开书', `${at.getFullYear() === new Date().getFullYear() ? '' : `${at.getFullYear()} 年 `}${at.getMonth() + 1} 月 ${at.getDate()} 日`)]),
       el('h5', { text: '当时选的设定' }),
       ...(set.length || more ? [...set.map(([q, t]) => el('p', { class: 'qa' }, [el('em', { text: q }), t])), more ? el('p', { class: 'qa' }, [el('em', { text: '自己补充的' }), more]) : null] : [el('p', { class: 'qa', text: '一样都没指定，全交给小狗了' })]),
       want.length || pick.say?.trim() ? el('h5', { text: '点过的梗' }) : null,
@@ -1584,7 +1604,7 @@ async function write(x, book, spec, opt = {}) {
   const no = book.chapters.indexOf(ch);
   const base = finish ? ch.vers[ch.on] : null;
   const was = book.chapters[no - 1];
-  const me = job = { x, book, ch, no, finish, tone: tone?.id || '', tn: tone?.name || '', from: base?.text || '', title: base?.title || '', text: '', raw: '', t0: Date.now(), state: 'think', ctrl: new AbortController() };
+  const me = job = { x, book, ch, no, finish, tone: tone?.id || '', tn: Dog.toneName(tone), from: base?.text || '', title: base?.title || '', text: '', raw: '', t0: Date.now(), state: 'think', ctrl: new AbortController() };
   fails.delete(x.id);
   if (!finish) x.read = { c: no, y: 0 };
   tell();
@@ -1595,7 +1615,7 @@ async function write(x, book, spec, opt = {}) {
     const lead = leadOf(book);
     const pen = await style(lead, book.cat === '原世界番外');
     const messages = Dog.compose({
-      pen, tone: tone ? { name: tone.name, text: Dog.fill(tone.text, lead), shift: !finish && !!was && (was.vers[was.on]?.tone || '') !== tone.id } : null, book, ch, ...past(book, no), done: wished(book, no),
+      pen, tone: tone ? { text: Dog.fill(tone.text, lead), shift: !finish && !!was && (was.vers[was.on]?.tone || '') !== tone.id } : null, book, ch, ...past(book, no), done: wished(book, no),
       tags: conf().tag, redo: again && note.trim() ? { note: note.trim() } : null, half: me.from, more: base && !base.cut ? Math.max(500, ch.min - Dog.count(base.text)) : 0, plan: base?.mull || '', lock: lockNow(),
     });
     const got = await Dog.ask(api, messages, { signal: me.ctrl.signal, headers: csrf, onText: (o) => { me.raw = o.text; me.mind = o.mind; me.fresh = true; tick(); } });
@@ -1607,7 +1627,7 @@ async function write(x, book, spec, opt = {}) {
     const add = (k, t) => (t ? { [k]: [finish ? base[k] : '', t].filter(Boolean).join('\n\n＊\n\n') } : {});
     const mulls = { ...add('mull', sh.mull), ...add('mind', got.mind?.trim()) };
     if (finish) Object.assign(base, { title: base.title || sh.title, text: seam(me.from, sh.text), memo: sh.memo || base.memo, cut: got.cut, ...mulls });
-    else { ch.vers.push({ title: sh.title, text: sh.text, memo: sh.memo, at: Date.now(), cut: got.cut, by: api.model, ...mulls, ...(!sh.mull && Dog.mullTag(pen, conf().tag) ? { skip: 1 } : {}), ...(tone ? { tone: tone.id, tn: tone.name } : {}) }); ch.on = ch.vers.length - 1; }
+    else { ch.vers.push({ title: sh.title, text: sh.text, memo: sh.memo, at: Date.now(), cut: got.cut, by: api.model, ...mulls, ...(!sh.mull && Dog.mullTag(pen, conf().tag) ? { skip: 1 } : {}), ...(tone ? { tone: tone.id, tn: Dog.toneName(tone) } : {}) }); ch.on = ch.vers.length - 1; }
     if (book.auto && sh.book) { book.title = sh.book; book.auto = false; x.title = sh.book; retitle(x); }
     if (fresh) tally(book);
     { const g = book.setup.egg; if (g && !g.done && ch.kind === 'first' && !got.cut) { g.done = true; eggSettle(g.id, g.tag, g.asked); } }
@@ -1768,6 +1788,7 @@ function mullBar(id, p, again) {
   return { node, put: (x) => { v = x || {}; draw(); } };
 }
 function readPage(b, x) {
+  foldTone(); // 开书那页选文风的一栏没合上就带路了：翻开书的时候收好
   const box = el('div', { class: 'xg-scroll xg-read', 'data-fz': conf().fz }, el('p', { class: 'xg-tip', text: '小狗在翻书……' }));
   const bar = el('div', { class: 'xg-now', hidden: true });
   b.append(box, bar);
@@ -1825,7 +1846,7 @@ function readPage(b, x) {
           : el('div', { class: 'end' }, [el('span', { text: `— 本章完，${Dog.count(v?.text)} 字 —` }), last && !j && ch.min && Dog.count(v?.text) < ch.min * 0.9 ? el('div', {}, [`说好不少于 ${ch.min} 字，没写够。`, el('u', { role: 'button', text: '让小狗接着补', onclick: () => write(x, book, ch, { finish: true }) })]) : last && !j && ch.max && Dog.count(v?.text) > ch.max * 1.15 ? el('div', { text: `说好不超过 ${ch.max} 字，写多了。不合意就换一版。` }) : null]),
         ...(last ? [
           el('div', { class: 'xg-ver' }, [vers ? el('span', { class: 'ver' }, arrows()) : null, j ? null : el('u', { role: 'button', text: ui.redo === ch.id ? '不换了' : '换一版', onclick: () => { ui.redo = ui.redo === ch.id ? '' : ch.id; refresh(); } })]),
-          ui.redo === ch.id && !j ? el('div', { class: 'xg-redo' }, [area(ui.note || '', '这一版想要什么？比如：慢一点，别这么早说破。空着就是照原样再写一次', (t) => { ui.note = t; }), el('div', { class: 'xg-rl' }, [toneOf(book.tone) || tonesOf(cardOf(book.world)).length ? el('small', { text: `文风：${toneOf(book.tone)?.name || '小狗自由发挥'}，下面能换` }) : null, el('span', { class: 'xg-btn', role: 'button', onclick: () => { const note = ui.note || ''; ui.redo = ''; ui.note = ''; write(x, book, ch, { again: true, note }); } }, [dog(), '换一版'])])]) : null,
+          ui.redo === ch.id && !j ? el('div', { class: 'xg-redo' }, [area(ui.note || '', '这一版想要什么？比如：慢一点，别这么早说破。空着就是照原样再写一次', (t) => { ui.note = t; }), el('div', { class: 'xg-rl' }, [toneOf(book.tone) || tonesOf(cardOf(book.world)).length ? el('small', { text: `文风：${Dog.toneName(toneOf(book.tone)) || '小狗自由发挥'}，下面能换` }) : null, el('span', { class: 'xg-btn', role: 'button', onclick: () => { const note = ui.note || ''; ui.redo = ''; ui.note = ''; write(x, book, ch, { again: true, note }); } }, [dog(), '换一版'])])]) : null,
           oops,
           j ? null : nextArea(x, book, ch, box, () => refresh()),
         ] : [el('div', { class: 'xg-go', role: 'button', onclick: () => turn(i + 1) }, `下一章${book.chapters[i + 1].vers[book.chapters[i + 1].on]?.title ? `　${book.chapters[i + 1].vers[book.chapters[i + 1].on].title}` : ''}`)]),
@@ -1951,7 +1972,7 @@ function setupPage(b, x) {
       const show1 = hidden && !box.real ? pub : real;
       box.replaceChildren(el('p', { class: 'xg-tip', text: `${new Date(book.at).toLocaleDateString()} 开的书`  }), ...show1.map(([t, text]) => part(t, text)),
         ...(hidden ? [el('p', { class: 'xg-link' }, el('u', { class: 'xg-tjreal', text: box.real ? '收起隐藏设定' : '查看实际发送内容（含隐藏设定）', role: 'button', onclick: () => { box.real = !box.real; draw(); } }))] : []),
-        ...(toneOf(book.tone) ? [el('p', { class: 'xg-tip', text: `现在的文风：${toneOf(book.tone).name}` })] : []));
+        ...(toneOf(book.tone) ? [el('p', { class: 'xg-tip', text: `现在的文风：${Dog.toneName(toneOf(book.tone))}` })] : []));
     };
     draw();
   });
@@ -2892,10 +2913,10 @@ function dreamDraw(box, p) {
   const egg = eggDraw(card, P, tag); // 设定对得上哪枚彩蛋，这一场就写它，不再掷梗库还是即兴
   if (egg) busyIn(tag).add(egg.编号);
   else if (Dream.source(d.lib) === 'lib') { const t = Dream.pickTrope(wantsOf(card), box.data.hist.used[card.编号] || []); if (t) { trope = t.w.名; round = t.round; P.want = [trope]; } }
-  const fit = (card.适配文风 || []).filter((id) => toneOf(id));
-  const tone = d.tone === 'fit' && fit.length ? pickN(fit, 1)[0] : '';
+  const fit = tonesOf(card).map((t) => draftOf(t)); // 原稿还是小克改的，跟着选文风那儿最后停的一边
+  const tone = d.tone === 'fit' && fit.length ? pickN(fit, 1)[0].id : '';
   const picks = questions(card).map((q) => { const a = P.a[q.编号]; const O = optsOf(q, p); const on = O.filter((o) => a?.on?.includes(o.key)).map((o) => o.show); return on.length ? `${named(q.问, p).replace(/[？?]\s*$/, '')}：${on.join('、')}` : ''; }).filter(Boolean);
-  return { world: card.编号, worldName: card.名字, cat: card.分类, parts: (egg ? eggParts(brief(card, P, p), egg, p) : brief(card, P, p)).filter(([k]) => k !== '写法'), picks, trope, round, ...(egg ? { egg: egg.编号, tag } : {}), tone, tn: toneOf(tone)?.name || '', clean: Dream.cleanOf(d), say: Dog.taste(Dream.cleanOf(d), d.taste ?? Dog.TASTE), size: dlenNow(d), mem: d.mem ? MEM.filter((m) => d.mems[m.id] !== false).map((m) => m.id) : [], echo: d.echo, cast: castCopy(castNow(pair())) };
+  return { world: card.编号, worldName: card.名字, cat: card.分类, parts: (egg ? eggParts(brief(card, P, p), egg, p) : brief(card, P, p)).filter(([k]) => k !== '写法'), picks, trope, round, ...(egg ? { egg: egg.编号, tag } : {}), tone, tn: Dog.toneName(toneOf(tone)), clean: Dream.cleanOf(d), say: Dog.taste(Dream.cleanOf(d), d.taste ?? Dog.TASTE), size: dlenNow(d), mem: d.mem ? MEM.filter((m) => d.mems[m.id] !== false).map((m) => m.id) : [], echo: d.echo, cast: castCopy(castNow(pair())) };
 }
 async function dreamMem(who, before, ids) {
   const out = [];
@@ -2931,7 +2952,7 @@ async function dreamWrite(box, key, rec) {
     const lead = leadOf(book);
     const pen = await style(lead, false);
     const [min, max] = w.size || (DLEN[w.len] || DLEN.m).slice(1);
-    const messages = Dog.compose({ pen, tone: tone ? { name: tone.name, text: Dog.fill(tone.text, lead), shift: false } : null, book, ch: { kind: 'first', min, max, want: [], say: '', view: '' }, tags: conf().tag, lock: lockNow(), dream: { echo: w.echo ? rec.echo || '' : '', clean: w.clean, say: w.say } });
+    const messages = Dog.compose({ pen, tone: tone ? { text: Dog.fill(tone.text, lead), shift: false } : null, book, ch: { kind: 'first', min, max, want: [], say: '', view: '' }, tags: conf().tag, lock: lockNow(), dream: { echo: w.echo ? rec.echo || '' : '', clean: w.clean, say: w.say } });
     const got = await Dog.ask(api, messages, { signal: me.ctrl.signal, headers: csrf });
     const sh = Dog.sheet(got.text, true, conf().tag);
     if (!sh.text) throw new Error(/filter|safety|prohibited|blocked/i.test(got.finish) ? '接口那头把这次拦下了' : '接口回了话，里面没有正文');
