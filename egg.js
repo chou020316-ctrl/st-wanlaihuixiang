@@ -18,6 +18,7 @@ const eout = (t) => 1 - (1 - clamp(t)) ** 3;
 
 // env：here 扩展在哪儿；body 页面那一块；dock 底下那一条；title(字) 换顶上的字；dog() 现在值班的是谁；calm() 系统要不要少动
 export function shelfEgg(env) {
+  let asked = false; // 小狗问出口了没有：问了以后书堆才点得动
   let mode = 'idle'; let press = 0; let last = -100; let since = 0; let nervousAt = -99; let frightAt = -99;
   let y1 = 0; // 头一下把页面带回了最上头：原来滚到哪儿。紧跟着又按，就放回去，书在哪儿掉在哪儿
   let cv = null; let c = null; let raf = 0; let geo = null; let books = []; let ghosts = []; let hidden = []; let page = null; let rack = null; let was = null;
@@ -123,6 +124,7 @@ export function shelfEgg(env) {
   function canvas() {
     if (cv) return;
     cv = document.createElement('canvas'); cv.className = 'xg-egg'; cv.setAttribute('aria-hidden', 'true');
+    cv.addEventListener('click', () => { if (mode === 'pile' && asked) env.yes?.(); }); // 小狗问完「全部都要吗？」，点一下书堆就是「要」
     env.body.prepend(cv); // 放在最前头（靠层级盖在上面）：别的地方拿「最后一页」的时候不会拿到它
     size();
   }
@@ -195,6 +197,7 @@ export function shelfEgg(env) {
     const f = falling ? t : 4;
     const dogT = piled ? t : 0;
     const eager = dogT >= 1.82;
+    if ((piled && eager) !== asked) { asked = piled && eager; cv.dataset.ask = asked ? '1' : ''; }
     if (piled && dogT > 0.12) { // 落稳了：小狗从书堆后头探出来，先犹豫，尾巴先摇，再两眼放光
       const k = clamp((dogT - 0.12) / 0.54); const moment = dogT - 1.82;
       const y = center - d.up + 116 * (1 - eout(k));
@@ -247,7 +250,7 @@ export function shelfEgg(env) {
     if (rack) { rack.style.translate = ''; rack.querySelectorAll('.xg-cell .fly').forEach((f) => { f.style.rotate = ''; }); }
     if (page && was) { page.style.overflowY = was.flow; page.scrollTop = was.y; }
     const moved = mode !== 'idle';
-    was = null; cv?.remove(); cv = null; c = null; mode = 'idle'; press = 0; last = -100;
+    was = null; cv?.remove(); cv = null; c = null; mode = 'idle'; press = 0; last = -100; asked = false;
     page?.removeEventListener('pointerdown', other, true);
     page = null; rack = null;
     dockSay('选择目标位面', false);

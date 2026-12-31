@@ -33,12 +33,22 @@ export function pickWorld(cards, recent = [], avoid = 3, rnd = Math.random) {
 }
 // 这一场的情节哪儿来：照滑块在本地掷一次。lib 是「精选梗库」占百分之几
 export const source = (lib, rnd = Math.random) => (rnd() * 100 < pct(lib, DEF.lib) ? 'lib' : 'free');
-// 从这张卡的梗里抽一个：没读过的优先；都读过了，开新的一轮（round 说明这一回是不是重新开始的）
-export function pickTrope(wants, used = [], rnd = Math.random) {
+// 从这张卡的梗里抽一个：没读过的优先；都读过了，开新的一轮（round 说明这一回是不是重新开始的）。
+// last 是最近读的两个：开新一轮的那一下、新一轮的头两场都避开它们，不然刚读完的转头又来。梗少得避不开，就少避一个、再不避
+export function pickTrope(wants, used = [], rnd = Math.random, last = []) {
   const all = (wants || []).filter((w) => w?.名);
   if (!all.length) return null;
   const fresh = all.filter((w) => !used.includes(w.名));
-  return { w: any(fresh.length ? fresh : all, rnd), round: !fresh.length };
+  const pool = fresh.length ? fresh : all;
+  const far = [last.slice(-2), last.slice(-1)].map((no) => pool.filter((w) => !no.includes(w.名))).find((l) => l.length) || pool;
+  return { w: any(far, rnd), round: !fresh.length };
+}
+// 即兴的梦偶尔换个开头：清单里掷一条，按「几成」的机会给；清单空着就不给
+export function pickOpener(o, rnd = Math.random) {
+  const l = (o?.提示 || []).map((t) => String(t || '').trim()).filter(Boolean);
+  const n = Math.max(0, Math.min(100, Number(o?.几成) || 0));
+  if (!l.length || rnd() * 100 >= n) return '';
+  return l[Math.min(l.length - 1, Math.floor(rnd() * l.length))];
 }
 // 一场梦能重写好几版：眼下这一版的东西就放在 rec 上，写过两版以上才多出 vers（每一版）和 v（现在是第几版）
 const VER = ['draw', 'title', 'text', 'mull', 'mind', 'aside', 'cut', 'by', 'made', 'eggDone', 'eggSeen', 'star'];
@@ -63,6 +73,8 @@ export function join(o, t) { // 读回来：目录和正文拼成一份；哪一
 export function learn(hist, world, trope, round) {
   const h = { recent: [...(hist?.recent || []), world].slice(-12), used: { ...(hist?.used || {}) } };
   if (trope) h.used[world] = [...(round ? [] : h.used[world] || []), trope].filter((x, i, l) => l.indexOf(x) === i);
+  h.last = { ...(hist?.last || {}) };
+  if (trope) h.last[world] = [...(h.last[world] || hist?.used?.[world] || []).filter((x) => x !== trope), trope].slice(-2);
   return h;
 }
 // 认一条回复的一个版本：发出的时间 + 第几个候选。老版本的酒馆时间只记到分钟，同一分钟里两条会撞：再对一下楼层和正文

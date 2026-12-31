@@ -457,6 +457,7 @@ const MEMO = `正文里不带记录，记录单独交：写完正文，把这本
 export const TONE_END = '（文风到这儿为止。它管的是讲法：谁在讲、用什么句子、人怎么说话怎么动情。里面举到的事情，是给读者没点到的地方当材料的，用得上就用，东西换成这个世界里有的。这个世界的基本准则、两个人是什么样的人、读者点的情节、已经写定的事，对不上的时候听那几样的。人称、篇幅和交稿的样子照后面说的来，换了人称，讲的人的口气还在。写作预设里讲的笔触跟它不一样时，听文风的。）';
 // 雨时的文风本来是给一来一回的聊天写的，放到书里要转个弯
 export const TONE_CHAT = '（这份文风原本是给一来一回的聊天写的，放到这儿：说「每次回复」「每一轮」的，就是这一章；说「玩家」「用户」的，就是 {{user}}；两个人都由你来写，谁做什么决定都由你写。它自带的年代、地点、世界观，跟这个世界对不上的，换成这个世界的。）';
+export const BORROW = '这一条叠在上面的世界里：世界、身份和别的设定照上面的来，这一条只添它写到的这件事。那本书别的背景不带过来。';
 const block = (t, x) => (String(x || '').trim() ? `【${t}】\n${String(x).trim()}` : '');
 // 写多长。光说字数它数不准，所以折成几场戏：一场戏差不多两千字
 const SCENES = '零一两三四五六七八九';
@@ -513,7 +514,7 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
   const S = {
     位面准则: [put('位面准则', '这一本', P.基本准则), P['图鉴：这个世界'] ? block('这个世界里有的，图鉴资料', P['图鉴：这个世界']) : ''].filter(Boolean).join('\n\n'),
     出场的人: put('出场的人', '出场的人', P.出场的人),
-    选定的设定: [put('选定的设定', '选定的设定', P.选定的设定), P['图鉴：这一趟选的'] ? block('选定设定的图鉴资料', P['图鉴：这一趟选的']) : '', !P.交给小狗 ? '' : first ? block('交给小狗', P.交给小狗) : block('当初交给小狗的', `${P.交给小狗}\n前情记录里已经定下的，照记录来，不要改口。`)].filter(Boolean).join('\n\n'),
+    选定的设定: [put('选定的设定', '选定的设定', P.选定的设定), P['图鉴：这一趟选的'] ? block('选定设定的图鉴资料', P['图鉴：这一趟选的']) : '', P.借来的规则 ? block('从别的书借来的一条规则', `${P.借来的规则}\n${BORROW}`) : '', !P.交给小狗 ? '' : first ? block('交给小狗', P.交给小狗) : block('当初交给小狗的', `${P.交给小狗}\n前情记录里已经定下的，照记录来，不要改口。`)].filter(Boolean).join('\n\n'),
     角色资料: wrap.has('角色资料') ? people : `【${crew ? '他们的资料' : '两个人'}】\n${own ? '这一本就在他们原来的世界里，下面写的都算数。' : '下面是他们在原来世界里的资料，拿来认人：脾气、习惯、说话的样子照它来。这一本的世界、身份、关系以上面的设定为准，原来的经历不算这一本的共同记忆。'}\n\n${people}`,
     世界书: put('世界书', own ? '这个世界的资料' : '原来世界的资料，只供认人', m.lore),
     记忆插件: mems.map((x) => (wrap.has('记忆插件') ? `〔${x.name}〕\n${String(x.text).trim()}` : block(own ? `${x.name}替这个故事记着的前情` : `${x.name}替原来的故事记着的前情，只供认人`, x.text))).join('\n\n'),
@@ -528,6 +529,7 @@ export function compose({ pen = null, tone = null, book, ch, prev = [], memo = '
   const long = !dream && (!first || book.setup.pick?.mode === 'more'); // 后面还要接着写的
   const now = [`任务：${[...task, dream ? DREAM : ''].filter(Boolean).join('\n')}`];
   if (dream && !P.我这次就想看) now.push('这一场没有指定情节：照这个世界和选定的设定，你自己构思一个故事。');
+  if (dream?.opener && !P.我这次就想看) now.push(`开头可以试着从这里写起：${dream.opener}`);
   if (dream) { const t = typeof dream.say === 'string' ? dream.say.trim() : taste(dream.clean); if (t) now.push(t); }
   if (first && P.我这次就想看) now.push(`我这次就想看：\n${P.我这次就想看}`);
   const wants = [...(ch.want || []), ch.say].filter((x) => String(x || '').trim());

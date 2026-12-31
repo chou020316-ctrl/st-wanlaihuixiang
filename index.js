@@ -15,6 +15,7 @@ import * as Dream from './dream.js';
 import * as Floor from './floor.js';
 import * as Album from './album.js';
 import * as Tones from './tones.js';
+import * as Mix from './mix.js';
 
 const NAME = 'wanlai';
 const HERE = new URL('.', import.meta.url).href;
@@ -179,7 +180,8 @@ async function loadCards() {
   try {
     const [r] = await Promise.all([fetch(`${HERE}cards/set1.json`, { cache: 'no-cache' }), loadTones()]);
     if (!r.ok) throw new Error(String(r.status));
-    CARDS = ((await r.json()).卡 || []).filter(okCard);
+    CARDS = ((await r.json()).卡 || []).filter(okCard).map(Mix.tidy);
+    tidyEggs();
     cardsErr = CARDS.length ? '' : '世界卡是空的';
   } catch (e) { cardsErr = `世界卡没读到（${e.message}）`; }
 }
@@ -312,7 +314,7 @@ const lucky = (card, P) => !!card.梗单选 && !P.egg && !P.want.length && !P.wa
 function luckyWant(card, P) {
   const no = String(P.no || '');
   const l = wantsOf(card).filter((w) => !no.includes(w.名)); // 写在「不要写」里的那几则不抽
-  const t = Dream.pickTrope(l.length ? l : wantsOf(card), [...drewOf(card), ...(dnow?.data.hist.used[card.编号] || [])]);
+  const t = Dream.pickTrope(l.length ? l : wantsOf(card), [...drewOf(card), ...(dnow?.data.hist.used[card.编号] || [])], Math.random, drewOf(card).slice(-2));
   if (t.round) delete conf().drew?.[card.编号];
   return t.w.名;
 }
@@ -321,6 +323,66 @@ const drewAdd = (card, name) => { if (card.梗单选 && name) (conf().drew ||= {
 // 这一趟用哪几条准则：读者自己改过的最优先；点了的梗，那一组自带准则的用它的；都没有就用卡上的。悄悄抽来的那一则，准则只在给小狗的那一面换，不然看准则就猜得出是哪一卷
 const rulesFor = (card, P, open = true) => { const on = P.want.length || !open ? P.want : [P.hid?.梗]; return (editOf(card)?.on ? null : groupsOf(card).find((g) => Array.isArray(g.准则) && g.准则.length && g.梗.some((w) => on.includes(w.名)))?.准则) || rulesOf(card); };
 // 这一趟交给小狗的：一段一段，穿越单上给人看的、书里存的都是这几段。角色卡、人设、写作指令动笔时再另外带上，不摆在这儿
+// ---- 大混池：一本书当背景，从另一本书借一条规则（mix.js）。借的是哪条记在这一单上（P.borrow），出发以后就拿掉，不留在这张卡的设定里 ----
+const lendOpts = (from, p) => (qid) => { const q = (from.问题 || []).find((x) => x.编号 === qid); return q ? Cast.options(q, p) : []; };
+const mixLook = (host, P, p) => (qid) => { const q = questions(host).find((x) => x.编号 === qid); if (!q) return null; const a = P.a[q.编号]; const O = optsOf(q, p); return { on: (a?.on || []).map((k) => O.find((o) => o.key === k)).filter(Boolean), free: !filled(a) || !!(a.rnd && !a.lock) }; };
+function borrowText(P, p, open) {
+  const b = Mix.find(CARDS, P.borrow);
+  return b ? Mix.text(b.from, b.rule, { opts: lendOpts(b.from, p), ask: (qid) => named((b.from.问题 || []).find((q) => q.编号 === qid)?.问, p), fill: (t) => named(t, p), open, opener: P.borrow.open || '' }) : '';
+}
+const mixFits = (host, P, p) => Mix.lendable(CARDS, host.编号).filter((x) => Mix.sound(x.rule, lendOpts(x.from, p))).map((x) => ({ ...x, fit: Mix.fits(x.rule, host.编号, mixLook(host, P, p)) }));
+// 随机抽到的给规则让路：要求的那一项定下来、上锁；不能共存的那一项重抽一个别的。读者自己定的不动
+function mixMend(host, P, p, fit) {
+  const Q = (id) => questions(host).find((q) => q.编号 === id);
+  for (const k of fit.set) { const q = Q(k.题); const o = q && optsOf(q, p).find((x) => Mix.optIs(x, k.选)); if (o) P.a[q.编号] = { on: [o.key], dog: false, own: '', rnd: true, lock: true }; }
+  for (const k of fit.avoid) {
+    const q = Q(k.题); const a = q && P.a[q.编号]; if (!a?.on?.length) continue;
+    const O = optsOf(q, p); const bad = (key) => Mix.optIs(O.find((o) => o.key === key), k.选);
+    if (!a.on.some(bad)) continue;
+    a.on = q.多选 ? a.on.filter((key) => !bad(key)) : [];
+    const ok = O.filter((o) => !Mix.optIs(o, k.选) && !o.独占);
+    if (!a.on.length && ok.length) a.on = [pickN(ok, 1)[0].key];
+  }
+}
+// 给这本书挑一条能借的，记在这一单上。not：换一条的时候别又抽回这一条。挑不到回 null
+function mixRule(host, P, p, not = '') {
+  const l = mixFits(host, P, p).filter((x) => x.fit.ok);
+  const pool = l.filter((x) => `${x.from.编号}/${x.rule.编号}` !== not);
+  const x = pickN(pool.length ? pool : l, 1)[0];
+  if (!x) return null;
+  mixMend(host, P, p, x.fit);
+  P.borrow = { from: x.from.编号, id: x.rule.编号, open: Mix.openerOf(x.rule) };
+  return x;
+}
+// 借着的这一条跟现在的设定还合不合：合就顺手让路，回 ''；不合回一句说明，哪一样改由读者定
+function mixOdd(host, P, p) {
+  const b = Mix.find(CARDS, P.borrow);
+  if (!b) return '';
+  const fit = Mix.fits(b.rule, host.编号, mixLook(host, P, p));
+  if (fit.ok) { mixMend(host, P, p, fit); return ''; }
+  const k = fit.clash; const q = k?.题 && questions(host).find((x) => x.编号 === k.题);
+  return q ? `借来的「${b.rule.名}」跟「${named(q.问, p).replace(/[？?]\s*$/, '')}」现在选的对不上。改哪一样你定。` : `借来的「${b.rule.名}」在这本书里用不上。可以换一条，或者不借。`;
+}
+// 书堆那儿答了「全部都要」：抽一本能自己开的书当背景，再借一条规则，停在穿越单上
+async function mixGo() {
+  if (!CARDS.length) await loadCards();
+  const p = leadNow();
+  const blank = { a: {}, more: '', want: [], wantOwn: [], say: '', no: '', mode: 'one', view: '', tone: '' };
+  const hosts = dreamWorlds(p).filter((h) => mixFits(h, conf().picks[h.编号] || blank, p).some((x) => x.fit.ok));
+  if (!hosts.length) return void say('info', '还没有哪本书写了能借出去的规则。');
+  const pool = hosts.filter((h) => h.编号 !== ui.mixLast);
+  const host = pickN(pool.length ? pool : hosts, 1)[0];
+  const P = pickOf(host.编号);
+  fitPick(host, P, p);
+  delete P.borrow; delete P.egg;
+  roll(host, P, p);
+  mixRule(host, P, p);
+  keep();
+  ui.mixLast = host.编号; ui.mix = host.编号;
+  Egg?.stop(); stack = stack.slice(0, 1); ui.tab = 'gate';
+  openWorld(host, true);
+  go('穿越单', (bb) => orderPage(bb, host, P, () => { delete conf().picks[host.编号]; }));
+}
 function brief(card, P, p = leadNow(), open = true) {
   const fix = [];
   const tj = codexOf(card, P, p);
@@ -348,6 +410,7 @@ function brief(card, P, p = leadNow(), open = true) {
     ['出场的人', p.cast ? Cast.tell(p.raw, p.cast) : ''],
     ['选定的设定', [...fix.map((t) => `· ${t}`), drawn.length ? `（${drawn.join('')}是随机抽的。还没写进故事以前，要是跟想看的情节对不上，听情节的。）` : ''].filter(Boolean).join('\n')],
     ['图鉴：这一趟选的', tj.picked(open)],
+    ['借来的规则', borrowText(P, p, open)],
     ['我这次就想看', [...wants.map((t) => `· ${t}`), P.say.trim()].filter(Boolean).join('\n')],
     ['不要写', P.no.trim()],
     ['交给小狗', free.length ? ['这几样读者点名要你来定，定下来就写进故事里：', ...free.map((t) => `· ${t}`)].join('\n') : ''],
@@ -445,7 +508,7 @@ function mount() {
     item('shelf', PX.shelf, '书架'),
   ])]);
   root.append(el('div', { class: 'xg-sheet' }, [head, body, dock]));
-  Egg = shelfEgg({ here: HERE, body, dock, dog: dogNow, calm, title: (t) => { const b = head.querySelector('b'); if (b && ui.tab === 'gate' && stack.length === 1) b.textContent = t; } });
+  Egg = shelfEgg({ here: HERE, body, dock, dog: dogNow, calm, yes: () => mixGo().catch((e) => { console.warn('[万籁回响] 大混池', e); say('error', `大混池没开成：${e?.message || e}`); }), title: (t) => { const b = head.querySelector('b'); if (b && ui.tab === 'gate' && stack.length === 1) b.textContent = t; } });
   window.addEventListener('resize', () => Egg.stop());
   document.addEventListener('visibilitychange', () => { if (document.hidden) Egg.flat(); });
   document.body.append(root);
@@ -847,7 +910,7 @@ function flipPage(b) {
 
 // ---------- 细选：准则、设定、情节三页，左右滑；底下一条不动 ----------
 const foldTone = () => { ui.openT = ''; ui.toneFull = ''; };
-function openWorld(card) { tjUi.real = false; ui.openQ = ''; ui.castEdit = false; ui.addWho = false; ui.openG = ''; foldTone(); ui.addQ = ''; ui.addWant = false; delete ui.paneY[card.编号]; delete ui.pane[card.编号]; go(card.名字, (b) => worldPage(b, card), { full: true }); }
+function openWorld(card, mixed = false) { if (!mixed) delete conf().picks[card.编号]?.borrow; ui.mix = mixed ? card.编号 : ''; tjUi.real = false; ui.openQ = ''; ui.castEdit = false; ui.addWho = false; ui.openG = ''; foldTone(); ui.addQ = ''; ui.addWant = false; delete ui.paneY[card.编号]; delete ui.pane[card.编号]; go(card.名字, (b) => worldPage(b, card), { full: true }); }
 const chip = (text, on, tap, cls = '') => el('span', { class: `xg-chip ${cls} ${on ? 'on' : ''}`, role: 'button', onclick: tap }, text);
 // 卡的内容换过以后，选到一半的那一单里对不上的都拿掉：没了的题、没了的选项、没了的梗。读者自己写的字留着
 function fitPick(card, P, p) {
@@ -1294,8 +1357,16 @@ function orderPage(b, card, P, after) {
   const rolled = questions(card).some((q) => P.a[q.编号]?.rnd);
   const lost = Codex.gaps(LIB, card);
   const odd = oddPair(card, P, p);
+  const lent = Mix.find(CARDS, P.borrow);
+  if (P.borrow && !lent) delete P.borrow; // 借出规则的那张卡收走了
+  const mixOff = lent ? mixOdd(card, P, p) : '';
   b.append(el('p', { class: 'xg-note' }, [dog(), '这一趟交给小狗的就是下面这些，没选的不会带上。']),
     el('div', { class: 'xg-acts left' }, [rolled ? el('u', { text: '再抽一次', role: 'button', onclick: () => { if (roll(card, P).length) { keep(); redraw(); } else say('info', '抽到的都上了锁，先开一把再抽。'); } }) : null, el('u', { text: '复制', role: 'button', onclick: () => copy(parts.map(([t, x]) => `【${t}】\n${x}`).join('\n\n')) })]));
+  if (lent) b.append(el('p', { class: 'xg-tip', text: `借来的规则：《${short(lent.from)}》${lent.rule.名}` })); // 那一段排在很下面，顶上先说一声借的是哪条
+  if (lent || ui.mix === card.编号) b.append(el('div', { class: 'xg-acts left' }, [
+    el('u', { text: lent ? '换一条规则' : '借一条规则', role: 'button', onclick: () => { if (mixRule(card, P, p, lent ? `${P.borrow.from}/${P.borrow.id}` : '')) { ui.mix = card.编号; keep(); redraw(); } else say('info', '照现在的设定，没有能借的规则。'); } }),
+    lent ? el('u', { text: '不借了', role: 'button', onclick: () => { delete P.borrow; ui.mix = card.编号; keep(); redraw(); } }) : null]));
+  if (mixOff) b.append(el('p', { class: 'xg-tip warn', text: mixOff }));
   if (odd) b.append(el('p', { class: 'xg-tip warn', text: `两边都选了「${odd}」。小狗照你选的写。` }));
   if (lost.length) b.append(el('p', { class: 'xg-tip warn', text: `「${card.名字}」引用的图鉴有对不上的：${lost.map((x) => `${x.在哪儿}缺${x.缺什么}`).join('；')}。缺的那部分这一趟不会带上。去图鉴里补导，或者在题目里重选。` }));
   parts.forEach(([t, text]) => b.append(part(t, text)));
@@ -1496,13 +1567,14 @@ async function setOut(card, P, after, go1 = true) {
     const title = (P.say.trim() || P.wantOwn[0] || wantsOf(card).find((w) => P.want.includes(w.名))?.名 || short(card)).replace(/\s+/g, ' ').slice(0, 14);
     const tag = chatTag(true);
     hideRoll(card, P, lead);
-    const egg = eggDraw(card, P, tag, P.egg || '');
+    const lent = Mix.find(CARDS, P.borrow);
+    const egg = lent ? null : eggDraw(card, P, tag, P.egg || ''); // 大混池里的书先不触发彩蛋
     if (P.egg && !egg) say('info', '设定对不上那枚蛋了，这一本照普通的写。');
     if (egg && tag) busyIn(tag).add(egg.编号);
     if (lucky(card, P)) (P.hid ||= {}).梗 = egg ? '' : luckyWant(card, P); // 遇上彩蛋就写彩蛋
     drewAdd(card, P.want[0] || P.hid?.梗);
-    const book = { 格式: '小狗的书 1', id: newId(), title, auto: true, world: card.编号, worldName: card.名字, cat: card.分类, pair: { char: p.char, user: p.user, key: p.key }, ...(lead.plain ? {} : { cast }), setup: { parts: egg ? eggParts(brief(card, P, lead), egg, lead) : brief(card, P, lead), pub: brief(card, P, lead, false), codex: codexOf(card, P, lead).blocks, pick: structuredClone(P), ...(egg ? { egg: { id: egg.编号, tag, asked: !!P.egg } } : {}) }, tone: toneOf(P.tone)?.id || '', from: P.from || '', chapters: [], at: Date.now() };
-    delete P.egg;
+    const book = { 格式: '小狗的书 1', id: newId(), title, auto: true, world: card.编号, worldName: card.名字, cat: card.分类, pair: { char: p.char, user: p.user, key: p.key }, ...(lead.plain ? {} : { cast }), setup: { parts: egg ? eggParts(brief(card, P, lead), egg, lead) : brief(card, P, lead), pub: brief(card, P, lead, false), codex: codexOf(card, P, lead).blocks, pick: structuredClone(P), ...(lent ? { borrow: { from: lent.from.编号, fromName: lent.from.名字, id: lent.rule.编号, name: lent.rule.名 } } : {}), ...(egg ? { egg: { id: egg.编号, tag, asked: !!P.egg } } : {}) }, tone: toneOf(P.tone)?.id || '', from: P.from || '', chapters: [], at: Date.now() };
+    delete P.egg; delete P.borrow; ui.mix = '';
     const path = await Books.put(book);
     const s = conf();
     const x = { id: book.id, path, title, world: card.编号, worldName: card.名字, cat: card.分类, char: p.char, user: p.user, key: p.key, ...(lead.plain ? {} : { who: cast.on }), n: 0, words: 0, at: book.at };
@@ -2144,7 +2216,7 @@ async function another(book) { // 设定照旧摆好，改一两样再出发；�
   }
   keep();
   ui.tab = 'gate'; stack = stack.slice(0, 1);
-  openWorld(card);
+  openWorld(card, !!Mix.find(CARDS, conf().picks[card.编号].borrow)); // 大混池里开的书：借的那条规则也照旧
   say('info', '设定照旧摆好了，改一两样再出发。新书不带旧书的事。');
 }
 
@@ -2956,7 +3028,10 @@ function addPage(b, card, P) {
 // 两本账：收藏是全局的（在哪个聊天遇见过一次，从此到处都认得）；封存按聊天记（在这个聊天遇见过，这个聊天就不再自动抽到它，能手动解封）。
 // 抽中先拿着，故事写成了才记；写坏了、停了都不记
 let EGGS = { 蛋: [], 试排: [] };
-async function loadEggs() { try { const r = await fetch(`${HERE}cards/eggs.json`, { cache: 'no-store' }); EGGS = r.ok ? Album.read(await r.json()) : EGGS; } catch { /* 读不出来就当没有蛋 */ } }
+let OPENERS = null; // 即兴的梦换开头用的清单（cards/dream-open.json）
+async function loadOpeners() { try { const r = await fetch(`${HERE}cards/dream-open.json`, { cache: 'no-cache' }); OPENERS = r.ok ? await r.json() : {}; } catch { OPENERS = {}; } }
+const tidyEggs = () => { for (const e of EGGS.蛋) { const c = CARDS.find((x) => Album.forCard(e, x)); if (c) Mix.tidyEgg(e, c); } }; // 彩蛋条件里写了选项编号的，换成字
+async function loadEggs() { try { const r = await fetch(`${HERE}cards/eggs.json`, { cache: 'no-store' }); EGGS = r.ok ? Album.read(await r.json()) : EGGS; tidyEggs(); } catch { /* 读不出来就当没有蛋 */ } }
 const eggOf = (id) => EGGS.蛋.find((e) => e.编号 === id);
 const eggBook = () => { const e = conf().eggs; e.found ||= {}; e.sealed ||= {}; return e; };
 // 认聊天：给这份聊天发一个小牌子，跟着聊天文件走，改名也不丢
@@ -3161,11 +3236,12 @@ function dreamDraw(box, p) {
   const tag = chatTag(true);
   const egg = eggDraw(card, P, tag); // 设定对得上哪枚彩蛋，这一场就写它，不再掷梗库还是即兴
   if (egg) busyIn(tag).add(egg.编号);
-  else if (card.梗单选 || Dream.source(d.lib) === 'lib') { const t = Dream.pickTrope(wantsOf(card), [...(box.data.hist.used[card.编号] || []), ...drewOf(card)]); if (t) { trope = t.w.名; round = t.round; P.want = [trope]; } } // 怪谈手册那种，一定从它自己那几十则里抽，不听滑条
+  else if (card.梗单选 || Dream.source(d.lib) === 'lib') { const t = Dream.pickTrope(wantsOf(card), [...(box.data.hist.used[card.编号] || []), ...drewOf(card)], Math.random, box.data.hist.last?.[card.编号] || []); if (t) { trope = t.w.名; round = t.round; P.want = [trope]; } } // 怪谈手册那种，一定从它自己那几十则里抽，不听滑条
+  const opener = !egg && !trope ? Dream.pickOpener(OPENERS) : ''; // 即兴的梦，偶尔换个开头
   const fit = Tones.shown(tonesOf(card)); // 从这个位面配好的里头抽
   const tone = d.tone === 'fit' && fit.length ? pickN(fit, 1)[0].id : '';
   const picks = questions(card).map((q) => { const a = P.a[q.编号]; const O = optsOf(q, p); const on = O.filter((o) => a?.on?.includes(o.key)).map((o) => o.show); return on.length ? `${named(q.问, p).replace(/[？?]\s*$/, '')}：${on.join('、')}` : ''; }).filter(Boolean);
-  return { world: card.编号, worldName: card.名字, cat: card.分类, parts: dreamParts(card, P, egg, p), picks, on: Object.fromEntries(Object.entries(P.a).filter(([, a]) => a.on?.length).map(([k, a]) => [k, a.on])), ...(P.hid ? { hid: P.hid } : {}), trope, round, ...(egg ? { egg: egg.编号, tag } : {}), tone, tn: Tones.toneName(toneOf(tone)), ...dreamWay(d) };
+  return { world: card.编号, worldName: card.名字, cat: card.分类, parts: dreamParts(card, P, egg, p), picks, on: Object.fromEntries(Object.entries(P.a).filter(([, a]) => a.on?.length).map(([k, a]) => [k, a.on])), ...(P.hid ? { hid: P.hid } : {}), trope, round, ...(opener ? { opener } : {}), ...(egg ? { egg: egg.编号, tag } : {}), tone, tn: Tones.toneName(toneOf(tone)), ...dreamWay(d) };
 }
 const dreamParts = (card, P, egg, p) => (egg ? eggParts(brief(card, P, p), egg, p) : brief(card, P, p)).filter(([k]) => k !== '写法');
 // 设置页上管的几样：内容偏好、篇幅、读什么、谁出场
@@ -3236,7 +3312,7 @@ async function dreamWrite(box, key, rec, next = null, me = {}) { // next：再�
     const pen = await style(lead, false);
     const [min, max] = w.size || (DLEN[w.len] || DLEN.m).slice(1);
     const said = tone ? toneSay(tone, lead) : null;
-    const messages = Dog.compose({ pen, tone: tone ? { ...said, shift: false } : null, book, ch: { kind: 'first', min, max, want: [], say: '', view: '' }, tags: conf().tag, lock: lockNow(), dream: { echo: hear, clean: w.clean, say: w.say } });
+    const messages = Dog.compose({ pen, tone: tone ? { ...said, shift: false } : null, book, ch: { kind: 'first', min, max, want: [], say: '', view: '' }, tags: conf().tag, lock: lockNow(), dream: { echo: hear, clean: w.clean, say: w.say, opener: w.opener || '' } });
     if (me.still && !me.still()) throw GONE; // 要发出去之前再认一回：换了聊天、换了候选、删了楼、关了枕边梦，就不发了
     const m = book.mats;
     bag = bring('dream', messages, [['角色卡', m.card], ['你的人设', m.persona], ['世界书', lores, '条'], ...mems().map((x) => [x.name, m.mem.find((y) => y.name === x.name)?.text]), ['本楼正文', hear], ['最近几楼正文', floors, '楼'], ['图鉴', codexBits(w.parts)], ['文风', said?.text], ['写作预设', penBits(pen)]], { id: lk, what: '一场梦', ...(solo ? { solo } : {}) });
@@ -3406,6 +3482,7 @@ async function dreamBegin(box, m, id, p, still, solo = false) {
     if (!libDone) await loadLib();
     if (!CARDS.length) await loadCards();
     if (!TONES.length && dconf().tone === 'fit') await loadTones();
+    if (!OPENERS) await loadOpeners();
     if (!still()) return void dreamDrop(box, key, rec);
     if (!dreamApi()) { say('info', '枕边梦还没挑接口：到 设置 › 枕边梦 里挑一个。'); return void dreamFail(box, key, rec, '还没给枕边梦挑接口'); }
     const draw = dreamDraw(box, leadNow());
@@ -3505,7 +3582,8 @@ function dreamBar(box, key, rec) {
     el('p', {}, [el('b', { text: '设定' }), el('span', {}, (w.picks?.length ? w.picks : ['（这个位面没有要抽的设定）']).map((t) => el('em', { text: t })))]),
     w.egg && eggOf(w.egg) ? el('p', {}, [el('b', { text: '彩蛋' }), `《${eggOf(w.egg).名}》`]) : el('p', {}, [el('b', { text: '梗' }), w.trope || '即兴创作']),
     el('p', {}, [el('b', { text: '文风' }), w.tn || '自由发挥']),
-  ]);
+    w.opener ? el('p', {}, [el('b', { text: '开头' }), w.opener]) : null,
+  ].filter(Boolean));
   const fromH = el('div', { class: 'xg-dream-fromh', role: 'button', 'aria-expanded': String(dfrom.has(lk)), onclick: () => { const on = from.hidden; from.hidden = !on; fromH.setAttribute('aria-expanded', String(on)); if (on) dfrom.add(lk); else dfrom.delete(lk); } }, [el('span', { text: '查看这场梦的来处' })]);
   const hit = rec.eggDone && !rec.eggSeen && eggOf(w.egg) ? eggHint(eggOf(w.egg)) : null; // 头一回翻开提示一次，回看不再播
   const kept = !hit && rec.eggDone && eggOf(w.egg) ? eggKept(eggOf(w.egg)) : null; // 以后原地留一行小的，不然刷新完像弄丢了
