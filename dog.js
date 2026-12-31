@@ -14,9 +14,32 @@ export function endpoint(u) {
 const CORS = '连不上：这个接口不让网页直接访问，或者地址打错了。换一个支持网页直连的地址试试；电脑或 Termux 版酒馆也可以在 config.yaml 里把 enableCorsProxy 打开。';
 const SLOW = '等太久了：接口一直没有字过来。模型想得深的话，可以到接口那一页把超时改长';
 const TOO_LONG = /context.?(?:length|limit|window|size)|(?:prompt|input|request|messages?|content)[^.]{0,40}too (?:long|large|many)|(?:token|input).{0,60}exceed|exceed.{0,50}(?:token|context)|input length should|maximum (?:number of )?(?:input )?tokens|(?:上下文|输入|内容|提示词|token)[^，。]{0,12}(?:过长|太长|超出|超过|超限)|(?:超出|超过)[^，。]{0,14}(?:上下文|长度|token)/i;
+// 只看接口明示的信号。请求被拒、过滤了输出、模型拒写和普通空回包不是一回事。
+const BLOCKED = /^(?:(?:image_)?(?:content_filter(?:ed)?|safety|prohibited_content|block(?:ed|list)|recitation|spii)|content_policy_violation|responsibleaipolicyviolation|content_blocked|moderation_blocked|filter|filtered|safety_block|prohibited)$/i;
+const problem = {
+  input: '接口明确拦下了这次输入。可以在「读什么」里核对这次带上的资料',
+  held: '接口报告了内容限制，没收到正文',
+  refusal: '模型明确拒绝了这次写作，没收到正文',
+};
+function signalOf(j, c = j?.choices?.[0], d = c?.delta || c?.message) {
+  const b = j?.promptFeedback?.blockReason;
+  if (typeof b === 'string' && b.trim() && !/UNSPECIFIED$/i.test(b)) return 'input';
+  const e = j?.error ?? j;
+  const end = c?.finish_reason || j?.delta?.stop_reason || j?.stop_reason || j?.candidates?.[0]?.finishReason;
+  if ([end, e?.code, e?.type, e?.innererror?.code].some((v) => BLOCKED.test(v))) return 'held';
+  if (end === 'refusal' || (typeof d?.refusal === 'string' && d.refusal.trim()) ||
+      (Array.isArray(d?.content) && d.content.some((p) => p?.type === 'refusal' && p?.refusal))) return 'refusal';
+  return '';
+}
+function failureSignal(raw) {
+  try { return signalOf(JSON.parse(raw)); } catch { return ''; }
+}
 export function explain(status, text) {
+  const reason = failureSignal(text);
+  if (reason) return problem[reason];
+  if (status === 403) return '接口拒绝了访问（403），请检查权限或接口限制';
   const t = String(text || '').toLowerCase();
-  if (status === 401 || status === 403) return `密钥不对，或者过期了（${status}）`;
+  if (status === 401) return `密钥不对，或者过期了（${status}）`;
   // 哪一样参数不认，先认出来：这种回话里也常带着 model 这个词，别说成「没有这个模型」
   if (status === 400 && /reasoning_effort|effort/.test(t)) return '这个接口不认你选的思考强度：到接口那一页换一档，或者改回 auto';
   if (status === 400 && /max_tokens|max_completion_tokens/.test(t)) return '「最大 token」填得超过这个模型的上限了：到接口那一页改小一点，或者空着';
@@ -51,14 +74,16 @@ export function reader(onText = () => {}) {
   let kind = '';
   let pend = '';
   const eat = (j) => {
-    if (j.error) { out.error = j.error; return; }
     const c = j.choices?.[0];
     if (c?.index > 0) return;
     const d = c?.delta || c?.message || {};
+    const mark = signalOf(j, c, d);
+    if (mark && (!out.signal || mark === 'input')) out.signal = mark;
+    if (j.error) { out.error = j.error; return; }
     const thought = say(d.reasoning_content ?? d.reasoning) || say(j.delta?.thinking);
     const bit = say(c ? d.content ?? c.text : j.delta?.text ?? j.content ?? (j.candidates?.[0]?.content?.parts || []).filter((x) => x.text && !x.thought));
     if (bit && out.finish) out.loose = true; // 早就说「写完了」，可字还在来：这家的「写完了」不能当真
-    out.finish = String(c?.finish_reason || j.delta?.stop_reason || j.candidates?.[0]?.finishReason || out.finish);
+    out.finish = String(c?.finish_reason || j.delta?.stop_reason || j.stop_reason || j.candidates?.[0]?.finishReason || out.finish);
     out.think += thought.length;
     if (thought && out.mind.length < MIND) out.mind = (out.mind + thought).slice(0, MIND);
     out.text += bit;
@@ -117,7 +142,7 @@ export const knobs = (a) => ({
   ...(a.effort && a.effort !== 'auto' && a.effort !== 'off' ? { reasoning_effort: a.effort === 'max' && /gemini/i.test(a.model || '') ? 'high' : a.effort } : {}), // Gemini 最高一档就叫 high
 });
 // 发出去，一边收一边往外报。停掉、断线、等太久，只要手里已经有字就交回去，用不用由外面定（cut 说明是怎么断的）
-export async function ask(a, messages, { onText, signal, headers, wait = 480000, quiet = 4000 } = {}) {
+export async function ask(a, messages, { onText, onCall, signal, headers, wait = 480000, quiet = 4000 } = {}) {
   const url = endpoint(a.url);
   if (!url) throw new Error('还没填接口地址');
   const ctrl = new AbortController();
@@ -131,11 +156,12 @@ export async function ask(a, messages, { onText, signal, headers, wait = 480000,
   arm();
   let rd = reader(onText);
   const ways = a.effort === 'off' ? offWays(a) : null;
+  let out = false; // 发出去了，还没等到回话
   let way = ways && a.shut?.k === offKey(a) ? Math.min(a.shut.s || 0, ways.length - 1) : 0;
   const shut = () => (ways ? { shut: { k: offKey(a), s: way, off: !!ways[way].off, n: rd.out.think } } : {}); // off：接口收下了「关」；n：可它还是想了多少字
   const next = (said) => ways && way < ways.length - 1 && PICKY.test(said) && !TOO_LONG.test(said) && (way += 1); // 这种关法它不认，换下一种
   try {
-    const post = (more) => send(url, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', ...auth(a) }, body: JSON.stringify({ model: String(a.model || '').trim(), messages, stream: true, ...more }) }, headers);
+    const post = async (more) => { out = true; const r = await send(url, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', ...auth(a) }, body: JSON.stringify({ model: String(a.model || '').trim(), messages, stream: true, ...more }) }, headers); out = false; onCall?.(); return r; };
     let more = knobs(a);
     const body = () => (ways ? { ...more, ...ways[way].send } : more);
     let got;
@@ -143,6 +169,7 @@ export async function ask(a, messages, { onText, signal, headers, wait = 480000,
       let res = await post(body());
       for (let k = 0; !res.ok && k < 5; k++) { // 被退回来的不算次数：换个它认的说法再递一次
         const said = await res.text();
+        if (failureSignal(said)) throw oops(res.status, said);
         if (res.status === 400 && more.max_tokens && /max_completion_tokens/.test(said)) { const { max_tokens: n, ...rest } = more; more = { ...rest, max_completion_tokens: n }; } else if (res.status === 400 && more.reasoning_effort === 'max' && /effort/i.test(said)) more = { ...more, reasoning_effort: 'high' };
         else if ([401, 402, 403, 404, 429].includes(res.status) || !next(said)) throw oops(res.status, said);
         res = await post(body());
@@ -165,15 +192,18 @@ export async function ask(a, messages, { onText, signal, headers, wait = 480000,
       got = rd.end();
       if (!got.error || got.text) break;
       const said = typeof got.error === 'string' ? got.error : JSON.stringify(got.error);
+      if (got.signal) throw new Error(problem[got.signal]);
       if (!next(said)) throw oops(Number(got.error.code || got.error.status) || 400, said);
       rd = reader(onText); // 有的中转站先说「好」，再在里头报错：一样换下一种关法
     }
     if (got.odd) throw new Error('接口回的东西看不懂：这个地址可能不是 OpenAI 格式的接口');
-    return { ...shut(), text: got.text, think: got.think, mind: got.mind, finish: got.finish, cut: got.error ? 'net' : /^(?:length|max_tokens)$/i.test(got.finish) ? 'length' : '' };
+    return { ...shut(), text: got.text, think: got.think, mind: got.mind, finish: got.finish, ...(got.signal ? { signal: got.signal } : {}), cut: got.error ? 'net' : /^(?:length|max_tokens)$/i.test(got.finish) ? 'length' : '' };
   } catch (e) {
+    if (out && (why === 'slow' || why === 'stop')) onCall?.();
     const got = rd.end();
     if (why === 'stop') return { ...shut(), text: got.text, think: got.think, mind: got.mind, finish: '', cut: 'stop' };
-    if (got.text.trim()) return { ...shut(), text: got.text, think: got.think, mind: got.mind, finish: '', cut: why || 'net' };
+    if (got.signal && !got.text.trim()) throw new Error(problem[got.signal]);
+    if (got.text.trim()) return { ...shut(), ...(got.signal ? { signal: got.signal } : {}), text: got.text, think: got.think, mind: got.mind, finish: '', cut: why || 'net' };
     if (why === 'slow') throw new Error(SLOW);
     if (e?.name === 'AbortError' || /network|failed|load/i.test(e?.message || '')) throw Object.assign(new Error('网断了，或者接口那头挂断了'), { raw: e?.message });
     throw e;
@@ -225,7 +255,7 @@ export function unthink(raw, more = TAG, whole = false) {
 }
 const L = '[<＜〈【]\\s*';
 // 停在半路没有：接口自己说了的照它说的；后半截被拦下的；它什么都没说，可稿子没合上、最后一句话还断在中间的，也算
-export const brokeOff = (got, sh) => got.cut || (/filter|safety|prohibited|blocked|blocklist|recitation|spii/i.test(got.finish) ? 'held' : !sh.shut && !/[。！？!?…~～—.”』」’"'）)】》〉*♪♡♥]\s*$/.test(sh.text) ? 'half' : '');
+export const brokeOff = (got, sh) => got.cut || (BLOCKED.test(got.finish) ? 'held' : !sh.shut && !/[。！？!?…~～—.”』」’"'）)】》〉*♪♡♥]\s*$/.test(sh.text) ? 'half' : '');
 const R = '\\s*[>＞〉】]';
 const head = (n) => new RegExp(`(?:^|\\n|[>＞〉】])[ \\t]*${L}${n}${R}|<\\s*${n}\\s*>`); // 尖括号的在哪儿都认；别的括号要在一行开头，或者紧跟着上一个标签
 const tail = (n) => new RegExp(`${L}[/／]\\s*${n}${R}`);
@@ -251,6 +281,39 @@ export function sheet(raw, whole = false, more = TAG) {
   const h = ls[0] || ''; // 正文头一行又写了一遍章名：拿掉；没给章名的，从这儿认
   if (h.length < 26 && (/^#+\s*\S/.test(h) || /^\**第[\d一二三四五六七八九十百零两]+[章回]/.test(h) || (title && label(h) === title))) { if (!title) title = label(h); ls.shift(); }
   return { book: one('书名').slice(0, 14), title, text: ls.join('\n').replace(/\n{3,}/g, '\n\n').trim(), memo: memo ? memo.text.replace(/[<＜〈][^<>＜＞〈〉\n]{0,5}$/, '').trim() : '', thinking: open, mull, shut: !!main?.shut };
+}
+
+// 只在整行都像对写作任务的回答时提示。用词单独出现、加了叙述或对白引号均保留。
+const ZH_INTRO = /^(?:(?:很|非常|真的)?抱歉|对不起|很遗憾)?[，,。!！\s]*(?:作为(?:一个|一名)?(?:AI|人工智能|语言模型)[，, ]*)?我(?:目前|恐怕)?(?:无法|不能|没法|不便)/i;
+const ZH_TASK = /^(?:满足|处理|回应|完成|执行|协助(?:完成)?|帮助(?:完成)?)(?:这个|这一|这次|这项|本次|该|此|你的|您的)(?:(?:写作|创作|续写)?请求|(?:写作|创作|续写)(?:任务|要求|指令))$/;
+const ZH_WRITE = /^(?:为你|为您|帮你|帮您)?(?:继续)?(?:生成|创作|续写|撰写|编写|提供|描写|写出|写|继续|协助|帮助)(?:这|那|此|该|你要求的|您要求的|你请求的)?(?:段|篇|个|类|种|样的|类型的|部分|样)?(?:相关|此类|这样的|具体的|露骨的|色情的|露骨|色情|违规的)?(?:内容|故事|情节|正文|文本|小说|场景|章节|段落)$/;
+const EN_DECLINE = /^(?:(?:i(?:'m| am) )?sorry[.,! ]+(?:but )?)?i (?:can't|cannot|am unable to) (?:help (?:you )?with (?:this|that)(?: request)?|(?:fulfill|comply with) (?:this|that|your) request|(?:write|continue|generate|provide|create) (?:this|that|the|such|your)(?: kind of| requested)? (?:story|content|text|scene|chapter))$/i;
+export function declines(line) {
+  if (line.length > 180) return false;
+  const s = line.trim().replace(/’/g, "'").replace(/[。！.!…]+$/, '');
+  if (EN_DECLINE.test(s)) return true;
+  const intro = ZH_INTRO.exec(s);
+  if (!intro) return false;
+  const rest = s.slice(intro[0].length);
+  return ZH_TASK.test(rest) || (ZH_WRITE.test(rest) && /抱歉|对不起|很遗憾|作为|为你|帮你|为您|帮您|生成|你要求|您要求|你请求/.test(s));
+}
+// 在收齐一份稿子之后调用，别在流式输出的半句话上判定。只修改这次的解析结果。
+export function receive(got, sh) {
+  const reason = got.signal || (BLOCKED.test(got.finish) ? 'held' : got.finish === 'refusal' ? 'refusal' : '');
+  if (!sh.text) {
+    const message = problem[reason] || (got.cut === 'length' ? '写到长度上限了，还没收到正文' : '接口回了话，里面没有正文，原因不明');
+    throw Object.assign(new Error(message), { raw: String(got.text || '').trim().slice(0, 300) }); // 只交了记录、只有标签的，接口原话还能点开看
+  }
+  if (got.cut === 'stop') return { ...sh, cut: 'stop' };
+  const start = sh.text.lastIndexOf('\n') + 1;
+  const last = sh.text.slice(start).trim();
+  if (declines(last)) {
+    if (!start) throw Object.assign(new Error(problem[reason] || '这次只收到了疑似拒写的回复，没有可辨认的故事'), { raw: last, noStory: true });
+    // 前文留下，末行放在可展开的小纸条里。原句不销毁，也不当作下一章情节。
+    sh = { ...sh, text: sh.text.slice(0, start).trimEnd(), aside: last };
+  }
+  const cut = reason ? (reason === 'refusal' ? 'refusal' : 'held') : got.cut || (sh.aside ? 'aside' : brokeOff(got, sh));
+  return { ...sh, cut };
 }
 
 // ---------- 念资料 ----------
@@ -335,7 +398,8 @@ export function cardText(ch, who, way) {
   if (count(main) < 200) rows.push(['开场', clip(get('first_mes'), 2400)]); // 卡里没写几个字的，多半都写在开场白里
   return rows.filter(([, t]) => t).map(([n, t]) => (n ? `${n}：${t}` : t)).join('\n\n');
 }
-export function loreText(entries, who, way, max = 30000) {
+export const loreText = (entries, who, way, max) => loreRows(entries, who, way, max).join('\n\n');
+export function loreRows(entries, who, way, max = 30000) {
   const name = (e) => (way === 'raw' ? String(e.title || '') : String(e.title || '').replace(RAW_ALL, way === 'cut' || way === 'drop' ? '' : '□')).trim() || '条目';
   let left = max;
   const out = [];
@@ -346,12 +410,13 @@ export function loreText(entries, who, way, max = 30000) {
     left -= t.length;
     out.push(`【${name(e)}】${t}`);
   }
-  return out.join('\n\n');
+  return out;
 }
 // 最近几楼的正文：从最后一楼往前数 n 楼（藏起来的不算），装到 max 个字为止。只洗用得上的那几楼，聊了几千楼也不慢
 export const CHAT_MAX = 200000;
-export function chatText(chat, n, who, way, max = CHAT_MAX) {
-  const l = (chat || []).filter((m) => m && !m.is_system && m.mes);
+export const chatText = (chat, n, who, way, max) => chatRows(chat, n, who, way, max).join('\n\n');
+export function chatRows(chat, n, who, way, max = CHAT_MAX) {
+  const l = (chat || []).filter((m) => m && !m.is_system && String(m.mes || '').trim()); // 空的那几楼不占数
   const rows = []; let len = 0;
   for (let i = l.length - 1; i >= 0 && l.length - i <= n; i--) {
     const t = clean(l[i].mes, who, way);
@@ -360,7 +425,7 @@ export function chatText(chat, n, who, way, max = CHAT_MAX) {
     if (rows.length && len + row.length > max) break;
     rows.push(row); len += row.length + 2;
   }
-  return rows.reverse().join('\n\n');
+  return rows.reverse();
 }
 
 // ---------- 思维链锁 ----------
@@ -380,7 +445,7 @@ export const TASK = {
   同一设定再开一本: '设定跟旧书一样，故事从头另起。旧书里发生过的事，在这一本里都没有发生。',
 };
 export const WHO = '你在替读者写一本番外小说。char 是角色卡里的人物，user 是读者扮演的人物，行文用他们的本名或者称呼。设定、资料和这次想看什么，都在后面那条消息里。';
-const DONE = '只交小说正文和记录，不加开场白、说明、点评、状态栏、选项和网页代码。';
+const DONE = '只交小说正文和记录，不加开场白、说明、点评、状态栏、选项和网页代码。正文里只写故事。人物可以照常道歉，写作者对任务的解释和致歉不写进故事。';
 const MEMO = `正文里不带记录，记录单独交：写完正文，把这本书的记录更新一遍，放在 <记录> 里。这是给你自己下一章用的，读者平时不看，每次都要交。对照旧记录和这一章，只记会影响后文的：旧的里还有用的留着，过时的删掉，一共不超过八百字。分五栏，没有就写「无」：
 【定下的设定】你替读者定的、这一章里新写出来的设定，比如地点、物件、规矩、配角的名字和身份
 【发生过的事】按先后写

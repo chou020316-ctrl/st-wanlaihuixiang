@@ -553,8 +553,7 @@
 #xg-root .xg-cv.px { background: none; border-radius: 0; overflow: visible; height: auto; width: 57px; }
 #xg-root .xg-cv.px::before { content: none; }
 #xg-root .xg-cv.px.tiny { width: 36px; }
-#xg-root .xg-cv.px img { display: block; width: 100%; height: auto; aspect-ratio: 57 / 66; image-rendering: pixelated; }
-#xg-root .xg-cv.px.tiny img { image-rendering: auto; }
+#xg-root .xg-cv.px img { display: block; width: 100%; height: auto; aspect-ratio: 57 / 66; image-rendering: auto; } /* 书壳已经放大过四倍，中间是原稿：缩小的时候让浏览器自己匀，不一格一格抠 */
 /* 底下：接着读的那一条压在奶油底上，三格是薄荷的 */
 #xg-root[data-look="pixel"] .xg-dock { padding-bottom: 0; background: var(--bg); }
 #xg-root[data-look="pixel"] .xg-nav { background: var(--mint); border-top: 2px solid var(--ink); padding: 8px 18px max(8px, env(safe-area-inset-bottom, 0px)); }
@@ -703,14 +702,14 @@
 #xg-root[data-look="pixel"] .xg-spine::after { content: ""; position: absolute; left: calc(100% - 2px); top: 20px; bottom: 0; width: 10px; background: linear-gradient(90deg, rgba(71, 49, 45, .24) 0 4px, rgba(71, 49, 45, .13) 4px 8px, rgba(71, 49, 45, .06) 8px); pointer-events: none; }
 #xg-root[data-look="pixel"] .xg-spine b { left: 6px; right: 6px; top: 26px; bottom: 58px; max-width: none; min-width: 0; transform: none; padding: 0; background: none; color: var(--ink); font-weight: 800; }
 #xg-root[data-look="pixel"] .xg-spine.long b span { line-height: 13px; }
-#xg-root[data-look="pixel"] .xg-spine > img { position: absolute; left: 8px; bottom: 8px; image-rendering: pixelated; pointer-events: none; }
+#xg-root[data-look="pixel"] .xg-spine > img { position: absolute; left: 8px; bottom: 8px; height: auto; image-rendering: auto; pointer-events: none; }
 #xg-root[data-look="pixel"] .xg-spine > i.star { bottom: 11px; width: 21px; height: 21px; opacity: 1; }
 #xg-root[data-look="pixel"] .xg-spine > i.seal { bottom: 12px; width: 20px; height: 20px; background: #e2675c; box-shadow: 0 0 0 2px var(--ink); color: #fffef5; font-size: 12.5px; line-height: 20px; font-weight: 800; opacity: 1; }
 #xg-root[data-look="pixel"] .xg-veil { background: rgba(71, 49, 45, .46); }
 #xg-root[data-look="pixel"] .xg-mark { border-radius: 0; background: var(--card); box-shadow: -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink), 6px 6px 0 rgba(71, 49, 45, .35); }
 #xg-root[data-look="pixel"] .xg-mark .rib { top: -47px; width: 27px; height: 63px; margin-left: -13.5px; background: none; clip-path: none; }
 #xg-root[data-look="pixel"] .xg-mark .top { border-radius: 0; border-bottom: 2px solid var(--ink); }
-#xg-root[data-look="pixel"] .xg-mark .top > img { flex: none; image-rendering: pixelated; }
+#xg-root[data-look="pixel"] .xg-mark .top > img { flex: none; height: auto; image-rendering: auto; }
 #xg-root[data-look="pixel"] .xg-mark .top > i { flex: none; width: 42px; height: 42px; }
 #xg-root[data-look="pixel"] .xg-mark .top b { color: var(--ink); font-size: 20px; font-weight: 800; }
 #xg-root[data-look="pixel"] .xg-mark .top small { color: var(--tan); opacity: 1; }
@@ -849,6 +848,34 @@ html[data-xfs] #chat .xg-dream { --r: 0px; }
 .xg-dream-two > span { flex: 1; }
 .xg-dream-btn { flex: none; min-width: 68px; }
 #chat .xg-dream .xg-egghit { margin: 8px -2px 4px; padding: 9px 12px; border: 2px solid transparent; border-image-slice: 48 fill; border-image-width: 16px; border-image-repeat: repeat; background: none; }
+/* 模型在故事外头说的话：另折着。书里用界面自己的线，梦里用「动笔前想的」那一条的框 */
+.xg-aside { margin: 16px 0 0; border: 2px dashed var(--line); }
+.xg-aside-h { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 10px 0 13px; font-size: 13.5px; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+.xg-aside-h span { flex: 1; min-width: 0; opacity: .75; }
+.xg-aside-t { padding: 0 13px 11px; font-size: 13.5px; line-height: 1.7; }
+.xg-aside-t p { margin: 0; overflow-wrap: anywhere; }
+.xg-dream .xg-aside { margin: 0 -2px 12px; border: 2px solid transparent; border-image-slice: 48 fill; border-image-width: 16px; border-image-repeat: repeat; }
+.xg-dream .xg-aside-h, .xg-dream .xg-aside-t { font-size: 1em; }
+/* 这次小狗带了什么 */
+.xg-bag { margin: 8px 0 4px; font-size: 13.5px; line-height: 1.6; }
+.xg-bag p { display: flex; gap: 12px; margin: 0; padding: 3px 0; }
+.xg-bag b { flex: none; width: 6.6em; font-weight: 400; opacity: .62; }
+.xg-bag span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.xg-dream .xg-bag { margin: 4px 0 0; font-size: 1em; }
+.xg-dream-why p { margin: 0; }
+.xg-dream-why > u { display: inline-block; padding: 6px 0 2px; cursor: pointer; text-underline-offset: 3px; }
+/* 先不做梦的那一楼：一行小的，不抢正文。颜色跟着聊天走，只有按钮是自己的 */
+#chat .xg-dwait { order: 4; clear: both; margin: 14px var(--mes-right-spacing, 30px) 6px 0; font-size: .88em; line-height: 1.55; text-align: left; }
+html[data-xfs] #chat .xg-dwait { margin-right: 0; }
+.xg-dwait, .xg-dwait * { box-sizing: border-box; }
+.xg-dwait [hidden] { display: none !important; }
+.xg-dwait-h { display: flex; align-items: center; gap: 7px; opacity: .72; }
+.xg-dwait-h > span { flex: 1; min-width: 0; }
+.xg-dwait-h > u { flex: none; padding: 10px 0 10px 6px; cursor: pointer; text-underline-offset: 3px; -webkit-tap-highlight-color: transparent; }
+.xg-dwait-why { padding: 0 0 6px 31px; }
+.xg-dwait-why > p { margin: 0 0 9px; opacity: .8; }
+#chat .xg-dwait .xg-dream-btn { display: inline-flex; padding: 0 14px 4px; color: #47312d; cursor: pointer; text-shadow: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#chat .xg-dwait .xg-dream-btn:active { padding: 4px 14px 0; }
 /* 美卡的夜班：这一段是 build_dream.py 写的，别手改 */
 .xg-dream[data-st=draw] .xg-dream-dog { background-image: url("px/dream-draw.webp"); background-size: 336px 192px; animation: xg-dream-draw 2380ms step-end infinite; }
 @keyframes xg-dream-draw { 0% { background-position: 0 0; } 3.361% { background-position: -48px 0; } 6.723% { background-position: -96px 0; } 10.084% { background-position: -144px 0; } 13.445% { background-position: -192px 0; } 16.807% { background-position: -240px 0; } 20.168% { background-position: -288px 0; } 23.529% { background-position: 0 -48px; } 26.891% { background-position: -48px -48px; } 30.252% { background-position: -96px -48px; } 33.613% { background-position: -144px -48px; } 36.975% { background-position: -192px -48px; } 40.336% { background-position: -240px -48px; } 43.697% { background-position: -288px -48px; } 47.059% { background-position: 0 -96px; } 50.42% { background-position: -48px -96px; } 53.782% { background-position: -96px -96px; } 57.983% { background-position: -144px -96px; } 62.185% { background-position: -192px -96px; } 66.387% { background-position: -240px -96px; } 70.588% { background-position: -288px -96px; } 74.79% { background-position: 0 -144px; } 78.992% { background-position: -48px -144px; } 83.193% { background-position: -96px -144px; } 86.555% { background-position: -144px -144px; } 89.916% { background-position: -192px -144px; } 93.277% { background-position: -240px -144px; } 96.639% { background-position: -288px -144px; } 100% { background-position: 0 0; } }
@@ -860,7 +887,7 @@ html[data-xfs] #chat .xg-dream { --r: 0px; }
 .xg-dream[data-st=done] .xg-dream-bar[aria-expanded=true] + .xg-dream-dog { background-position-y: -192px; }
 @keyframes xg-dream-done { 0% { background-position-x: 0px; } 8% { background-position-x: -48px; } 12% { background-position-x: -96px; } 16% { background-position-x: -144px; } 20% { background-position-x: -240px; } 24% { background-position-x: -336px; } 28% { background-position-x: -432px; } 32% { background-position-x: -528px; } 36% { background-position-x: -576px; } 40% { background-position-x: -624px; } 52% { background-position-x: -576px; } 56% { background-position-x: -528px; } 60% { background-position-x: -480px; } 64% { background-position-x: -384px; } 68% { background-position-x: -288px; } 72% { background-position-x: -240px; } 76% { background-position-x: -144px; } 80% { background-position-x: -96px; } 84% { background-position-x: -48px; } 92% { background-position-x: 0px; } 100% { background-position-x: 0; } }
 #chat .xg-dream { border-image-source: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAMAAADQmBKKAAAAwFBMVEX/+elHMS3G59KNyrUAAADpz6xjmYfXxKn/2nIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA9PlWoAAAAQHRSTlP/////AP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJt200wAAANFJREFUeNrt3EsKwzAMBUC36e/+Jy5YG4MIlBIL4sxbhhDNznkLuT1SboXJ0xsQ0NKgeGkrTGYBAa0KGin3wmQWENB6oEz59Lx7WspzyH/P48sxJbOAgK4A2qMcm5gCBHRNUCsMEBAQEBAQEBDQGUG57M1ITAECAgICApoBctoDAQEBAellfj+AgICAgPQyICAgICAgvQwICAgISC9z2gMBzQPZWgACmg2ygQcEdCxoXN5+9VQub8fE3W1yIKCFQJlVk59uRgECWgjkli8goAmgL+DfcsEcuCkoAAAAAElFTkSuQmCC); }
-:is(.xg-dream-think, #chat .xg-dream .xg-egghit) { border-image-source: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAMAAADQmBKKAAAAwFBMVEXz+Ommv6PB3MYAAADY6dQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMU0t5AAAAQHRSTlP///8A/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAApUjjCQAAAK9JREFUeNrt3LsKgDAQBMDz8f/fLJhmwVKjIc6WCrlpJNnC1BZZPkoaCghoUlB7sZ+pF9MmJgsIaD5QUhK0RnKJZ5/n3CYBApoVVAMECOgPoOvH2Ts5EQgICAgI6D7Ibg8EBAQEpJc5fgABAQEB6WVAQEBAQEB6GRAQEBCQXma3BwICAgLSyxw/gICAgID0MiAgICAgIL0MCGg0kL/JgYD6gdyMAgT0DsgtX0BA3UAHCdAhwR1GzgMAAAAASUVORK5CYII=); }
+:is(.xg-dream-think, .xg-dream .xg-aside, #chat .xg-dream .xg-egghit) { border-image-source: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAMAAADQmBKKAAAAwFBMVEXz+Ommv6PB3MYAAADY6dQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMU0t5AAAAQHRSTlP///8A/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAApUjjCQAAAK9JREFUeNrt3LsKgDAQBMDz8f/fLJhmwVKjIc6WCrlpJNnC1BZZPkoaCghoUlB7sZ+pF9MmJgsIaD5QUhK0RnKJZ5/n3CYBApoVVAMECOgPoOvH2Ts5EQgICAgI6D7Ibg8EBAQEpJc5fgABAQEB6WVAQEBAQEB6GRAQEBCQXma3BwICAgLSyxw/gICAgID0MiAgICAgIL0MCGg0kL/JgYD6gdyMAgT0DsgtX0BA3UAHCdAhwR1GzgMAAAAASUVORK5CYII=); }
 :is(.xg-dream-two > span, .xg-dream-btn) { border-image-source: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAMAAADQmBKKAAAAwFBMVEXG59JHMS3f8eNjmYcAAACNyrUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/EFHFAAAAQHRSTlP/////AP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHfUgAAAJ5JREFUeNrt3DkKwDAMRUFnu/+VU6QxCEOa2OEzrxZoLiC1s7RNrG5vQEDRoGdon1hlAQGlgnpKm1hlAQHlgVZRRiwgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgoCTQ9YOAgFJB/fH2sajhNTkQUBBoFevVZxQgoCCQL19AQB+AbvTGR3Eq6bDxAAAAAElFTkSuQmCC); }
 :is(.xg-dream-two > span, .xg-dream-btn):active { border-image-source: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAMAAADQmBKKAAAAwFBMVEWNyrVHMS1ws55jmYcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACMau7wAAAAQHRSTlP/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH+cmjAAAAKJJREFUeNrt3EsKgDAMQMH6uf+ZBbMpRKEbI4R5u0Ihc4FknKmtsDx9AAG1BsWno7DMAgLqCqqnvLGAgPqB4rHfjZ+K6SEBAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgJaAc3L2/WsmfKwTQ4E1AiUWTUtXUYBAmoEcuULCOgD0AXo7jiJrLC7rQAAAABJRU5ErkJggg==); }
 .xg-dream-text { background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAjklEQVR42u2WQQrAIAwE04gV8f+P7AOkWBF7Lb00VWNAkg9kYDO6W01HBcFBEB4FWBcgX2cfQE6xC8Duvh0gpwillG6IZgDrAhhjwLogdwMzlquGawFQvWcDoHqvN/COSwTgGZdqiLN0GwbQqptIBJTvHDmXUzoFGwC1U7BGQOkU+g4gt+e/AUZ7rjfwNTe7YCsgst1FEwAAAABJRU5ErkJggg==); }

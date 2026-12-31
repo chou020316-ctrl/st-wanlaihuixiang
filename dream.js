@@ -1,6 +1,6 @@
 // 枕边梦：读者睡着以后，小狗从架上抽一本书，把另一个世界里的事塞进枕头。这里只管「抽」，不碰页面、不发请求
 // 每一楼新写好的正文配一场梦：抽一本书 → 抽设定（卡里的随机规则，外面做）→ 抽梗还是即兴 → 交给笔去写
-export const DEF = { on: false, api: '', mem: true, echo: true, near: '0', nearN: 20, lib: 70, clean: 80, tone: 'free', avoid: 3, taste: null };
+export const DEF = { on: false, gate: true, api: '', mem: true, echo: true, near: '0', nearN: 20, lib: 70, clean: 80, tone: 'free', avoid: 3, taste: null };
 export const SAY = { draw: '小狗正在翻箱倒柜……', write: '小狗正在偷偷往你的梦里塞点什么……', done: '昨晚，好像做了一个美梦。', fail: '糟糕，小狗把梦弄丢了……' };
 // 抽书是在手机上抽的，眨眼就抽完，不演就谁也看不见。请求照样第一时间发出去，栏上等读者看见了，再翻满这么久，才换成塞梦（跑 build_dream.py 会报出这个数：第二轮正好抱着书冒头）
 export const DRAW_MS = 4300;
@@ -41,8 +41,8 @@ export function pickTrope(wants, used = [], rnd = Math.random) {
   return { w: any(fresh.length ? fresh : all, rnd), round: !fresh.length };
 }
 // 一场梦能重写好几版：眼下这一版的东西就放在 rec 上，写过两版以上才多出 vers（每一版）和 v（现在是第几版）
-const VER = ['draw', 'title', 'text', 'mull', 'mind', 'cut', 'by', 'made', 'eggDone', 'eggSeen', 'star'];
-const WORD = ['title', 'text', 'mull', 'mind']; // 字多的几样，跟目录分开存
+const VER = ['draw', 'title', 'text', 'mull', 'mind', 'aside', 'cut', 'by', 'made', 'eggDone', 'eggSeen', 'star'];
+const WORD = ['title', 'text', 'mull', 'mind', 'aside']; // 字多的几样，跟目录分开存
 const some = (r, keys) => Object.fromEntries(keys.filter((k) => r?.[k] !== undefined && r[k] !== '').map((k) => [k, r[k]]));
 export const versOf = (r) => (r.vers?.length ? r.vers.map((x, i) => (i === r.v ? some(r, VER) : x)) : [some(r, VER)]);
 function wear(r, l, i) { for (const k of VER) delete r[k]; Object.assign(r, l[i]); if (l.length > 1) { r.vers = l; r.v = i; } else { delete r.vers; delete r.v; } return r; }
