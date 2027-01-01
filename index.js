@@ -317,8 +317,7 @@ const lucky = (card, P) => !!card.梗单选 && !P.egg && !P.want.length && !P.wa
 function luckyWant(card, P) {
   const no = String(P.no || '');
   const l = wantsOf(card).filter((w) => !no.includes(w.名)); // 写在「不要写」里的那几则不抽
-  const t = Dream.pickTrope(l.length ? l : wantsOf(card), [...drewOf(card), ...(dnow?.data.hist.used[card.编号] || [])], Math.random, drewOf(card).slice(-2));
-  if (t.round) delete conf().drew?.[card.编号];
+  const t = Dream.pickTrope(l.length ? l : wantsOf(card), [...drewOf(card), ...(dnow?.data.hist.used[card.编号] || [])], Math.random, drewOf(card).slice(-Dream.BACK.length)); // 书这一边：照这张卡悄悄抽过的先后算
   return t.w.名;
 }
 const drewOf = (card) => (card.梗单选 && conf().drew?.[card.编号]) || [];
@@ -424,7 +423,7 @@ async function potBrew(anew = false) {
   else { const was = P.borrow ? `${P.borrow.from}/${P.borrow.id}` : ''; delete P.borrow; mixRule(host, P, p, was); }
   if (!held || (sameWant(P.want, POT.drew.want) && !P.wantOwn.length && !String(P.say || '').trim())) { // 梗：读者自己点过的不动
     const no = String(P.no || ''); const l = wantsOf(host).filter((w) => !no.includes(w.名));
-    const t = !host.梗单选 && l.length && Math.random() * 100 < POT_LIB ? Dream.pickTrope(l, [...drewOf(host), ...(dnow?.data.hist.used[host.编号] || [])]) : null; // 怪谈手册那种留着不点，出发才抽
+    const t = !host.梗单选 && l.length && Math.random() * 100 < POT_LIB ? Dream.pickTrope(l, [...drewOf(host), ...(dnow?.data.hist.used[host.编号] || [])], Math.random, dnow?.data.hist.log?.[host.编号] || []) : null; // 怪谈手册那种留着不点，出发才抽
     P.want = t ? [t.w.名] : [];
   }
   if (!held || P.tone === POT.drew.tone) { const fit = Tones.shown(tonesOf(host)); P.tone = fit.length ? pickN(fit, 1)[0].id : ''; }
@@ -3308,7 +3307,7 @@ function dreamDraw(box, p) {
   const tag = chatTag(true);
   const egg = eggDraw(card, P, tag); // 设定对得上哪枚彩蛋，这一场就写它，不再掷梗库还是即兴
   if (egg) busyIn(tag).add(egg.编号);
-  else if (card.梗单选 || Dream.source(d.lib) === 'lib') { const t = Dream.pickTrope(wantsOf(card), [...(box.data.hist.used[card.编号] || []), ...drewOf(card)], Math.random, box.data.hist.last?.[card.编号] || []); if (t) { trope = t.w.名; round = t.round; P.want = [trope]; } } // 怪谈手册那种，一定从它自己那几十则里抽，不听滑条
+  else if (card.梗单选 || Dream.source(d.lib) === 'lib') { const t = Dream.pickTrope(wantsOf(card), [...(box.data.hist.used[card.编号] || []), ...drewOf(card)], Math.random, box.data.hist.log?.[card.编号] || box.data.hist.last?.[card.编号] || []); if (t) { trope = t.w.名; round = t.round; P.want = [trope]; } } // 怪谈手册那种，一定从它自己那几十则里抽，不听滑条
   const opener = !egg && !trope ? Dream.pickOpener(OPENERS) : ''; // 即兴的梦，偶尔换个开头
   const fit = Tones.shown(tonesOf(card)); // 从这个位面配好的里头抽
   const tone = d.tone === 'fit' && fit.length ? pickN(fit, 1)[0].id : '';

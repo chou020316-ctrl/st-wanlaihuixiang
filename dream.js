@@ -33,15 +33,25 @@ export function pickWorld(cards, recent = [], avoid = 3, rnd = Math.random) {
 }
 // 这一场的情节哪儿来：照滑块在本地掷一次。lib 是「精选梗库」占百分之几
 export const source = (lib, rnd = Math.random) => (rnd() * 100 < pct(lib, DEF.lib) ? 'lib' : 'free');
-// 从这张卡的梗里抽一个：没读过的优先；都读过了，开新的一轮（round 说明这一回是不是重新开始的）。
-// last 是最近读的两个：开新一轮的那一下、新一轮的头两场都避开它们，不然刚读完的转头又来。梗少得避不开，就少避一个、再不避
-export function pickTrope(wants, used = [], rnd = Math.random, last = []) {
+// 从这张卡的梗里抽一个，按签数算机会，读过的不划掉：没读过的两张签；读过的一张，可刚读完的要慢慢还回来——
+// 上一场刚用的不抽，隔一场还一成，往后三成、五成、七成半，隔满五场还满。好玩的梗过几场还能再遇上。全都抽不得（只有一个梗，刚用过）就照旧抽它。
+// read：读过的；log：这本书最近几场各用了哪个梗（最近的在最后，没用梗的那一场记 ''）
+export const BACK = [0, 0.1, 0.3, 0.5, 0.75]; // 隔了几场，签还回来几成；再往后是满的
+export const NEW = 2; // 没读过的梗拿几张签
+export function weigh(name, read = [], log = []) {
+  const i = log.lastIndexOf(name);
+  if (i >= 0) { const gap = log.length - 1 - i; return gap < BACK.length ? BACK[gap] : 1; }
+  return read.includes(name) ? 1 : NEW;
+}
+export function pickTrope(wants, read = [], rnd = Math.random, log = []) {
   const all = (wants || []).filter((w) => w?.名);
   if (!all.length) return null;
-  const fresh = all.filter((w) => !used.includes(w.名));
-  const pool = fresh.length ? fresh : all;
-  const far = [last.slice(-2), last.slice(-1)].map((no) => pool.filter((w) => !no.includes(w.名))).find((l) => l.length) || pool;
-  return { w: any(far, rnd), round: !fresh.length };
+  const ws = all.map((w) => weigh(w.名, read, log));
+  const sum = ws.reduce((a, b) => a + b, 0);
+  if (!(sum > 0)) return { w: any(all, rnd), round: false };
+  let r = rnd() * sum; let at = ws.findIndex((x) => x > 0);
+  for (let i = 0; i < all.length; i++) { if (!(ws[i] > 0)) continue; at = i; r -= ws[i]; if (r < 0) break; }
+  return { w: all[at], round: false }; // round：从前「读完一轮重新开始」用的，现在没有轮了，留着是给旧的记录认
 }
 // 即兴的梦偶尔换个开头：清单里掷一条，按「几成」的机会给；清单空着就不给
 export function pickOpener(o, rnd = Math.random) {
@@ -69,12 +79,11 @@ export function join(o, t) { // 读回来：目录和正文拼成一份；哪一
   if (!l.length) { delete r.vers; delete r.v; return r; }
   return wear(r, l, Math.max(0, l.indexOf(all[o.v])));
 }
-// 成功以后才记：世界排进最近抽中的，梗记成读过。失败、重试都不走这里
-export function learn(hist, world, trope, round) {
-  const h = { recent: [...(hist?.recent || []), world].slice(-12), used: { ...(hist?.used || {}) } };
-  if (trope) h.used[world] = [...(round ? [] : h.used[world] || []), trope].filter((x, i, l) => l.indexOf(x) === i);
-  h.last = { ...(hist?.last || {}) };
-  if (trope) h.last[world] = [...(h.last[world] || hist?.used?.[world] || []).filter((x) => x !== trope), trope].slice(-2);
+// 成功以后才记：世界排进最近抽中的；梗记成读过（不再清空）；这本书最近几场用了哪个梗记一笔，没用梗的那一场也占一格。失败、重试都不走这里
+export function learn(hist, world, trope) {
+  const h = { recent: [...(hist?.recent || []), world].slice(-12), used: { ...(hist?.used || {}) }, log: { ...(hist?.log || {}) } };
+  if (trope) h.used[world] = [...(h.used[world] || []).filter((x) => x !== trope), trope];
+  h.log[world] = [...(h.log[world] || hist?.last?.[world] || []), trope || ''].slice(-8); // 旧的记录只记了最近两个，拿它起头
   return h;
 }
 // 认一条回复的一个版本：发出的时间 + 第几个候选。老版本的酒馆时间只记到分钟，同一分钟里两条会撞：再对一下楼层和正文
