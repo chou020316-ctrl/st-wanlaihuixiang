@@ -124,7 +124,7 @@ export function shelfEgg(env) {
   function canvas() {
     if (cv) return;
     cv = document.createElement('canvas'); cv.className = 'xg-egg'; cv.setAttribute('aria-hidden', 'true');
-    cv.addEventListener('click', () => { if (mode === 'pile' && asked) env.yes?.(); }); // 小狗问完「全部都要吗？」，点一下书堆就是「要」
+    cv.addEventListener('click', (ev) => { const r = cv.getBoundingClientRect(); if (mode === 'pile' && asked && ev.clientY - r.top >= r.height * 0.3) env.yes?.(); }); // 小狗问完「全部都要吗？」，点一下书堆、小狗或者那句话就是「要」；上头空着的那一截不算
     env.body.prepend(cv); // 放在最前头（靠层级盖在上面）：别的地方拿「最后一页」的时候不会拿到它
     size();
   }

@@ -230,7 +230,10 @@ const leadOf = (book) => Cast.leads(book.pair, book.cast); // 书里的照书里
 const named = (t, p = leadNow()) => String(t ?? '').replaceAll('{{char}}', p.char || '他').replaceAll('{{user}}', p.user || '你');
 
 // ---------- 细选：选到一半的那一单 ----------
+const freshPick = () => ({ a: {}, more: '', want: [], wantOwn: [], say: '', no: '', mode: 'one', view: '', tone: '' });
+let POT = null; // 熬一锅抽好的那一锅：{ host, P, drew: { want, tone } }。只在这一趟里，不进设置
 function pickOf(id) {
+  if (POT && POT.host === id && ui.pot === id) return POT.P; // 偷看那一锅的时候，翻的是锅里那一份
   const all = conf().picks;
   if (!all[id]) all[id] = { a: {}, more: '', want: [], wantOwn: [], say: '', no: '', mode: 'one', view: '', tone: '' };
   return all[id];
@@ -334,7 +337,7 @@ const mixFits = (host, P, p) => Mix.lendable(CARDS, host.编号).filter((x) => M
 // 随机抽到的给规则让路：要求的那一项定下来、上锁；不能共存的那一项重抽一个别的。读者自己定的不动
 function mixMend(host, P, p, fit) {
   const Q = (id) => questions(host).find((q) => q.编号 === id);
-  for (const k of fit.set) { const q = Q(k.题); const o = q && optsOf(q, p).find((x) => Mix.optIs(x, k.选)); if (o) P.a[q.编号] = { on: [o.key], dog: false, own: '', rnd: true, lock: true }; }
+  for (const k of fit.set) { const q = Q(k.题); const o = q && optsOf(q, p).find((x) => Mix.optIs(x, k.选)); if (o) P.a[q.编号] = { on: [o.key], dog: false, own: '', rnd: true, lock: true, lent: true }; }
   for (const k of fit.avoid) {
     const q = Q(k.题); const a = q && P.a[q.编号]; if (!a?.on?.length) continue;
     const O = optsOf(q, p); const bad = (key) => Mix.optIs(O.find((o) => o.key === key), k.选);
@@ -345,7 +348,9 @@ function mixMend(host, P, p, fit) {
   }
 }
 // 给这本书挑一条能借的，记在这一单上。not：换一条的时候别又抽回这一条。挑不到回 null
+const mixFree = (P) => { for (const a of Object.values(P.a)) if (a?.lent) { a.lock = false; delete a.lent; } }; // 上一条规则替它锁住的，松开
 function mixRule(host, P, p, not = '') {
+  mixFree(P);
   const l = mixFits(host, P, p).filter((x) => x.fit.ok);
   const pool = l.filter((x) => `${x.from.编号}/${x.rule.编号}` !== not);
   const x = pickN(pool.length ? pool : l, 1)[0];
@@ -365,9 +370,10 @@ function mixOdd(host, P, p) {
 }
 // 书堆那儿答了「全部都要」：抽一本能自己开的书当背景，再借一条规则，停在穿越单上
 async function mixGo() {
+  ui.pot = ''; // 尝尝味道用的是这本书平常那一单，不是锅里那份
   if (!CARDS.length) await loadCards();
   const p = leadNow();
-  const blank = { a: {}, more: '', want: [], wantOwn: [], say: '', no: '', mode: 'one', view: '', tone: '' };
+  const blank = freshPick();
   const hosts = dreamWorlds(p).filter((h) => mixFits(h, conf().picks[h.编号] || blank, p).some((x) => x.fit.ok));
   if (!hosts.length) return void say('info', '还没有哪本书写了能借出去的规则。');
   const pool = hosts.filter((h) => h.编号 !== ui.mixLast);
@@ -382,6 +388,71 @@ async function mixGo() {
   Egg?.stop(); stack = stack.slice(0, 1); ui.tab = 'gate';
   openWorld(host, true);
   go('穿越单', (bb) => orderPage(bb, host, P, () => { delete conf().picks[host.编号]; }));
+}
+// ---- 宇宙第一混乱：书堆那儿答了「全部都要」，先问怎么玩。尝尝味道是上面那一套；熬一锅是全交给小狗抽，抽好先不给看 ----
+const POT_LIB = 70; // 熬一锅：七成抽这本书的梗，三成让小狗自由发挥
+const potOver = () => { POT = null; ui.pot = ''; };
+const sameWant = (a, b) => [...(a || [])].sort().join('\n') === [...(b || [])].sort().join('\n');
+// 锅里有没有读者自己动过、锁住的东西：有的话再熬一锅就不换书，只重抽别的
+function potHeld(pot) {
+  const host = cardOf(pot.host); const P = pot.P;
+  if (!host) return false;
+  return questions(host).some((q) => { const a = P.a[q.编号]; return filled(a) && !a.lent && (!a.rnd || a.lock); }) || !!P.borrow?.lock
+    || !sameWant(P.want, pot.drew.want) || P.tone !== pot.drew.tone || P.wantOwn.length > 0 || [P.say, P.more, P.no].some((t) => String(t || '').trim());
+}
+// 熬：背景、设定（带图鉴的照常抽）、借一条规则、梗或者自由发挥、配好的文风。全在本机，不发请求
+async function potBrew(anew = false) {
+  if (!libDone) await loadLib();
+  if (!CARDS.length) await loadCards();
+  if (!TONES.length) await loadTones();
+  const p = leadNow();
+  const held = !anew && POT && potHeld(POT);
+  let host = held ? cardOf(POT.host) : null; let P = held ? POT.P : null;
+  if (!host) {
+    const all = dreamWorlds(p);
+    const can = all.filter((h) => mixFits(h, freshPick(), p).some((x) => x.fit.ok));
+    const l = can.length ? can : all; // 一条能借的都没有：照样熬，只是不借
+    const pool = l.filter((h) => h.编号 !== POT?.host && h.编号 !== ui.mixLast);
+    host = pickN(pool.length ? pool : l, 1)[0];
+    if (!host) return false;
+    P = freshPick(); fitPick(host, P, p);
+  }
+  const keepRule = held && P.borrow?.lock && !!Mix.find(CARDS, P.borrow);
+  if (!keepRule) mixFree(P);
+  roll(host, P, p);
+  if (keepRule) mixOdd(host, P, p);
+  else { const was = P.borrow ? `${P.borrow.from}/${P.borrow.id}` : ''; delete P.borrow; mixRule(host, P, p, was); }
+  if (!held || (sameWant(P.want, POT.drew.want) && !P.wantOwn.length && !String(P.say || '').trim())) { // 梗：读者自己点过的不动
+    const no = String(P.no || ''); const l = wantsOf(host).filter((w) => !no.includes(w.名));
+    const t = !host.梗单选 && l.length && Math.random() * 100 < POT_LIB ? Dream.pickTrope(l, [...drewOf(host), ...(dnow?.data.hist.used[host.编号] || [])]) : null; // 怪谈手册那种留着不点，出发才抽
+    P.want = t ? [t.w.名] : [];
+  }
+  if (!held || P.tone === POT.drew.tone) { const fit = Tones.shown(tonesOf(host)); P.tone = fit.length ? pickN(fit, 1)[0].id : ''; }
+  POT = { host: host.编号, P, drew: { want: [...P.want], tone: P.tone } };
+  ui.mixLast = host.编号;
+  return held ? 'held' : true;
+}
+function potSay(line) { return el('div', { class: 'xg-pot' }, [el('p', { class: 'xg-potsay', text: line }), el('img', { class: dogNow(), src: `${HERE}px/${dogNow()}.png`, alt: '' })]); }
+function potMenu(b) {
+  b.append(potSay('每一本书都可以独立成篇，也可以撕下一页，偷偷夹进另一本书里。'), el('div', { class: 'xg-pot2' }, [
+    el('span', { class: 'xg-btn', role: 'button', text: '尝尝味道', onclick: () => mixGo().catch((e) => say('error', `大混池没开成：${e?.message || e}`)) }),
+    el('span', { class: 'xg-btn', role: 'button', text: '熬一锅', onclick: async () => { if (await potBrew(true)) go('熬一锅', potPage); else say('info', '架上还没有能自己开的书。'); } })]));
+}
+function potPage(b) {
+  const host = POT && cardOf(POT.host);
+  if (!host) return void b.append(potSay('这一锅已经盛走了。'), el('div', { class: 'xg-pot2' }, el('span', { class: 'xg-btn', role: 'button', text: '再熬一锅', onclick: async () => { if (await potBrew(true)) redraw(); } })));
+  const P = POT.P;
+  const gulp = () => { ui.mix = host.编号; tjUi.real = false; setOut(host, P, potOver); }; // 不看，直接照这一锅写
+  const peek = () => { openWorld(host, 'pot'); go('穿越单', (bb) => orderPage(bb, host, P, potOver)); };
+  const again = async () => { const r = await potBrew(); if (r) { say('info', r === 'held' ? '你留下的都还在，别的重新熬了。' : '小狗又熬了一锅。'); redraw(); } };
+  b.append(potSay('小狗熬好了一锅奇怪的东西……要尝尝吗？'),
+    el('div', { class: 'xg-go', role: 'button', onclick: gulp }, [dog(), '一口闷！']),
+    el('div', { class: 'xg-pot2' }, [el('span', { class: 'xg-btn line', role: 'button', text: '偷偷看一眼', onclick: peek }), el('span', { class: 'xg-btn line', role: 'button', text: '再熬一锅', onclick: again })]));
+}
+async function potOpen() {
+  if (!CARDS.length) await loadCards();
+  Egg?.stop(); stack = stack.slice(0, 1); ui.tab = 'gate';
+  go('宇宙第一混乱', potMenu);
 }
 function brief(card, P, p = leadNow(), open = true) {
   const fix = [];
@@ -508,7 +579,7 @@ function mount() {
     item('shelf', PX.shelf, '书架'),
   ])]);
   root.append(el('div', { class: 'xg-sheet' }, [head, body, dock]));
-  Egg = shelfEgg({ here: HERE, body, dock, dog: dogNow, calm, yes: () => mixGo().catch((e) => { console.warn('[万籁回响] 大混池', e); say('error', `大混池没开成：${e?.message || e}`); }), title: (t) => { const b = head.querySelector('b'); if (b && ui.tab === 'gate' && stack.length === 1) b.textContent = t; } });
+  Egg = shelfEgg({ here: HERE, body, dock, dog: dogNow, calm, yes: () => potOpen().catch((e) => { console.warn('[万籁回响] 大混池', e); say('error', `大混池没开成：${e?.message || e}`); }), title: (t) => { const b = head.querySelector('b'); if (b && ui.tab === 'gate' && stack.length === 1) b.textContent = t; } });
   window.addEventListener('resize', () => Egg.stop());
   document.addEventListener('visibilitychange', () => { if (document.hidden) Egg.flat(); });
   document.body.append(root);
@@ -584,13 +655,13 @@ function enterGate() {
   ui.tab = 'gate'; stack = stack.slice(0, 1); show('gate');
   Egg.tap(); // 进来的这一下也算一下
 }
-// 底下那一条：小狗正在写的，或者正在读的那本，在小狗和传送门这两页一直停着
+// 底下那一条：只在小狗正在写的时候出现，写完就收。读过的那本不在这儿一直停着（「接着读」在书架顶上）
 function drawDock() {
   const s = conf();
   dock.querySelectorAll('.it').forEach((x) => x.classList.toggle('on', x.dataset.k === ui.tab));
   if (!root.style.getPropertyValue('--wood')) { root.style.setProperty('--wood', `url(${Spine.wood('board')})`); root.style.setProperty('--wall', `url(${Spine.wood('wall')})`); }
   dock.classList.toggle('wood', ui.tab === 'gate'); // 陈列架那一页：底下那一条浮在架子上
-  const x = job?.x || (ui.tab === 'shelf' ? null : s.shelf.find((b) => b.id === s.recent));
+  const x = job?.x || null;
   dock.querySelector('.xg-minibox').replaceChildren(...(x ? [el('div', { class: 'xg-mini', role: 'button', onclick: () => { if (job?.x === x) x.read = { c: job.no, y: x.read?.c === job.no ? x.read.y : 0 }; openBook(x); } }, [cover({ cat: catOf(x), title: '', size: 'tiny', art: bookArt(x) }), el('p', {}, [el('b', { text: x.title }), el('small', { text: writingOn(x) ? nowSay(job) : howFar(x) })]), el('u', {}, [writingOn(x) ? '去看看' : x.n ? '接着读' : '翻开', el('i', { svg: tint(PX.arrow, '#336859') })])])] : []));
 }
 function dockLive() { const t = !root.hidden && stack.length === 1 && dock.querySelector('.xg-mini small'); if (t && job) t.textContent = nowSay(job); }
@@ -910,7 +981,7 @@ function flipPage(b) {
 
 // ---------- 细选：准则、设定、情节三页，左右滑；底下一条不动 ----------
 const foldTone = () => { ui.openT = ''; ui.toneFull = ''; };
-function openWorld(card, mixed = false) { if (!mixed) delete conf().picks[card.编号]?.borrow; ui.mix = mixed ? card.编号 : ''; tjUi.real = false; ui.openQ = ''; ui.castEdit = false; ui.addWho = false; ui.openG = ''; foldTone(); ui.addQ = ''; ui.addWant = false; delete ui.paneY[card.编号]; delete ui.pane[card.编号]; go(card.名字, (b) => worldPage(b, card), { full: true }); }
+function openWorld(card, mixed = false) { if (!mixed) delete conf().picks[card.编号]?.borrow; ui.mix = mixed ? card.编号 : ''; ui.pot = mixed === 'pot' ? card.编号 : ''; tjUi.real = false; ui.openQ = ''; ui.castEdit = false; ui.addWho = false; ui.openG = ''; foldTone(); ui.addQ = ''; ui.addWant = false; delete ui.paneY[card.编号]; delete ui.pane[card.编号]; go(card.名字, (b) => worldPage(b, card), { full: true }); }
 const chip = (text, on, tap, cls = '') => el('span', { class: `xg-chip ${cls} ${on ? 'on' : ''}`, role: 'button', onclick: tap }, text);
 // 卡的内容换过以后，选到一半的那一单里对不上的都拿掉：没了的题、没了的选项、没了的梗。读者自己写的字留着
 function fitPick(card, P, p) {
@@ -948,7 +1019,7 @@ function worldPage(b, card) {
   const foot = el('div', { class: 'xg-foot' });
   const nSet = () => questions(card).filter((q) => filled(P.a[q.编号])).length + (moreText(card, P, p) ? 1 : 0);
   const nWant = () => P.want.length + P.wantOwn.length + (P.say.trim() ? 1 : 0) + (toneOf(P.tone) ? 1 : 0);
-  const order = () => go('穿越单', (bb) => orderPage(bb, card, P, () => { delete conf().picks[card.编号]; }));
+  const order = () => go('穿越单', (bb) => orderPage(bb, card, P, ui.pot === card.编号 ? potOver : () => { delete conf().picks[card.编号]; }));
   const sync = () => { // 数一数各选了几样，底下那条跟着变
     const n = nSet() + nWant();
     cap.children[1].lastChild.textContent = nSet() || '';
@@ -1365,7 +1436,8 @@ function orderPage(b, card, P, after) {
   if (lent) b.append(el('p', { class: 'xg-tip', text: `借来的规则：《${short(lent.from)}》${lent.rule.名}` })); // 那一段排在很下面，顶上先说一声借的是哪条
   if (lent || ui.mix === card.编号) b.append(el('div', { class: 'xg-acts left' }, [
     el('u', { text: lent ? '换一条规则' : '借一条规则', role: 'button', onclick: () => { if (mixRule(card, P, p, lent ? `${P.borrow.from}/${P.borrow.id}` : '')) { ui.mix = card.编号; keep(); redraw(); } else say('info', '照现在的设定，没有能借的规则。'); } }),
-    lent ? el('u', { text: '不借了', role: 'button', onclick: () => { delete P.borrow; ui.mix = card.编号; keep(); redraw(); } }) : null]));
+    lent ? el('u', { text: '不借了', role: 'button', onclick: () => { delete P.borrow; mixFree(P); ui.mix = card.编号; keep(); redraw(); } }) : null,
+    lent && ui.pot === card.编号 ? el('u', { class: 'xg-potlock', text: P.borrow.lock ? '已锁住' : '锁住这条', role: 'button', ariaPressed: String(!!P.borrow.lock), onclick: () => { P.borrow.lock = !P.borrow.lock; redraw(); } }) : null]));
   if (mixOff) b.append(el('p', { class: 'xg-tip warn', text: mixOff }));
   if (odd) b.append(el('p', { class: 'xg-tip warn', text: `两边都选了「${odd}」。小狗照你选的写。` }));
   if (lost.length) b.append(el('p', { class: 'xg-tip warn', text: `「${card.名字}」引用的图鉴有对不上的：${lost.map((x) => `${x.在哪儿}缺${x.缺什么}`).join('；')}。缺的那部分这一趟不会带上。去图鉴里补导，或者在题目里重选。` }));
@@ -1568,7 +1640,7 @@ async function setOut(card, P, after, go1 = true) {
     const tag = chatTag(true);
     hideRoll(card, P, lead);
     const lent = Mix.find(CARDS, P.borrow);
-    const egg = lent ? null : eggDraw(card, P, tag, P.egg || ''); // 大混池里的书先不触发彩蛋
+    const egg = lent || ui.mix === card.编号 ? null : eggDraw(card, P, tag, P.egg || ''); // 大混池里的书先不触发彩蛋
     if (P.egg && !egg) say('info', '设定对不上那枚蛋了，这一本照普通的写。');
     if (egg && tag) busyIn(tag).add(egg.编号);
     if (lucky(card, P)) (P.hid ||= {}).梗 = egg ? '' : luckyWant(card, P); // 遇上彩蛋就写彩蛋

@@ -876,6 +876,15 @@ html[data-xfs] #chat .xg-dwait { margin-right: 0; }
 .xg-dwait-why > p { margin: 0 0 9px; opacity: .8; }
 #chat .xg-dwait .xg-dream-btn { display: inline-flex; padding: 0 14px 4px; color: #47312d; cursor: pointer; text-shadow: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 #chat .xg-dwait .xg-dream-btn:active { padding: 4px 14px 0; }
+/* 宇宙第一混乱：小狗和它那句话，底下两三颗按钮 */
+#xg-root .xg-pot { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: clamp(18px, 9vh, 84px) 0 22px; }
+#xg-root .xg-pot img { width: 46%; max-width: 210px; height: auto; }
+#xg-root .xg-pot img.west { image-rendering: pixelated; }
+#xg-root .xg-potsay { position: relative; margin: 0; padding: 12px 16px; max-width: 88%; border: 2px solid var(--line); background: var(--card, #fffdf6); box-shadow: 0 3px 0 var(--line); font-size: 15px; line-height: 1.7; text-align: center; }
+#xg-root .xg-potsay::after { content: ''; position: absolute; left: 50%; bottom: -9px; width: 10px; height: 10px; margin-left: -6px; background: inherit; border: solid var(--line); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#xg-root .xg-pot2 { display: flex; gap: 12px; margin: 14px 0 0; }
+#xg-root .xg-pot2 .xg-btn { flex: 1; justify-content: center; text-align: center; }
+#xg-root .xg-potlock[aria-pressed="true"] { text-decoration: none; opacity: .7; }
 /* 美卡的夜班：这一段是 build_dream.py 写的，别手改 */
 .xg-dream[data-st=draw] .xg-dream-dog { background-image: url("px/dream-draw.webp"); background-size: 336px 192px; animation: xg-dream-draw 2380ms step-end infinite; }
 @keyframes xg-dream-draw { 0% { background-position: 0 0; } 3.361% { background-position: -48px 0; } 6.723% { background-position: -96px 0; } 10.084% { background-position: -144px 0; } 13.445% { background-position: -192px 0; } 16.807% { background-position: -240px 0; } 20.168% { background-position: -288px 0; } 23.529% { background-position: 0 -48px; } 26.891% { background-position: -48px -48px; } 30.252% { background-position: -96px -48px; } 33.613% { background-position: -144px -48px; } 36.975% { background-position: -192px -48px; } 40.336% { background-position: -240px -48px; } 43.697% { background-position: -288px -48px; } 47.059% { background-position: 0 -96px; } 50.42% { background-position: -48px -96px; } 53.782% { background-position: -96px -96px; } 57.983% { background-position: -144px -96px; } 62.185% { background-position: -192px -96px; } 66.387% { background-position: -240px -96px; } 70.588% { background-position: -288px -96px; } 74.79% { background-position: 0 -144px; } 78.992% { background-position: -48px -144px; } 83.193% { background-position: -96px -144px; } 86.555% { background-position: -144px -144px; } 89.916% { background-position: -192px -144px; } 93.277% { background-position: -240px -144px; } 96.639% { background-position: -288px -144px; } 100% { background-position: 0 0; } }
