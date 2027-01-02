@@ -772,6 +772,12 @@ i.xg-tjico.none { display: grid; place-items: center; } i.xg-tjico.none svg { wi
 .xg-tjren { margin: 8px 0; }
 .xg-chip.tj { display: inline-flex; align-items: center; gap: 5px; } .xg-tjmini { width: 18px; height: 18px; object-fit: contain; flex: none; }
 .xg-tjsub { flex: 0 0 100%; margin: 6px 2px -2px; font-size: 12px; opacity: .55; }
+.xg-cats.wrap { flex-wrap: wrap; overflow: visible; gap: 0 16px; margin: 8px 0 10px; padding: 0; }
+.xg-cats.wrap > span { font-size: 14px; padding: 4px 0 5px; }
+.xg-tjgrid.pick { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); padding: 2px 0 12px; gap: 12px 10px; }
+.xg-tjgrid.pick .xg-tjcell small, .xg-tjcell.wrap small { white-space: pre-line; overflow: visible; text-overflow: clip; font-size: 12px; line-height: 1.4; }
+.xg-tjico.sm { width: 44px; flex: none; align-self: center; }
+.xg-tjnote.rich > div { align-items: center; } .xg-tjnote .xg-chips { margin: 8px 0 0; }
 .xg-tjnote { margin: 10px 0 0; padding: 9px 11px 10px; border: 1px dashed var(--line); border-radius: 10px; }
 .xg-tjnote > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px; } .xg-tjnote b { font-size: 14.5px; } .xg-tjnote small { font-size: 12px; opacity: .6; } .xg-tjnote u { margin-left: auto; font-size: 12.5px; cursor: pointer; text-underline-offset: 3px; opacity: .8; } .xg-tjnote p { margin: 6px 0 0; font-size: 13px; opacity: .8; } .xg-tjnote .xg-ta { margin: 8px 0 0; border-radius: 11px; font-size: 15px; }
 .xg-tip.warn { color: #b4473d; opacity: 1; }

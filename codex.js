@@ -236,6 +236,12 @@ export function tell(blocks, who, secret) {
   }).join('\n\n');
 }
 
+// 一条里写着「甲为……，乙为……。」的（一对身份）：回两个人各自的身份名 [甲, 乙]；没这么写的回 null
+export function roles(e) {
+  for (const x of e?.小节 || []) { const m = /^甲为([^，。]{1,24})，乙为([^，。]{1,24})。/.exec(S(x.文)); if (m) return [m[1], m[2]]; }
+  return null;
+}
+
 // ---------- 独占：多选题里「选了我就不能选别的」 ----------
 // on 现在选着的，opts 这道题全部的选项 [{ key, 独占 }]。just：刚点上的那一个（没有就是恢复旧选择、随机之后收拾）
 export function solo(on, opts, just = '') {

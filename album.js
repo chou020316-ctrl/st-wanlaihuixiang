@@ -6,6 +6,7 @@
 //   「不是」的意思是：那一方在同一类图鉴里选了别的。没选、自己填的、交给小狗定的都算不知道，不知道就跳过。
 //   条件里还能写 设定: [{ 题: 题目编号, 选: [选项的字], 不选: [...] }]：不分谁的题，勾了「选」里的任意一个、没勾「不选」里的。
 //   只看条件里写到的；别的题勾了什么都不碍事
+//   图：这枚蛋自己的画（egg/ 底下），遇见以后才换上。避自填：这枚蛋会替读者补一条没指定的设定，读者自己写过字就不出
 // 试排：先占着格子看排版的，只有谜面，不算进收藏
 export const FORMAT = '小狗彩蛋 1';
 const S = (v) => String(v ?? '').trim();
@@ -13,7 +14,7 @@ const L = (v) => (Array.isArray(v) ? v : v ? [v] : []).map(S).filter(Boolean);
 const side = (c) => (c && typeof c === 'object' ? { 是: L(c.是), 都是: L(c.都是), 不是: L(c.不是) } : { 是: [], 都是: [], 不是: [] });
 const asks = (l) => (Array.isArray(l) ? l : []).map((c) => ({ 题: S(c?.题), 选: L(c?.选), 不选: L(c?.不选) })).filter((c) => c.题 && (c.选.length || c.不选.length));
 export function read(j) {
-  const eggs = (Array.isArray(j?.蛋) ? j.蛋 : []).map((e) => ({ 编号: S(e?.编号), 卡: S(e?.卡), 谜面: L(e?.谜面), 名: S(e?.名), 条件: { 一方: side(e?.条件?.一方), 另一方: side(e?.条件?.另一方), 设定: asks(e?.条件?.设定) }, 给小狗: S(e?.给小狗), 提示: S(e?.提示) })).filter((e) => e.编号 && e.卡 && e.名);
+  const eggs = (Array.isArray(j?.蛋) ? j.蛋 : []).map((e) => ({ 编号: S(e?.编号), 卡: S(e?.卡), 谜面: L(e?.谜面), 名: S(e?.名), 条件: { 一方: side(e?.条件?.一方), 另一方: side(e?.条件?.另一方), 设定: asks(e?.条件?.设定) }, 给小狗: S(e?.给小狗), 提示: S(e?.提示), 图: /^egg\/[a-z0-9-]+\.png$/.test(S(e?.图)) ? S(e.图) : '', 避自填: e?.避自填 === true })).filter((e) => e.编号 && e.卡 && e.名);
   const demo = (Array.isArray(j?.试排) ? j.试排 : []).map((e) => ({ 试排: true, 卡: S(e?.卡), 谜面: L(e?.谜面) })).filter((e) => e.卡 && e.谜面.length);
   return { 蛋: eggs.filter((e, i) => eggs.findIndex((x) => x.编号 === e.编号) === i), 试排: demo };
 }
