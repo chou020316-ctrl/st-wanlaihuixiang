@@ -16,6 +16,7 @@ import * as Floor from './floor.js';
 import * as Album from './album.js';
 import * as Tones from './tones.js';
 import * as Mix from './mix.js';
+import * as Link from './link.js';
 
 const NAME = 'wanlai';
 const HERE = new URL('.', import.meta.url).href;
@@ -288,6 +289,40 @@ function codexOf(card, P, p) {
   // 末尾那一句跟着资料一起发：世界里有这回事，不等于出场的人已经沾上了（固定带入血契当法律，不代表两个人签过）
   return { blocks, world: (open) => tell(world, open, '（这几条是这个世界里有的。出场的人有没有沾上，以选定的设定为准；那里没提，就是没沾上。）'), picked: (open) => tell(picked, open, '（每一条开头写着它说的是谁，只对那个人算数。）') };
 }
+// ---- 选项联动（link.js）：卡里写了条件的题、选项、分组，照前面几道题现在的答案算出不出现 ----
+const optTags = (o) => [o.编号, o.字, o.codex].filter(Boolean);
+// over：假设某道题选的是这几个选项（随机的时候往前看一步用）
+const lookOf = (card, P, p, over = null) => (id) => {
+  if (over && id in over) return over[id] === 'free' ? { st: 'free', tags: [] } : over[id]?.length ? { st: 'on', tags: over[id].flatMap(optTags) } : { st: 'none', tags: [] };
+  const q = questions(card).find((x) => x.编号 === id); const a = P.a?.[id];
+  if (!q || !filled(a)) return { st: 'none', tags: [] };
+  if (a.dog || !a.on?.length) return { st: 'free', tags: [] };
+  return { st: 'on', tags: optsOf(q, p).filter((o) => a.on.includes(o.key)).flatMap(optTags) };
+};
+const qSt = (card, q, look) => Link.test(q.条件, look);
+const oSt = (q, o, look) => Link.test(Link.optCond(q, o), look);
+// 这道题现在摆不摆出来：条件成立的；条件不成立、可读者锁着一样在里头的，也摆着（好让人开锁）
+const qOn = (card, P, p, q, look = lookOf(card, P, p)) => Link.showQ(qSt(card, q, look)) || !!(P.a?.[q.编号]?.lock && filled(P.a[q.编号]));
+// 这道题现在能选的选项
+const optsLive = (card, P, p, q, look = lookOf(card, P, p)) => optsOf(q, p).filter((o) => Link.showO(oSt(q, o, look)));
+// 前头的题变了以后收拾一遍：出不来的题、出不来的选项，读者没锁的拿掉，锁着的留着记下来。回 { gone: [题], stuck: [题] }
+function relink(card, P, p) {
+  const qs = questions(card); const out = { gone: [], stuck: [] };
+  if (!Link.uses(qs)) return out;
+  for (const q of Link.order(qs)) {
+    const a = P.a?.[q.编号];
+    if (!filled(a)) continue;
+    const look = lookOf(card, P, p);
+    if (!Link.showQ(qSt(card, q, look))) { if (a.lock) out.stuck.push(q); else { delete P.a[q.编号]; out.gone.push(q); } continue; }
+    const O = optsOf(q, p); const off = (a.on || []).filter((k) => { const o = O.find((x) => x.key === k); return o && !Link.showO(oSt(q, o, look)); });
+    if (!off.length) continue;
+    if (a.lock) { out.stuck.push(q); continue; }
+    a.on = a.on.filter((k) => !off.includes(k)); out.gone.push(q);
+    if (!filled(a)) delete P.a[q.编号];
+  }
+  return out;
+}
+const qName = (q, p) => named(q.问, p).replace(/[？?]\s*$/, '');
 const questions = (card) => [...card.问题, ...(conf().mine[card.编号] || []).map((q) => ({ ...q, 我加的: true, 要紧: false }))];
 
 // 想看的梗：可以分组 [{ 组, 副标题, 梗: [{ 名, 字, 给小狗? }] }]，也可以平铺 [{ 名, 字 }]
@@ -308,7 +343,7 @@ function hideRoll(card, P, p = leadNow()) {
   for (const q of questions(card)) {
     const a = P.a[q.编号]; if (!filled(a) || a.dog) continue;
     const O = optsOf(q, p); if (!O.some((o) => o.暗抽 && a.on.includes(o.key))) continue;
-    const pool = O.filter((o) => !o.暗抽 && !o.独占); if (pool.length) (P.hid ||= {})[q.编号] = pickN(pool, 1)[0].key;
+    const look = lookOf(card, P, p); const pool = O.filter((o) => !o.暗抽 && !o.独占 && Link.showO(oSt(q, o, look))); if (pool.length) (P.hid ||= {})[q.编号] = pickN(pool, 1)[0].key;
   }
 }
 // 一次只点一则的卡（怪谈手册）：一则都没点，也没自己写，出发那一下悄悄抽一则，记在 P.hid.梗。抽过、点过、梦过的先绕开，全轮过一遍再从头来
@@ -458,12 +493,13 @@ function brief(card, P, p = leadNow(), open = true) {
   const tj = codexOf(card, P, p);
   const free = [];
   const drawn = []; // 随机抽来、也没上锁的：跟点的情节打架时让一让
+  const look = lookOf(card, P, p);
   for (const q of questions(card)) {
     const a = P.a[q.编号];
-    if (!filled(a)) continue;
+    if (!filled(a) || !qOn(card, P, p, q, look)) continue; // 条件不成立的题不带
     const ask2 = named(q.问, p).replace(/[？?]\s*$/, '');
     const opts = optsOf(q, p);
-    if (a.dog) { free.push(`${ask2}${opts.length ? `（可以从这些里挑，也可以另想：${opts.map((o) => o.show).join('、')}）` : ''}`); continue; }
+    if (a.dog) { const can = opts.filter((o) => Link.showO(oSt(q, o, look))); free.push(`${ask2}${can.length ? `（可以从这些里挑，也可以另想：${can.map((o) => o.show).join('、')}）` : ''}`); continue; }
     if (a.rnd && !a.lock) drawn.push(`「${ask2}」`);
     const who = (o) => { const r = roleOf(a, o); return r ? (open ? `这一本里${p.user || '你'}是${r.k}（${r.mine}），${p.char || '他'}是${r.k === '甲' ? '乙' : '甲'}（${r.theirs}）。` : `（${p.user || '你'}是${r.mine}）`) : ''; }; // 读者点过「我是哪一个」的才写；没点过的，卡里的准则管着
     const picked = opts.filter((o) => a.on.includes(o.key)).map((o) => (open ? (o.暗抽 ? opts.find((x) => !x.暗抽 && x.key === P.hid?.[q.编号])?.say || o.show : o.say) : o.show) + who(o));
@@ -493,16 +529,36 @@ function brief(card, P, p = leadNow(), open = true) {
 // 单选抽一个；多选抽两到四个，照选项原来的先后摆
 const pickN = (l, n) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
 function roll(card, P, p = leadNow()) {
-  const qs = questions(card).filter((q) => optsOf(q, p).length);
+  const qs = Link.order(questions(card).filter((q) => optsOf(q, p).length)); // 联动：被别的题看着的先抽（年月定了才知道哪些身份能选）
+  const linked = Link.uses(questions(card));
   const last = {};
   for (const q of qs) { const a = P.a[q.编号]; if (a?.rnd && !a.lock) { last[q.编号] = [...a.on].sort().join(); P.a[q.编号] = { on: [], dog: false, own: '' }; } }
   const go2 = qs.filter((q) => !filled(P.a[q.编号]));
   const mix = card.随机搭配;
   const tags = (o) => [o.字, o.编号, o.codex].filter(Boolean); // 卡里点名的时候，写选项的字、选项的编号、图鉴条目的编号都认
-  const drawable = (q) => optsOf(q, p).filter((o) => !(mix?.不抽?.[q.编号] || []).some((n) => tags(o).includes(n))); // 手选看得见，只是随机不抽它
+  const drawable = (q, look = lookOf(card, P, p)) => optsOf(q, p).filter((o) => !(mix?.不抽?.[q.编号] || []).some((n) => tags(o).includes(n)) && Link.showO(oSt(q, o, look))); // 不抽的手选看得见，只是随机不抽；条件不成立的选项不进候选
+  const none = []; // 要紧的题、这一回一个合适的选项都没有：空着，回头说一声
   for (const q of go2) {
-    const O = drawable(q);
-    if (!O.length) continue;
+    const look = lookOf(card, P, p);
+    const st = linked ? qSt(card, q, look) : true;
+    if (st === false || st === 'wait') continue; // 这道题这一回不出现
+    const toDog = () => Object.assign(ansOf(P, q), { on: [], dog: true, own: '', rnd: true, lock: false }); // 前面那道题交给小狗定、或者只自己写了字：照编号认不出来，这道也一并交给小狗，让它照着前面的设定来配
+    if (st === 'free') { toDog(); continue; }
+    let O = drawable(q, look);
+    if (linked && O.some((o) => oSt(q, o, look) === 'free')) { toDog(); continue; }
+    if (linked && O.length) {
+      // 往后看一步：后头读者定死的（锁着的、自己选的）得还成立；后头要紧又要抽的题，得还有得选。做不到就不强求
+      const after = Link.watchers(qs, q.编号);
+      const keepsUp = (o) => { const lk = lookOf(card, P, p, { [q.编号]: [o] }); return after.every((d) => {
+        const a = P.a[d.编号]; const D = optsOf(d, p);
+        if (filled(a) && !go2.includes(d)) return a.dog || !a.on?.length || (Link.showQ(qSt(card, d, lk)) && a.on.every((k) => { const x = D.find((y) => y.key === k); return !x || Link.showO(oSt(d, x, lk)); }));
+        if (d.要紧 && go2.includes(d)) return qSt(card, d, lk) !== true || D.some((x) => Link.showO(oSt(d, x, lk)));
+        return true;
+      }); };
+      const good = after.length ? O.filter(keepsUp) : O;
+      if (good.length) O = good;
+    }
+    if (!O.length) { if (q.要紧) none.push(q); continue; }
     const all = O.map((o) => o.key);
     const lone = new Set(O.filter((o) => o.独占).map((o) => o.key)); // 「选了我就不能选别的」：先抽一个，抽到它就只它一个，没抽到就在别的里头凑
     let on = [];
@@ -514,6 +570,7 @@ function roll(card, P, p = leadNow()) {
     }
     Object.assign(ansOf(P, q), { on: all.filter((k) => on.includes(k)), dog: false, own: '', rnd: true, lock: false });
   }
+  roll.none = none;
   // 卡里说了哪两样不能凑一起（第一题选了甲，第二题就不能是乙）：自己选的、上了锁的不动，只把这一回抽出来的那一样重抽
   // 「随机搭配」里还能带 还有: [{ 题目, 排除 }]：另外几对题的（年月跟身份、身份跟情味各算一对）。重抽的时候，新抽的那一样跟哪一对都不打架才算数
   const said = (q) => { const O = optsOf(q, p); return (P.a[q.编号]?.on || []).map((k) => O.find((o) => o.key === k)).filter(Boolean); };
@@ -529,7 +586,8 @@ function roll(card, P, p = leadNow()) {
     const l = drawable(q).filter((o) => !o.独占 && !bad(rule, q, o) && !rules.some((x) => x !== rule && (x.qa === q || x.qb === q) && !fresh(x.qa === q ? x.qb : x.qa) && bad(x, q, o)));
     if (l.length) P.a[q.编号].on = [pickN(l, 1)[0].key];
   }
-  return go2.map((q) => q.编号);
+  roll.fix = linked ? relink(card, P, p) : { gone: [], stuck: [] }; // 抽完收拾一遍：跟新抽的对不上、读者又没锁的，拿掉
+  return go2.filter((q) => filled(P.a[q.编号])).map((q) => q.编号);
 }
 
 // ---------- 布面书 ----------
@@ -1145,16 +1203,22 @@ function castOpen(p) {
 }
 // 设定那一页：小狗随机，底下一道题两行——问什么、选了什么。点一下才摊开选项，一次只摊开一道
 function setPane(b, card, P, p, again, sync) {
-  const all = questions(card);
+  // 联动：前头的题一变，后头出不来的题、出不来的选项先收拾掉（读者锁着的不动，标出来）；条件不成立的题不摆
+  const fix = relink(card, P, p);
+  if (fix.gone.length) { keep(); say('info', `${fix.gone.map((q) => `「${qName(q, p)}」`).join('')}里选的跟前面对不上了，已经拿掉。`); }
+  const stuck = new Set(fix.stuck.map((q) => q.编号));
+  const look = lookOf(card, P, p);
+  const all = questions(card).filter((q) => qOn(card, P, p, q, look));
   const qs = [...all.filter((q) => q.要紧), ...all.filter((q) => !q.要紧)];
   const rolled = qs.filter((q) => P.a[q.编号]?.rnd);
   const go2 = pair();
   const doRoll = () => {
     const got = roll(card, P, p);
-    if (!got.length) return void say('info', '没有能抽的题了：自己选的和锁上的，小狗不碰。想再抽，开几把锁，或者点掉几样。');
+    if (roll.none.length) say('info', `${roll.none.map((q) => `「${qName(q, p)}」`).join('')}这一回没有合适的选项，先空着。`);
+    if (!got.length) return void (roll.none.length ? again() : say('info', '没有能抽的题了：自己选的和锁上的，小狗不碰。想再抽，开几把锁，或者点掉几样。'));
     ui.openQ = '';
     again();
-    tumble(b, got, (id) => optsOf(qs.find((q) => q.编号 === id), p).map((o) => o.show));
+    tumble(b, got, (id) => { const q = questions(card).find((x) => x.编号 === id); return q ? optsLive(card, P, p, q).map((o) => o.show) : []; });
   };
   const rollRow = el('div', { class: 'xg-roll' }, [el('span', { class: 'xg-btn line', role: 'button', onclick: doRoll }, [dog(), rolled.length ? '再抽一次' : '小狗随机']), el('small', { text: rolled.length ? `抽了 ${rolled.length} 样，喜欢的点小锁留下` : '空着的题都替你抽，不花次数' }), rolled.length ? el('u', { text: '清掉', role: 'button', onclick: () => { rolled.forEach((q) => delete P.a[q.编号]); again(); } }) : null]);
   const { flip, row } = folder(b, 'openQ', (id, on) => face(id, on));
@@ -1172,12 +1236,14 @@ function setPane(b, card, P, p, again, sync) {
     const id = q.编号;
     const multi = !!q.多选;
     const mine = () => { a.rnd = false; a.lock = false; }; // 自己动过手，就算自己选的，小狗不再碰
-    const all = optsOf(q, p);
+    const every = optsOf(q, p);
+    const all = every.filter((o) => Link.showO(oSt(q, o, look)) || a.on.includes(o.key)); // 条件不成立的选项不摆；读者锁着的那一样还摆着
+    const loose = qSt(card, q, look) === 'free' || every.some((o) => oSt(q, o, look) === 'free'); // 前面有一道题交给小狗定了、或者只自己写了字：没法替读者筛
     const kin = (o) => (o.split ? all.filter((x) => x.split && x.字 === o.字).map((x) => x.key) : []); // 同一条拆出来的几个人，单选题里也能一起选
     const tapOpt = (o) => { mine(); a.dog = false; const off = a.on.includes(o.key); a.on = Codex.solo(off ? a.on.filter((x) => x !== o.key) : [...(multi ? a.on : a.on.filter((x) => kin(o).includes(x))), o.key], all, off ? '' : o.key); again(); if (!multi && !off && !o.split && !o.codex && !o.简介 && !rolesIn(o.给小狗)) settled(id); }; // 选了图鉴里的、带简介或者要定「我是哪一个」的，先不合上：底下还有一张小卡
     const tapDog = () => { mine(); a.dog = !a.dog; if (a.dog) { a.on = []; a.own = ''; a.open = false; } again(); if (a.dog) settled(id); };
     const ownBox = () => area(a.own, all.length ? '自己写：可以补一句，也可以整个换掉' : '自己写……', (v) => { mine(); a.own = v; if (v.trim() && a.dog) { a.dog = false; again(); } else { keep(); sync(); } });
-    const tip = [multi ? '可以选好几样' : '', q.小字 && q.小字 !== '可以选好几样' && !/^填空/.test(q.小字) ? named(q.小字, p) : '', q.我加的 ? '你自己加的题' : ''].filter(Boolean).join('，');
+    const tip = [multi ? '可以选好几样' : '', q.小字 && q.小字 !== '可以选好几样' && !/^填空/.test(q.小字) ? named(q.小字, p) : '', q.我加的 ? '你自己加的题' : '', loose ? '前面有一道题没定死，这里没替你筛' : ''].filter(Boolean).join('，');
     const del = q.我加的 ? el('u', { text: '删掉', role: 'button', onclick: async () => { if (await ask(`删掉「${q.问}」这道题？`, ['只删你自己加的这一道，卡里原来的题不动。'])) { conf().mine[card.编号] = (conf().mine[card.编号] || []).filter((x) => x.编号 !== id); delete P.a[id]; ui.openQ = ''; again(); } } }) : null;
     const line = tip || del ? el('div', { class: 'xg-qt' }, [el('small', { text: tip }), del]) : null;
     const dogChip = chip([dog(), '小狗决定'], a.dog, tapDog, 'dash');
@@ -1192,10 +1258,10 @@ function setPane(b, card, P, p, again, sync) {
     // 选项多、又分了组的（卡里自己的选项写了「组」，图鉴来的分了子类）：一组一个页签，一次只摊开一卷。这一卷带图就一格一张图，不带图还是小牌子
     const groupOf = (o) => (o.codex ? o.sub || '' : o.组 || '');
     const groups = [...new Set(all.map(groupOf))];
-    const grid = all.length > TJ_GRID && groups.length > 1;
+    const grid = every.length > TJ_GRID && new Set(every.map(groupOf)).size > 1; // 照这道题全部的选项算，筛剩几个都不换摆法
     let tabs = null; let shelf = null;
     if (grid) {
-      if (tj.length === all.length) { const order = Codex.catsOf(LIB).flatMap((c) => c.子类.map((x) => x.名)); const at0 = (n) => (order.indexOf(n) < 0 ? 1e9 : order.indexOf(n)); groups.sort((x, y) => at0(x) - at0(y)); } // 图鉴来的：页签照图鉴里写明的子类先后排；卡里自己的照卡里写的先后
+      { const order = tj.length === all.length ? Codex.catsOf(LIB).flatMap((c) => c.子类.map((x) => x.名)) : (q.分组 || []).map((g) => String(g?.名 || '')); const at0 = (n) => (order.indexOf(n) < 0 ? 1e9 : order.indexOf(n)); if (order.length) groups.sort((x, y) => at0(x) - at0(y)); } // 图鉴来的：页签照图鉴里写明的子类先后排；卡里自己的：写了「分组」照它排，没写照选项的先后
       const cutN = subCut(groups);
       const sel = all.find((o) => a.on.includes(o.key));
       const at = (ui.tjAt ||= {})[id] || {};
@@ -1276,6 +1342,7 @@ function setPane(b, card, P, p, again, sync) {
     const a = ansOf(P, q);
     const lock = a.rnd ? el('i', { class: `xg-lock ${a.lock ? 'on' : ''}`, svg: a.lock ? LOCK : UNLOCK, role: 'button', ariaLabel: a.lock ? '锁上了，再抽也不变' : '锁住这一样', onclick: () => { a.lock = !a.lock; again(); } }) : null;
     b.append(row(q.编号, named(q.问, p), lock, !optsOf(q, p).length ? '填空' : q.多选 ? '多选' : '单选'));
+    if (stuck.has(q.编号)) b.append(el('p', { class: 'xg-tip warn xg-stuck', text: '锁着的这一样跟前面对不上了。开锁，或者改前面那道题。' }));
   }
   if (card.图鉴追加 !== false && LIB.条目.length) b.append(row('#', '从图鉴里再加一条？'));
   b.append(row('+', named(M.标题, p)));
@@ -1466,6 +1533,8 @@ async function copy(text) {
 }
 function orderPage(b, card, P, after) {
   const p = leadNow();
+  const fix = relink(card, P, p); // 联动：跟前面对不上的先收拾掉；读者锁着的不动，底下说一声
+  if (fix.gone.length) keep();
   const tone = toneOf(P.tone);
   const said = toneSay(tone, p);
   const tail = tone ? [[`文风：${Tones.toneName(tone)}`, said.text + (said.chat ? `\n${Dog.fill(Dog.TONE_CHAT, p)}` : '')]] : [];
@@ -1489,6 +1558,7 @@ function orderPage(b, card, P, after) {
     lent && ui.pot === card.编号 ? el('u', { class: 'xg-potlock', text: P.borrow.lock ? '已锁住' : '锁住这条', role: 'button', ariaPressed: String(!!P.borrow.lock), onclick: () => { P.borrow.lock = !P.borrow.lock; redraw(); } }) : null]));
   if (mixOff) b.append(el('p', { class: 'xg-tip warn', text: mixOff }));
   if (odd) b.append(el('p', { class: 'xg-tip warn', text: `两边都选了「${odd}」。小狗照你选的写。` }));
+  if (fix.stuck.length) b.append(el('p', { class: 'xg-tip warn', text: `${fix.stuck.map((q) => `「${qName(q, p)}」`).join('')}锁着的那一样跟前面对不上。小狗照你锁的写。` }));
   if (lost.length) b.append(el('p', { class: 'xg-tip warn', text: named(`「${card.名字}」引用的图鉴有对不上的：${lost.map((x) => `${x.在哪儿}缺${x.缺什么}`).join('；')}。缺的那部分这一趟不会带上。去图鉴里补导，或者在题目里重选。`, p) }));
   parts.forEach(([t, text]) => b.append(part(t, text)));
   if (hidden) b.append(el('p', { class: 'xg-link' }, el('u', { class: 'xg-tjreal', text: tjUi.real ? '收起隐藏设定' : '查看实际发送内容（含隐藏设定）', role: 'button', onclick: () => { tjUi.real = !tjUi.real; redraw(); } })));
@@ -1687,6 +1757,7 @@ async function setOut(card, P, after, go1 = true) {
   try {
     const title = (P.say.trim() || P.wantOwn[0] || wantsOf(card).find((w) => P.want.includes(w.名))?.名 || short(card)).replace(/\s+/g, ' ').slice(0, 14);
     const tag = chatTag(true);
+    relink(card, P, lead); // 联动：出发前再收拾一遍
     hideRoll(card, P, lead);
     const lent = Mix.find(CARDS, P.borrow);
     const egg = lent || ui.mix === card.编号 ? null : eggDraw(card, P, tag, P.egg || ''); // 大混池里的书先不触发彩蛋
