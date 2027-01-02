@@ -2649,13 +2649,13 @@ function penBody(key, x, draw) {
   const act = (t, tap) => el('u', { text: t, role: 'button', onclick: () => { tap(); draw(); } });
   if (ui.itemEdit !== key) return [...(x.lead || []), el('p', { class: `xg-full ${x.text.trim() ? '' : 'none'}`, text: x.text.trim() || '还空着' }), el('div', { class: 'xg-acts' }, [...(x.more || []), act('改一改', () => { ui.itemEdit = key; })])];
   return [x.rename ? el('input', { class: 'xg-find', type: 'text', value: x.name, placeholder: '这一条叫什么', oninput: (e) => x.rename(e.target.value) }) : null, area(x.text, x.hint || '这一条写什么', x.put, 'rule'),
-    el('div', { class: 'xg-acts' }, [x.drop ? el('u', { text: x.dropAs?.[0] || '删掉这条', role: 'button', onclick: async () => { if (await ask(...(x.dropAs ? x.dropAs.slice(1) : [`删掉「${x.name}」这一条？`, ['只删这份预设里的，找不回来。']]))) { x.drop(); ui.item = ''; ui.itemEdit = ''; draw(); } } }) : null, act('好了', () => { ui.itemEdit = ''; })])];
+    el('div', { class: 'xg-acts' }, [...(x.moreEdit || []), x.drop ? el('u', { text: x.dropAs?.[0] || '删掉这条', role: 'button', onclick: async () => { if (await ask(...(x.dropAs ? x.dropAs.slice(1) : [`删掉「${x.name}」这一条？`, ['只删这份预设里的，找不回来。']]))) { x.drop(); ui.item = ''; ui.itemEdit = ''; draw(); } } }) : null, act('好了', () => { ui.itemEdit = ''; })])];
 }
 const taskRow = (k) => (k === '交稿' ? '交稿前提醒' : `按了「${k}」时`);
 function prePage(b, id) {
   const box = el('div', {}, el('p', { class: 'xg-tip', text: '在翻……' }));
   b.append(box);
-  ui.item = ''; ui.itemEdit = ''; ui.addHole = false;
+  ui.item = ''; ui.itemEdit = ''; ui.addHole = false; ui.sort = false; ui.hold = -1;
   preBody(id).then((p) => {
     if (!box.isConnected) return;
     const draw = () => {
@@ -2669,7 +2669,10 @@ function prePage(b, id) {
         : [capsule([['', '自动'], ['head', '开头念'], ['tail', '最后念']], x.at || '', (k) => { if (k) x.at = k; else delete x.at; savePre(id); draw(); }),
           el('p', { class: 'xg-tip near', text: { think: '讲的是动笔前怎么想，放在最后念，挨着动笔的地方。', tail: '放在最后念，挨着动笔的地方，它记得最牢。', head: laid && i > from ? (x.at ? '提到最前面，在所有资料前头念。' : '照它在预设里的位置念：前后挨着哪块资料，就跟哪块资料一起。') : laid ? '排在头一个占位前面，念在开头，在所有资料前头。' : x.at ? '跟别的条目一起，念在开头。' : '跟别的条目一起，念在开头。想让它特别听这一条，就放最后。' }[where.get(x) || 'head'] })]);
       const only = (x) => (x.only === 'own' ? '只在原世界番外里念。' : x.only === 'away' ? '原世界番外里不念，别的位面都念。' : '');
-      const move = (i, d) => { const k = i + d; [p.条目[i], p.条目[k]] = [p.条目[k], p.条目[i]]; ui.item = `${id}:${k}`; savePre(id); };
+      const move = (i, d) => { const k = i + d; const edit = ui.itemEdit === `${id}:${i}`; [p.条目[i], p.条目[k]] = [p.条目[k], p.条目[i]]; ui.item = `${id}:${k}`; if (edit) ui.itemEdit = ui.item; savePre(id); };
+      // 调位置：先点要挪的那一条（拿起来），再点它要去的地方——它就顶到那一条的位置上，中间的顺着挪一格。再点一下自己是放下
+      const jump = (i) => { const h = ui.hold; if (h == null || h < 0) ui.hold = i; else if (h === i) ui.hold = -1; else { const [x] = p.条目.splice(h, 1); p.条目.splice(i, 0, x); ui.hold = -1; savePre(id); } draw(); };
+      const sortRow = (x, i) => el('div', { class: `xg-item sort ${ui.hold === i ? 'hold' : ''}`, 'data-i': `${id}:${i}`, role: 'button', ariaPressed: String(ui.hold === i), onclick: () => jump(i) }, el('div', { class: 'hd' }, el('p', {}, [el('b', { text: isHole(x) ? (x.slot ? `〔${x.slot}〕` : x.n) : x.n || '条目' }), el('small', { text: ui.hold === i ? '拿起来了' : isHole(x) ? '占位' : x.on ? '' : '关着' })])));
       const shift = (i) => [i > 0 ? el('u', { text: '上移', role: 'button', onclick: () => { move(i, -1); draw(); } }) : null, i < p.条目.length - 1 ? el('u', { text: '下移', role: 'button', onclick: () => { move(i, 1); draw(); } }) : null];
       const hole = (x, i) => itemRow(`${id}:${i}`, x.slot ? `〔${x.slot}〕` : x.n, x.slot ? '占位' : '占位，小狗不认识', draw, { // 占位条目：能关、能挪、能拿掉，没有内容可改
         sw: { on: x.on, tap: () => { x.on = !x.on; savePre(id); } },
@@ -2680,17 +2683,19 @@ function prePage(b, id) {
       box.replaceChildren(
         el('input', { class: 'xg-find', type: 'text', value: p.名字, placeholder: '叫什么', oninput: (e) => { p.名字 = e.target.value || '我的预设'; savePre(id); } }),
         el('p', { class: 'xg-tip near', text: [p.作者 ? `作者：${p.作者}` : '', `开着 ${on.length} / ${p.条目.filter((x) => !isHole(x)).length} 条，${Dog.count(on.map((x) => x.t).join(''))} 字`, laid ? `这份预设自己排了资料的位置：占位摆在哪儿，那块资料就念在哪儿。${rest.length ? `没摆的（${rest.join('、')}）照原来的先后接在后面。` : ''}动笔前的思考和交稿的样子一直在最后。` : ''].filter(Boolean).join('\n') }),
-        ...p.条目.map((x, i) => (isHole(x) ? hole(x, i) : itemRow(`${id}:${i}`, x.n || '条目', `${Dog.count(x.t)} 字${x.off && !x.on ? '，会打乱交稿，替你关了' : x.only === 'own' ? '，只在原世界番外' : x.only === 'away' ? '，只在别的位面' : x.of ? `，跟着${x.of}` : ['think', 'tail'].includes(where.get(x)) ? '，最后念' : ''}`, draw, {
+        ...(p.条目.length > 1 ? [el('p', { class: 'xg-link two xg-sortbar' }, [el('u', { text: ui.sort ? '排好了' : '调位置', role: 'button', onclick: () => { ui.sort = !ui.sort; ui.hold = -1; ui.item = ''; ui.itemEdit = ''; ui.addHole = false; draw(); } })])] : []),
+        ...(ui.sort ? p.条目.map(sortRow) : []),
+        ...(ui.sort ? [] : p.条目).map((x, i) => (isHole(x) ? hole(x, i) : itemRow(`${id}:${i}`, x.n || '条目', `${Dog.count(x.t)} 字${x.off && !x.on ? '，会打乱交稿，替你关了' : x.only === 'own' ? '，只在原世界番外' : x.only === 'away' ? '，只在别的位面' : x.of ? `，跟着${x.of}` : ['think', 'tail'].includes(where.get(x)) ? '，最后念' : ''}`, draw, {
           sw: { on: x.on, tap: () => { x.on = !x.on; savePre(id); } },
-          body: () => penBody(`${id}:${i}`, { lead: [...put(x, i), only(x) ? el('p', { class: 'xg-tip near', text: only(x) }) : null].filter(Boolean), more: shift(i), name: x.n || '条目', text: x.t, put: (v) => { x.t = v; savePre(id); }, rename: (v) => { x.n = v; savePre(id); }, drop: () => { p.条目.splice(i, 1); savePre(id); } }, draw),
+          body: () => penBody(`${id}:${i}`, { lead: [...put(x, i), only(x) ? el('p', { class: 'xg-tip near', text: only(x) }) : null].filter(Boolean), more: shift(i), moreEdit: shift(i), name: x.n || '条目', text: x.t, put: (v) => { x.t = v; savePre(id); }, rename: (v) => { x.n = v; savePre(id); }, drop: () => { p.条目.splice(i, 1); savePre(id); } }, draw),
         }))),
-        el('p', { class: 'xg-link two' }, [el('u', { text: '＋ 加一条', role: 'button', onclick: () => { p.条目.push({ n: `第 ${p.条目.length + 1} 条`, t: '', on: true }); ui.item = ui.itemEdit = `${id}:${p.条目.length - 1}`; ui.addHole = false; savePre(id); draw(); } }),
-          free.length ? el('u', { text: '＋ 加一个占位', role: 'button', onclick: () => { ui.addHole = !ui.addHole; draw(); } }) : null]),
-        ...(ui.addHole && free.length ? [el('div', { class: 'xg-chips' }, free.map((k) => chip(k, false, () => { p.条目.push({ n: `〔占位·${k}〕`, t: '', on: true, slot: k }); ui.item = `${id}:${p.条目.length - 1}`; ui.addHole = false; savePre(id); draw(); })))] : []),
-        ...[...Object.entries(p.任务 || {}), ...(p.交稿 ? [['交稿', p.交稿]] : [])].map(([k, t]) => itemRow(`${id}:${k}`, taskRow(k), `${Dog.count(t)} 字`, draw, {
+        ...(ui.sort ? [] : [el('p', { class: 'xg-link two' }, [el('u', { text: '＋ 加一条', role: 'button', onclick: () => { p.条目.push({ n: `第 ${p.条目.length + 1} 条`, t: '', on: true }); ui.item = ui.itemEdit = `${id}:${p.条目.length - 1}`; ui.addHole = false; savePre(id); draw(); } }),
+          free.length ? el('u', { text: '＋ 加一个占位', role: 'button', onclick: () => { ui.addHole = !ui.addHole; draw(); } }) : null])]),
+        ...(!ui.sort && ui.addHole && free.length ? [el('div', { class: 'xg-chips' }, free.map((k) => chip(k, false, () => { p.条目.push({ n: `〔占位·${k}〕`, t: '', on: true, slot: k }); ui.item = `${id}:${p.条目.length - 1}`; ui.addHole = false; savePre(id); draw(); })))] : []),
+        ...(ui.sort ? [] : [...Object.entries(p.任务 || {}), ...(p.交稿 ? [['交稿', p.交稿]] : [])]).map(([k, t]) => itemRow(`${id}:${k}`, taskRow(k), `${Dog.count(t)} 字`, draw, {
           body: () => penBody(`${id}:${k}`, { name: taskRow(k), text: k === '交稿' ? p.交稿 : p.任务[k], hint: '空着就不多说', put: (v) => { if (k === '交稿') p.交稿 = v; else p.任务[k] = v; savePre(id); } }, draw),
         })),
-        el('p', { class: 'xg-link' }, el('u', { class: 'warn', text: '删掉这份预设', role: 'button', onclick: async () => { if (!(await ask(`删掉「${p.名字}」？`, ['酒馆里的预设不受影响。']))) return; const s = conf(); const r = s.pres.find((x) => x.id === id); s.pres = s.pres.filter((x) => x.id !== id); if (s.pre === id) s.pre = ''; keep(); bodies.delete(id); Books.drop(r.path); back(); } })));
+        ...(ui.sort ? [] : [el('p', { class: 'xg-link' }, el('u', { class: 'warn', text: '删掉这份预设', role: 'button', onclick: async () => { if (!(await ask(`删掉「${p.名字}」？`, ['酒馆里的预设不受影响。']))) return; const s = conf(); const r = s.pres.find((x) => x.id === id); s.pres = s.pres.filter((x) => x.id !== id); if (s.pre === id) s.pre = ''; keep(); bodies.delete(id); Books.drop(r.path); back(); } }))]));
     };
     draw();
   }).catch((e) => { if (box.isConnected) box.replaceChildren(el('p', { class: 'xg-tip', text: `${e.message}` })); });

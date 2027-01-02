@@ -477,6 +477,9 @@
 .xg-item .bd > .xg-cap { margin: 5px 3px 0; }
 .xg-item .bd > .xg-tip.near { margin-bottom: 10px; }
 .xg-item .hd { display: flex; align-items: center; gap: 12px; }
+.xg-item.sort { cursor: pointer; padding: 0 10px; margin: 0 -10px; -webkit-tap-highlight-color: transparent; } .xg-item.sort small { flex: none; }
+#xg-root .xg-item.sort.hold { background: var(--pill); color: var(--pill-ink); } .xg-item.sort.hold b { font-weight: 700; }
+#xg-root .xg-sortbar { margin: 2px 0 4px; justify-content: flex-end; }
 .xg-item .hd p { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; min-height: 50px; margin: 0; }
 .xg-item .hd p[role] { cursor: pointer; }
 .xg-item .hd b { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
