@@ -1050,6 +1050,9 @@ const roleKey = (o) => o.编号 || o.key; // 读者点的「我是哪一个」�
 const roleOf = (a, o) => { const k = a?.role?.[roleKey(o)]; const r = k ? rolesIn(o.给小狗) : null; return r ? { k, mine: r[k === '甲' ? 0 : 1], theirs: r[k === '甲' ? 1 : 0] } : null; };
 const optIcon = (o, cls = '') => (o.图 ? el('img', { class: `xg-tjico ${cls}`, src: `${HERE}cards/${o.图}`, alt: '', loading: 'lazy', onerror: (ev) => { ev.target.remove(); } }) : null); // 卡里自己的选项带的图（cards/opt/ 底下）
 const subCut = (subs) => { const h = subs.map((n) => n.slice(0, n.indexOf('·') + 1)); return h[0] && h.every((x) => x === h[0]) ? h[0].length : 0; }; // 几个子类开头都是「古代·」：页签上不重复写
+// 组名个个是「第几卷　名字」的：页签上只写名字，先后就是卷序（七个页签不用占三行）
+const VOL = /^第[一二三四五六七八九十百零〇两\d]+[卷册辑部篇章][\s\u3000·：:、]*/;
+const volCut = (subs) => { const m = subs.map((n) => VOL.exec(n)); return subs.length > 1 && m.every((x, i) => x && subs[i].length > x[0].length) ? m.map((x) => x[0].length) : null; };
 const tileName = (n) => { const [head, rest] = n.split(' · '); if (rest) return head; const [x, y] = n.split(' × '); return y ? `${x}\n× ${y}` : n; }; // 格子底下的名字：「替嫁 · 甲 × 乙」只写替嫁；「甲 × 乙」折成两行
 const chip = (text, on, tap, cls = '') => el('span', { class: `xg-chip ${cls} ${on ? 'on' : ''}`, role: 'button', onclick: tap }, text);
 // 卡的内容换过以后，选到一半的那一单里对不上的都拿掉：没了的题、没了的选项、没了的梗。读者自己写的字留着
@@ -1262,7 +1265,7 @@ function setPane(b, card, P, p, again, sync) {
     let tabs = null; let shelf = null;
     if (grid) {
       { const order = tj.length === all.length ? Codex.catsOf(LIB).flatMap((c) => c.子类.map((x) => x.名)) : (q.分组 || []).map((g) => String(g?.名 || '')); const at0 = (n) => (order.indexOf(n) < 0 ? 1e9 : order.indexOf(n)); if (order.length) groups.sort((x, y) => at0(x) - at0(y)); } // 图鉴来的：页签照图鉴里写明的子类先后排；卡里自己的：写了「分组」照它排，没写照选项的先后
-      const cutN = subCut(groups);
+      const cutN = subCut(groups); const vol = volCut(groups);
       const sel = all.find((o) => a.on.includes(o.key));
       const at = (ui.tjAt ||= {})[id] || {};
       let cur = groups.includes(at.tab) ? at.tab : groups[0];
@@ -1273,7 +1276,7 @@ function setPane(b, card, P, p, again, sync) {
       const pic = (o, cls = '') => (o.codex ? (Codex.entryOf(LIB, o.codex) ? tjIcon(Codex.entryOf(LIB, o.codex), cls) : null) : optIcon(o, cls));
       const tile = (o) => { const on = a.on.includes(o.key); return el('div', { class: `xg-tjcell ${on ? 'on' : ''}`, role: 'button', ariaLabel: o.show, ariaPressed: String(on), onclick: () => { tapOpt(o); if (!on) show(); } }, [pic(o), el('small', { text: tileName(o.show) })]); };
       const here = all.filter((o) => groupOf(o) === cur);
-      tabs = el('div', { class: 'xg-cats wrap' }, groups.map((g) => el('span', { class: g === cur ? 'on' : '', role: 'button', text: g.slice(cutN) || '别的', onclick: () => { ui.tjAt[id] = { tab: g, sel: sel?.key || '' }; again(); } })));
+      tabs = el('div', { class: 'xg-cats wrap' }, groups.map((g, i) => el('span', { class: g === cur ? 'on' : '', role: 'button', text: (vol ? g.slice(vol[i]) : g.slice(cutN)) || '别的', title: g, onclick: () => { ui.tjAt[id] = { tab: g, sel: sel?.key || '' }; again(); } })));
       shelf = here.some((o) => o.codex || o.图) ? el('div', { class: 'xg-tjgrid pick' }, here.map(tile)) : el('div', { class: 'xg-chips' }, here.map((o) => chip(o.show, a.on.includes(o.key), () => { const on = a.on.includes(o.key); tapOpt(o); if (!on) show(); }, 'opt')));
     }
     // 选中的图鉴条目：能看一眼资料，能补一句只对这一本算数的话（两个人选了同一条，各补各的）

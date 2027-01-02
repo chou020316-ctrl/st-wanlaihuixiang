@@ -782,7 +782,7 @@ i.xg-tjico.none { display: grid; place-items: center; } i.xg-tjico.none svg { wi
 .xg-tjico.sm { width: 44px; flex: none; align-self: center; }
 .xg-tjnote.rich > div { align-items: center; } .xg-tjnote .xg-chips { margin: 8px 0 0; }
 .xg-tjnote { margin: 10px 0 0; padding: 9px 11px 10px; border: 1px dashed var(--line); border-radius: 10px; }
-.xg-tjnote > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px; } .xg-tjnote b { font-size: 14.5px; } .xg-tjnote small { font-size: 12px; opacity: .6; } .xg-tjnote u { margin-left: auto; font-size: 12.5px; cursor: pointer; text-underline-offset: 3px; opacity: .8; } .xg-tjnote p { margin: 6px 0 0; font-size: 13px; opacity: .8; } .xg-tjnote .xg-ta { margin: 8px 0 0; border-radius: 11px; font-size: 15px; }
+.xg-tjnote > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px; } .xg-tjnote b { font-size: 14.5px; } .xg-tjnote small { font-size: 12px; opacity: .6; } .xg-tjnote u { margin-left: auto; font-size: 12.5px; cursor: pointer; text-underline-offset: 3px; opacity: .8; } .xg-tjnote p { margin: 6px 0 0; font-size: 13px; opacity: .8; white-space: pre-line; } .xg-tjnote .xg-ta { margin: 8px 0 0; border-radius: 11px; font-size: 15px; }
 .xg-tip.warn { color: #b4473d; opacity: 1; }
 
 /* 枕边梦·设置页：两头数字跟着走的滑条，方头方脑 */
