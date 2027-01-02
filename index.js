@@ -501,7 +501,7 @@ function brief(card, P, p = leadNow(), open = true) {
     const opts = optsOf(q, p);
     if (a.dog) { const can = opts.filter((o) => Link.showO(oSt(q, o, look))); free.push(`${ask2}${can.length ? `（可以从这些里挑，也可以另想：${can.map((o) => o.show).join('、')}）` : ''}`); continue; }
     if (a.rnd && !a.lock) drawn.push(`「${ask2}」`);
-    const who = (o) => { const r = roleOf(a, o); return r ? (open ? `这一本里${p.user || '你'}是${r.k}（${r.mine}），${p.char || '他'}是${r.k === '甲' ? '乙' : '甲'}（${r.theirs}）。` : `（${p.user || '你'}是${r.mine}）`) : ''; }; // 读者点过「我是哪一个」的才写；没点过的，卡里的准则管着
+    const who = (o) => { const r = roleOf(a, o); return r ? (open ? (r.tag ? `这一本里${p.user || '你'}是${r.k}（${r.mine}），${p.char || '他'}是${r.k === '甲' ? '乙' : '甲'}（${r.theirs}）。` : `${/[。！？」』）…]\s*$/.test(o.say || '') ? '' : '。'}这一本里${p.user || '你'}是${r.mine}，${p.char || '他'}是${r.theirs}。`) : `（${p.user || '你'}是${r.mine}）`) : ''; }; // 读者点过「我是哪一个」的才写；没点过的，卡里的准则管着
     const picked = opts.filter((o) => a.on.includes(o.key)).map((o) => (open ? (o.暗抽 ? opts.find((x) => !x.暗抽 && x.key === P.hid?.[q.编号])?.say || o.show : o.say) : o.show) + who(o));
     const own = a.own.trim();
     fix.push(`${ask2}：${[...picked, own ? `${picked.length ? '另外，' : ''}读者自己写的（以这句为准）——${own}` : ''].filter(Boolean).join('；')}`);
@@ -1047,7 +1047,10 @@ const TJ_GRID = 12; // 一道题的选项超过这么多、又分了组（图鉴
 // 选项的「给小狗」里写着「甲为……，乙为……。」的（一对身份）：回两个人各自的身份名 [甲, 乙]；没这么写的回 null
 const rolesIn = (t) => { const m = /甲为([^，。]{1,24})，乙为([^，。]{1,24})。/.exec(String(t || '')); return m ? [m[1], m[2]] : null; };
 const roleKey = (o) => o.编号 || o.key; // 读者点的「我是哪一个」记在这道题的答案上，照选项的编号认
-const roleOf = (a, o) => { const k = a?.role?.[roleKey(o)]; const r = k ? rolesIn(o.给小狗) : null; return r ? { k, mine: r[k === '甲' ? 0 : 1], theirs: r[k === '甲' ? 1 : 0] } : null; };
+// 一对身份里两方各叫什么：选项上写了 甲乙: [甲方, 乙方] 的照它（身份的正文一个字不用动）；没写的，看「给小狗」里有没有「甲为……，乙为……。」。
+// tag：正文里自己说了甲、乙的，发出去的那一句才带着甲乙两个字
+const rolesOf = (o) => { const l = Array.isArray(o?.甲乙) ? o.甲乙.map((x) => String(x ?? '').trim()) : []; const t = rolesIn(o?.给小狗); return l.length === 2 && l[0] && l[1] ? { names: l, tag: !!t } : t ? { names: t, tag: true } : null; };
+const roleOf = (a, o) => { const k = a?.role?.[roleKey(o)]; const r = k ? rolesOf(o) : null; return r ? { k, mine: r.names[k === '甲' ? 0 : 1], theirs: r.names[k === '甲' ? 1 : 0], tag: r.tag } : null; };
 const optIcon = (o, cls = '') => (o.图 ? el('img', { class: `xg-tjico ${cls}`, src: `${HERE}cards/${o.图}`, alt: '', loading: 'lazy', onerror: (ev) => { ev.target.remove(); } }) : null); // 卡里自己的选项带的图（cards/opt/ 底下）
 const subCut = (subs) => { const h = subs.map((n) => n.slice(0, n.indexOf('·') + 1)); return h[0] && h.every((x) => x === h[0]) ? h[0].length : 0; }; // 几个子类开头都是「古代·」：页签上不重复写
 // 组名个个是「第几卷　名字」的：页签上只写名字，先后就是卷序（七个页签不用占三行）
@@ -1243,7 +1246,7 @@ function setPane(b, card, P, p, again, sync) {
     const all = every.filter((o) => Link.showO(oSt(q, o, look)) || a.on.includes(o.key)); // 条件不成立的选项不摆；读者锁着的那一样还摆着
     const loose = qSt(card, q, look) === 'free' || every.some((o) => oSt(q, o, look) === 'free'); // 前面有一道题交给小狗定了、或者只自己写了字：没法替读者筛
     const kin = (o) => (o.split ? all.filter((x) => x.split && x.字 === o.字).map((x) => x.key) : []); // 同一条拆出来的几个人，单选题里也能一起选
-    const tapOpt = (o) => { mine(); a.dog = false; const off = a.on.includes(o.key); a.on = Codex.solo(off ? a.on.filter((x) => x !== o.key) : [...(multi ? a.on : a.on.filter((x) => kin(o).includes(x))), o.key], all, off ? '' : o.key); again(); if (!multi && !off && !o.split && !o.codex && !o.简介 && !rolesIn(o.给小狗)) settled(id); }; // 选了图鉴里的、带简介或者要定「我是哪一个」的，先不合上：底下还有一张小卡
+    const tapOpt = (o) => { mine(); a.dog = false; const off = a.on.includes(o.key); a.on = Codex.solo(off ? a.on.filter((x) => x !== o.key) : [...(multi ? a.on : a.on.filter((x) => kin(o).includes(x))), o.key], all, off ? '' : o.key); again(); if (!multi && !off && !o.split && !o.codex && !o.简介 && !rolesOf(o)) settled(id); }; // 选了图鉴里的、带简介或者要定「我是哪一个」的，先不合上：底下还有一张小卡
     const tapDog = () => { mine(); a.dog = !a.dog; if (a.dog) { a.on = []; a.own = ''; a.open = false; } again(); if (a.dog) settled(id); };
     const ownBox = () => area(a.own, all.length ? '自己写：可以补一句，也可以整个换掉' : '自己写……', (v) => { mine(); a.own = v; if (v.trim() && a.dog) { a.dog = false; again(); } else { keep(); sync(); } });
     const tip = [multi ? '可以选好几样' : '', q.小字 && q.小字 !== '可以选好几样' && !/^填空/.test(q.小字) ? named(q.小字, p) : '', q.我加的 ? '你自己加的题' : '', loose ? '前面有一道题没定死，这里没替你筛' : ''].filter(Boolean).join('，');
@@ -1293,7 +1296,7 @@ function setPane(b, card, P, p, again, sync) {
     // 选中的是卡里自己的选项、又带着简介或者「甲为……，乙为……」的（一对身份）：底下一张小卡——图、名字、简介，两格「我是哪一个」。
     // 点一下定下你是甲还是乙，都不点就是小狗看着人来定。要补一句，用「自己写」
     for (const o of all.filter((x) => !x.codex && a.on.includes(x.key))) {
-      const r = rolesIn(o.给小狗);
+      const r = rolesOf(o)?.names;
       if (!o.简介 && !r) continue;
       const now = a.role?.[roleKey(o)] || '';
       const setRole = (k) => { mine(); (a.role ||= {})[roleKey(o)] = now === k ? '' : k; again(); };
