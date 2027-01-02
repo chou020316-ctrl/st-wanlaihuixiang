@@ -278,18 +278,10 @@ function optsOf(q, p) {
   if (!q?.图鉴) return base;
   return [...base, ...Codex.candidates(LIB, q.图鉴).map((e) => ({ 字: e.名字, key: TJ + e.编号, show: e.名字, say: `${e.名字}（资料在图鉴那一段）`, codex: e.编号, sub: e.子类, side: '', split: false, p }))];
 }
-// 读者点过「我是哪一个」的：写明谁是甲谁是乙。没点过的不写，卡里的准则管着（没指定就由小狗看着人定，定了全篇不变）
-const roleSay = (e, k) => { const r = Codex.roles(e); if (!r || !['甲', '乙'].includes(k)) return ''; const [mine, theirs] = k === '甲' ? r : [r[1], r[0]]; return `{{user}}是${k}（${mine}），{{char}}是${k === '甲' ? '乙' : '甲'}（${theirs}）。`; };
 // 这一单用到的图鉴：固定带入的、题目里选中的、临时加的。world 进「基本准则」那一块，picked 跟着「选定的设定」
 function codexOf(card, P, p) {
   const picks = {}; const notes = {};
-  for (const q of card.问题 || []) {
-    const a = P.a?.[q.编号];
-    if (!q.图鉴 || !a || a.dog) continue;
-    const ids = picks[q.编号] = (a.on || []).filter((k) => k.startsWith(TJ)).map((k) => k.slice(TJ.length));
-    const both = Codex.cleanRef(q.图鉴)?.归属 === '双方';
-    notes[q.编号] = Object.fromEntries(ids.map((id) => [id, [both ? roleSay(Codex.entryOf(LIB, id), a.role?.[id]) : '', String(a.note?.[id] || '').trim()].filter(Boolean).join('\n')]));
-  }
+  for (const q of card.问题 || []) { const a = P.a?.[q.编号]; if (q.图鉴 && a && !a.dog) { picks[q.编号] = (a.on || []).filter((k) => k.startsWith(TJ)).map((k) => k.slice(TJ.length)); notes[q.编号] = a.note || {}; } }
   const blocks = Codex.gather(LIB, Codex.usesOf(LIB, card, picks, card.图鉴追加 === false ? [] : P.codex || [], notes));
   const world = blocks.filter((b) => b.来路.includes('fix')); const picked = blocks.filter((b) => !b.来路.includes('fix'));
   const tell = (l, open, tail) => (l.length ? `${named(Codex.tell(l, (w) => whoSay(w, p), open), p)}\n\n${tail}` : '');
@@ -473,7 +465,8 @@ function brief(card, P, p = leadNow(), open = true) {
     const opts = optsOf(q, p);
     if (a.dog) { free.push(`${ask2}${opts.length ? `（可以从这些里挑，也可以另想：${opts.map((o) => o.show).join('、')}）` : ''}`); continue; }
     if (a.rnd && !a.lock) drawn.push(`「${ask2}」`);
-    const picked = opts.filter((o) => a.on.includes(o.key)).map((o) => (open ? (o.暗抽 ? opts.find((x) => !x.暗抽 && x.key === P.hid?.[q.编号])?.say || o.show : o.say) : o.show));
+    const who = (o) => { const r = roleOf(a, o); return r ? (open ? `这一本里${p.user || '你'}是${r.k}（${r.mine}），${p.char || '他'}是${r.k === '甲' ? '乙' : '甲'}（${r.theirs}）。` : `（${p.user || '你'}是${r.mine}）`) : ''; }; // 读者点过「我是哪一个」的才写；没点过的，卡里的准则管着
+    const picked = opts.filter((o) => a.on.includes(o.key)).map((o) => (open ? (o.暗抽 ? opts.find((x) => !x.暗抽 && x.key === P.hid?.[q.编号])?.say || o.show : o.say) : o.show) + who(o));
     const own = a.own.trim();
     fix.push(`${ask2}：${[...picked, own ? `${picked.length ? '另外，' : ''}读者自己写的（以这句为准）——${own}` : ''].filter(Boolean).join('；')}`);
   }
@@ -505,7 +498,7 @@ function roll(card, P, p = leadNow()) {
   for (const q of qs) { const a = P.a[q.编号]; if (a?.rnd && !a.lock) { last[q.编号] = [...a.on].sort().join(); P.a[q.编号] = { on: [], dog: false, own: '' }; } }
   const go2 = qs.filter((q) => !filled(P.a[q.编号]));
   const mix = card.随机搭配;
-  const tags = (o) => [o.字, o.codex].filter(Boolean); // 卡里点名的时候，写选项的字、写图鉴条目的编号都认
+  const tags = (o) => [o.字, o.编号, o.codex].filter(Boolean); // 卡里点名的时候，写选项的字、选项的编号、图鉴条目的编号都认
   const drawable = (q) => optsOf(q, p).filter((o) => !(mix?.不抽?.[q.编号] || []).some((n) => tags(o).includes(n))); // 手选看得见，只是随机不抽它
   for (const q of go2) {
     const O = drawable(q);
@@ -522,19 +515,19 @@ function roll(card, P, p = leadNow()) {
     Object.assign(ansOf(P, q), { on: all.filter((k) => on.includes(k)), dog: false, own: '', rnd: true, lock: false });
   }
   // 卡里说了哪两样不能凑一起（第一题选了甲，第二题就不能是乙）：自己选的、上了锁的不动，只把这一回抽出来的那一样重抽
-  const [qa, qb] = (mix?.题目 || []).map((id) => qs.find((q) => q.编号 === id));
-  if (qa && qb && mix.排除) {
-    const said = (q) => { const O = optsOf(q, p); return (P.a[q.编号]?.on || []).map((k) => O.find((o) => o.key === k)).filter(Boolean); };
-    const bad = (a, b) => a.some((x) => tags(x).some((n) => (mix.排除[n] || []).some((m) => b.some((y) => tags(y).includes(m)))));
-    const fresh = (q) => go2.includes(q);
-    const redraw = (q, ok) => { // 在不打架的选项里重抽一个；一个都不剩就留着原样
-      const l = drawable(q).filter((o) => ok(o) && !o.独占);
-      if (l.length) P.a[q.编号].on = [pickN(l, 1)[0].key];
-    };
-    if (bad(said(qa), said(qb))) {
-      if (fresh(qb)) redraw(qb, (o) => !bad(said(qa), [o]));
-      else if (fresh(qa)) redraw(qa, (o) => !bad([o], said(qb)));
-    }
+  // 「随机搭配」里还能带 还有: [{ 题目, 排除 }]：另外几对题的（年月跟身份、身份跟情味各算一对）。重抽的时候，新抽的那一样跟哪一对都不打架才算数
+  const said = (q) => { const O = optsOf(q, p); return (P.a[q.编号]?.on || []).map((k) => O.find((o) => o.key === k)).filter(Boolean); };
+  const rules = [mix, ...(mix?.还有 || [])].map((r) => ({ r, qa: qs.find((q) => q.编号 === r?.题目?.[0]), qb: qs.find((q) => q.编号 === r?.题目?.[1]) })).filter((x) => x.qa && x.qb && x.r.排除);
+  const hit = (r, a, b) => a.some((x) => tags(x).some((n) => (r.排除[n] || []).some((m) => b.some((y) => tags(y).includes(m)))));
+  const fresh = (q) => go2.includes(q);
+  const bad = (x, q, o) => (q === x.qb ? hit(x.r, said(x.qa), [o]) : hit(x.r, [o], said(x.qb))); // 这一样换成 o，这一对还打不打架
+  for (let pass = 0; pass < 3; pass++) for (const rule of rules) {
+    if (!hit(rule.r, said(rule.qa), said(rule.qb))) continue;
+    const q = fresh(rule.qb) ? rule.qb : fresh(rule.qa) ? rule.qa : null; // 乙题是这一回抽的就重抽乙题，不然重抽甲题；两样都是读者自己定的，原样留着
+    if (!q) continue;
+    // 在不打架的选项里重抽一个：跟这一对不打架，跟别的几对里读者定死的那一样也不打架；别的几对里也是这一回抽的，留给下一轮去重抽它。一个都不剩就留着原样
+    const l = drawable(q).filter((o) => !o.独占 && !bad(rule, q, o) && !rules.some((x) => x !== rule && (x.qa === q || x.qb === q) && !fresh(x.qa === q ? x.qb : x.qa) && bad(x, q, o)));
+    if (l.length) P.a[q.编号].on = [pickN(l, 1)[0].key];
   }
   return go2.map((q) => q.编号);
 }
@@ -992,7 +985,12 @@ function flipPage(b) {
 // ---------- 细选：准则、设定、情节三页，左右滑；底下一条不动 ----------
 const foldTone = () => { ui.openT = ''; ui.toneFull = ''; };
 function openWorld(card, mixed = false) { if (!mixed) delete conf().picks[card.编号]?.borrow; ui.mix = mixed ? card.编号 : ''; ui.pot = mixed === 'pot' ? card.编号 : ''; tjUi.real = false; ui.openQ = ''; ui.castEdit = false; ui.addWho = false; ui.openG = ''; foldTone(); ui.addQ = ''; ui.addWant = false; delete ui.paneY[card.编号]; delete ui.pane[card.编号]; go(card.名字, (b) => worldPage(b, card), { full: true }); }
-const TJ_GRID = 12; // 一道题从图鉴里来的候选超过这么多、又分了子类：改成页签加格子
+const TJ_GRID = 12; // 一道题的选项超过这么多、又分了组（图鉴来的看子类，卡里自己的看「组」）：改成页签
+// 选项的「给小狗」里写着「甲为……，乙为……。」的（一对身份）：回两个人各自的身份名 [甲, 乙]；没这么写的回 null
+const rolesIn = (t) => { const m = /甲为([^，。]{1,24})，乙为([^，。]{1,24})。/.exec(String(t || '')); return m ? [m[1], m[2]] : null; };
+const roleKey = (o) => o.编号 || o.key; // 读者点的「我是哪一个」记在这道题的答案上，照选项的编号认
+const roleOf = (a, o) => { const k = a?.role?.[roleKey(o)]; const r = k ? rolesIn(o.给小狗) : null; return r ? { k, mine: r[k === '甲' ? 0 : 1], theirs: r[k === '甲' ? 1 : 0] } : null; };
+const optIcon = (o, cls = '') => (o.图 ? el('img', { class: `xg-tjico ${cls}`, src: `${HERE}cards/${o.图}`, alt: '', loading: 'lazy', onerror: (ev) => { ev.target.remove(); } }) : null); // 卡里自己的选项带的图（cards/opt/ 底下）
 const subCut = (subs) => { const h = subs.map((n) => n.slice(0, n.indexOf('·') + 1)); return h[0] && h.every((x) => x === h[0]) ? h[0].length : 0; }; // 几个子类开头都是「古代·」：页签上不重复写
 const tileName = (n) => { const [head, rest] = n.split(' · '); if (rest) return head; const [x, y] = n.split(' × '); return y ? `${x}\n× ${y}` : n; }; // 格子底下的名字：「替嫁 · 甲 × 乙」只写替嫁；「甲 × 乙」折成两行
 const chip = (text, on, tap, cls = '') => el('span', { class: `xg-chip ${cls} ${on ? 'on' : ''}`, role: 'button', onclick: tap }, text);
@@ -1165,7 +1163,7 @@ function setPane(b, card, P, p, again, sync) {
   // 合着：选了什么
   const said = (q) => {
     const a = ansOf(P, q);
-    const words = [...optsOf(q, p).filter((o) => a.on.includes(o.key)).map((o) => { const r = o.codex && a.role?.[o.codex] ? Codex.roles(Codex.entryOf(LIB, o.codex)) : null; return r ? `${o.show} · ${p.user || '你'}是${r[a.role[o.codex] === '甲' ? 0 : 1]}` : o.show; }), a.own.trim()].filter(Boolean).join('、');
+    const words = [...optsOf(q, p).filter((o) => a.on.includes(o.key)).map((o) => { const r = roleOf(a, o); return r ? `${o.show} · ${p.user || '你'}是${r.mine}` : o.show; }), a.own.trim()].filter(Boolean).join('、');
     return el('p', { class: `xg-av ${filled(a) ? '' : 'none'}` }, a.dog ? [dog(), '小狗决定'] : words || '未指定');
   };
   // 摊开：选项
@@ -1176,7 +1174,7 @@ function setPane(b, card, P, p, again, sync) {
     const mine = () => { a.rnd = false; a.lock = false; }; // 自己动过手，就算自己选的，小狗不再碰
     const all = optsOf(q, p);
     const kin = (o) => (o.split ? all.filter((x) => x.split && x.字 === o.字).map((x) => x.key) : []); // 同一条拆出来的几个人，单选题里也能一起选
-    const tapOpt = (o) => { mine(); a.dog = false; const off = a.on.includes(o.key); a.on = Codex.solo(off ? a.on.filter((x) => x !== o.key) : [...(multi ? a.on : a.on.filter((x) => kin(o).includes(x))), o.key], all, off ? '' : o.key); again(); if (!multi && !off && !o.split && !o.codex) settled(id); }; // 选了图鉴里的先不合上：底下还能补一句
+    const tapOpt = (o) => { mine(); a.dog = false; const off = a.on.includes(o.key); a.on = Codex.solo(off ? a.on.filter((x) => x !== o.key) : [...(multi ? a.on : a.on.filter((x) => kin(o).includes(x))), o.key], all, off ? '' : o.key); again(); if (!multi && !off && !o.split && !o.codex && !o.简介 && !rolesIn(o.给小狗)) settled(id); }; // 选了图鉴里的、带简介或者要定「我是哪一个」的，先不合上：底下还有一张小卡
     const tapDog = () => { mine(); a.dog = !a.dog; if (a.dog) { a.on = []; a.own = ''; a.open = false; } again(); if (a.dog) settled(id); };
     const ownBox = () => area(a.own, all.length ? '自己写：可以补一句，也可以整个换掉' : '自己写……', (v) => { mine(); a.own = v; if (v.trim() && a.dog) { a.dog = false; again(); } else { keep(); sync(); } });
     const tip = [multi ? '可以选好几样' : '', q.小字 && q.小字 !== '可以选好几样' && !/^填空/.test(q.小字) ? named(q.小字, p) : '', q.我加的 ? '你自己加的题' : ''].filter(Boolean).join('，');
@@ -1189,44 +1187,53 @@ function setPane(b, card, P, p, again, sync) {
     const subs = [...new Set(tj.map((o) => o.sub || ''))];
     const face = (o) => { const e = Codex.entryOf(LIB, o.codex); const src = e ? Codex.picOf(LIB, e) : ''; return chip([src ? el('img', { class: 'xg-tjmini', src, alt: '' }) : null, o.show], a.on.includes(o.key), () => tapOpt(o), 'opt tj'); };
     const tjChips = subs.length > 1 ? subs.flatMap((n) => [el('small', { class: 'xg-tjsub', text: n || '别的' }), ...tj.filter((o) => (o.sub || '') === n).map(face)]) : tj.map(face);
-    const plain = all.filter((o) => !o.codex).map((o) => chip(o.show, a.on.includes(o.key), () => tapOpt(o), 'opt'));
-    // 条目多的（几十对身份、几十种情味）：子类当页签，一次只摊开一卷，一格一张图。卡里原来的选项（场景）单占最后一个页签
-    const grid = tj.length > TJ_GRID && subs.length > 1;
+    const face0 = (o) => chip(o.show, a.on.includes(o.key), () => tapOpt(o), 'opt');
+    const plain = all.filter((o) => !o.codex).map(face0);
+    // 选项多、又分了组的（卡里自己的选项写了「组」，图鉴来的分了子类）：一组一个页签，一次只摊开一卷。这一卷带图就一格一张图，不带图还是小牌子
+    const groupOf = (o) => (o.codex ? o.sub || '' : o.组 || '');
+    const groups = [...new Set(all.map(groupOf))];
+    const grid = all.length > TJ_GRID && groups.length > 1;
     let tabs = null; let shelf = null;
     if (grid) {
-      const order = Codex.catsOf(LIB).flatMap((c) => c.子类.map((x) => x.名)); // 页签照图鉴里写明的子类先后排（作者定的顺序），没写明的跟在后头
-      const at0 = (n) => (order.indexOf(n) < 0 ? 1e9 : order.indexOf(n));
-      subs.sort((x, y) => at0(x) - at0(y));
-      const cut = subCut(subs);
-      const keys = [...subs.map((n) => `s:${n}`), ...(plain.length ? ['o:'] : [])];
+      if (tj.length === all.length) { const order = Codex.catsOf(LIB).flatMap((c) => c.子类.map((x) => x.名)); const at0 = (n) => (order.indexOf(n) < 0 ? 1e9 : order.indexOf(n)); groups.sort((x, y) => at0(x) - at0(y)); } // 图鉴来的：页签照图鉴里写明的子类先后排；卡里自己的照卡里写的先后
+      const cutN = subCut(groups);
       const sel = all.find((o) => a.on.includes(o.key));
       const at = (ui.tjAt ||= {})[id] || {};
-      let cur = keys.includes(at.tab) ? at.tab : keys[0];
-      if (sel && at.sel !== sel.key) cur = sel.codex ? `s:${sel.sub || ''}` : 'o:'; // 选中的换了（小狗随机、照彩蛋填的）：页签跟过去
+      let cur = groups.includes(at.tab) ? at.tab : groups[0];
+      if (sel && at.sel !== sel.key) cur = groupOf(sel); // 选中的换了（小狗随机、照彩蛋填的）：页签跟过去
       ui.tjAt[id] = { tab: cur, sel: sel?.key || '' };
       // 点中一格：底下那张小卡（简介、你是哪一个）要是还在屏幕外头，轻轻带上来
       const show = () => requestAnimationFrame(() => b.querySelector(`.xg-q[data-q="${id}"] .xg-tjnote`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
-      const tile = (o) => { const e = Codex.entryOf(LIB, o.codex); const on = a.on.includes(o.key); return el('div', { class: `xg-tjcell ${on ? 'on' : ''}`, role: 'button', ariaLabel: o.show, ariaPressed: String(on), onclick: () => { tapOpt(o); if (!on) show(); } }, [e ? tjIcon(e) : null, el('small', { text: tileName(o.show) })]); };
-      tabs = el('div', { class: 'xg-cats wrap' }, keys.map((k) => el('span', { class: k === cur ? 'on' : '', role: 'button', text: k === 'o:' ? q.选项栏 || '别的' : k.slice(2 + cut) || '别的', onclick: () => { ui.tjAt[id] = { tab: k, sel: sel?.key || '' }; again(); } })));
-      shelf = cur === 'o:' ? el('div', { class: 'xg-chips' }, plain) : el('div', { class: 'xg-tjgrid pick' }, tj.filter((o) => `s:${o.sub || ''}` === cur).map(tile));
+      const pic = (o, cls = '') => (o.codex ? (Codex.entryOf(LIB, o.codex) ? tjIcon(Codex.entryOf(LIB, o.codex), cls) : null) : optIcon(o, cls));
+      const tile = (o) => { const on = a.on.includes(o.key); return el('div', { class: `xg-tjcell ${on ? 'on' : ''}`, role: 'button', ariaLabel: o.show, ariaPressed: String(on), onclick: () => { tapOpt(o); if (!on) show(); } }, [pic(o), el('small', { text: tileName(o.show) })]); };
+      const here = all.filter((o) => groupOf(o) === cur);
+      tabs = el('div', { class: 'xg-cats wrap' }, groups.map((g) => el('span', { class: g === cur ? 'on' : '', role: 'button', text: g.slice(cutN) || '别的', onclick: () => { ui.tjAt[id] = { tab: g, sel: sel?.key || '' }; again(); } })));
+      shelf = here.some((o) => o.codex || o.图) ? el('div', { class: 'xg-tjgrid pick' }, here.map(tile)) : el('div', { class: 'xg-chips' }, here.map((o) => chip(o.show, a.on.includes(o.key), () => { const on = a.on.includes(o.key); tapOpt(o); if (!on) show(); }, 'opt')));
     }
-    // 选中的图鉴条目：能看一眼资料，能补一句只对这一本算数的话（两个人选了同一条，各补各的）。
-    // 算在两个人名下、又写着「甲为……，乙为……」的：多两个格子，点一下定下你是哪一个；都不点就是小狗看着人来定
+    // 选中的图鉴条目：能看一眼资料，能补一句只对这一本算数的话（两个人选了同一条，各补各的）
     const ref = Codex.cleanRef(q.图鉴);
     const both = ref?.归属 === '双方';
-    const picked = tj.filter((o) => a.on.includes(o.key));
-    const notes = picked.map((o) => {
+    const notes = tj.filter((o) => a.on.includes(o.key)).map((o) => {
       const e = Codex.entryOf(LIB, o.codex);
-      const r = both ? Codex.roles(e) : null;
-      const now = a.role?.[o.codex] || '';
-      const setRole = (k) => { mine(); (a.role ||= {})[o.codex] = now === k ? '' : k; again(); };
       return el('div', { class: `xg-tjnote ${grid ? 'rich' : ''}` }, [
         el('div', {}, [grid && e ? tjIcon(e, 'sm') : null, el('b', { text: o.show }), both ? null : el('small', { text: `算在${whoSay(ref.归属, p)}名下` }), el('u', { text: '看资料', role: 'button', onclick: () => go(o.show, (b2) => entryPage(b2, o.codex)) })]),
         grid && e?.简介 ? el('p', { text: e.简介 }) : null,
-        r ? el('div', { class: 'xg-chips' }, [['甲', r[0]], ['乙', r[1]]].map(([k, n]) => chip(`${p.user || '你'}是${n}`, now === k, () => setRole(k), 'opt'))) : null,
         area(a.note?.[o.codex] || '', `给「${o.show}」补一句，只对这一本算数。可以不写`, (v) => { (a.note ||= {})[o.codex] = v; keep(); sync(); }),
       ]);
     });
+    // 选中的是卡里自己的选项、又带着简介或者「甲为……，乙为……」的（一对身份）：底下一张小卡——图、名字、简介，两格「我是哪一个」。
+    // 点一下定下你是甲还是乙，都不点就是小狗看着人来定。要补一句，用「自己写」
+    for (const o of all.filter((x) => !x.codex && a.on.includes(x.key))) {
+      const r = rolesIn(o.给小狗);
+      if (!o.简介 && !r) continue;
+      const now = a.role?.[roleKey(o)] || '';
+      const setRole = (k) => { mine(); (a.role ||= {})[roleKey(o)] = now === k ? '' : k; again(); };
+      notes.push(el('div', { class: 'xg-tjnote rich' }, [
+        el('div', {}, [optIcon(o, 'sm'), el('b', { text: o.show })]),
+        o.简介 ? el('p', { text: o.简介 }) : null,
+        r ? el('div', { class: 'xg-chips' }, [['甲', r[0]], ['乙', r[1]]].map(([k, n]) => chip(`${p.user || '你'}是${n}`, now === k, () => setRole(k), 'opt'))) : null,
+      ]));
+    }
     const showOwn = a.open || !!a.own.trim();
     const ownChip = chip('✎ 自己写', showOwn, () => { clearTimeout(ui.later); if (showOwn && !a.own.trim()) a.open = false; else if (showOwn) { a.own = ''; a.open = false; } else { a.open = true; a.dog = false; } again(); }, 'dash');
     if (grid) return el('div', { class: 'xg-in' }, [line, tabs, shelf, el('div', { class: 'xg-chips' }, [dogChip, ownChip]), ...notes, showOwn ? ownBox() : null]);
@@ -3215,7 +3222,7 @@ function eggNeed(egg, card) {
   const c = egg.条件; const l = [c.一方, c.另一方]; const qs = l.map(qOf);
   const none = { 是: [], 都是: [], 不是: [] };
   if (qs.some(Boolean) && l.every((s, i) => qs[i] || !(s.是.length + s.都是.length + s.不是.length))) {
-    return [...l.flatMap((s, i) => (qs[i] ? [['设定', `${ask2(qs[i].编号)}：${[...s.都是.map(name), s.是.map(name).join('或')].filter(Boolean).join('＋')}`]] : [])), ...Album.need({ ...egg, 条件: { 一方: none, 另一方: none, 设定: c.设定 } }, ask2)];
+    return [...Album.need({ ...egg, 条件: { 一方: none, 另一方: none, 设定: c.设定 } }, ask2), ...l.flatMap((s, i) => (qs[i] ? [['设定', `${ask2(qs[i].编号)}：${[...s.都是.map(name), s.是.map(name).join('或')].filter(Boolean).join('＋')}`]] : []))];
   }
   return Album.need({ ...egg, 条件: { ...c, 一方: side(c.一方), 另一方: side(c.另一方) } }, ask2);
 }

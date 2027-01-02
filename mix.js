@@ -7,10 +7,13 @@ export const optIs = (o, names) => list(names).some((n) => n === o?.编号 || n 
 // 卡里引用选项的地方（随机搭配）要是写的是选项编号，换成字：别处都照字认
 export function tidy(card) {
   const mix = card?.随机搭配;
-  if (!mix?.排除 || mix.tidied) return card;
-  const [qa, qb] = (mix.题目 || []).map((id) => (card.问题 || []).find((q) => q.编号 === id));
+  if (!mix || mix.tidied) return card;
   const name = (q, n) => (q?.选项 || []).find((o) => o.编号 === n)?.字 || n;
-  mix.排除 = Object.fromEntries(Object.entries(mix.排除).map(([k, l]) => [name(qa, k), list(l).map((n) => name(qb, n))]));
+  for (const r of [mix, ...list(mix.还有)]) { // 还有：另外几对题的「不凑一起」，写法跟外面那一条一样
+    if (!r?.排除) continue;
+    const [qa, qb] = (r.题目 || []).map((id) => (card.问题 || []).find((q) => q.编号 === id));
+    r.排除 = Object.fromEntries(Object.entries(r.排除).map(([k, l]) => [name(qa, k), list(l).map((n) => name(qb, n))]));
+  }
   Object.defineProperty(mix, 'tidied', { value: true });
   return card;
 }
